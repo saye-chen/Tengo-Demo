@@ -8,15 +8,15 @@
 - 浏览器直接打开 `index.html` 即可运行：**无构建、无 npm 依赖、无外部请求**；数据为本地虚构示例，存 `localStorage['tengo.shopee.v17']`（操作人 `tengo.user`），演示基准日 2026-12-16。
 - Demo 很重要：它代表 Tengo 对 Shopee 业务的理解，宁可少一个模块，不要多一个错误口径或假接口。质量按正式产品对待。
 
-当前数据快照（改动数据种子时同步更新这里）：11 家店铺（已升级 CNSC ×6（含 1 家 PFF-3PF 泰国暮光生活馆 1 店 2 仓；木棉贸易另有马来「木棉优选·马来店」/ 菲律宾「木棉优选·菲律宾店」两家已升级单仓店）、未升级 3PF 非 PFF ×1、SIP 主店 ×1 / 附属店 ×1、本土店 ×1、未升级待授权 ×1）；**Shopee 模块（`scoped()`）统一只含 10 家已授权店铺，待授权店不进入任何统计 / 筛选 / 列表，仅在「公共/平台店铺」显示并可模拟授权**· 36 款选品货源（选品商城：9 类目 × 4 款，下标 0–12 为老 13 款、13–35 为扩池；平台 1688 ×25 / TikTok Shop ×8 / 淘宝 ×3，12 家供应商，含 supplier / moq / tiers / specs / badge / gprice 商城字段） · 57 条店铺商品（在售 56 / 下架 1；扩池 23 款各 1 条 `origin:'local'`，`itemId 8813001–8813023`，`seq.model = 7123100`） · 36 条广告计划（9 种类型全覆盖 · 10 家已授权店铺各 ≥2 个 · 投放中 20 / 学习期 6 / 已暂停 6 / 已结束 4）· 20 个平台活动 · 55 条平台活动报名 · 14 条批量策略（ST3001–ST3014：含 4 条指定 SKU 限定商品；运行中 6 / 已暂停 6 / 已完成 2，seq.st=3120）· 62 条广告账户流水 · 87 条店铺营销活动（折扣 10 / 秒杀 10 / 套装 11 / 加购 11 / 优惠券 10 / 关注礼 11 / 精选 10 / 店铺分类 14）· 3 个角色（u1 管理员 / u2 运营 / u3 只读）· 43 个路由 · AI 自动化 8 条规则（AR1001–AR1008：售罄止损 / 广告止损 / 广告放量扩投 / 定价守护 / 平台活动自动报名 / 履约超时提醒 / 发布失败自愈 / 低库存自动补货，7 类触发源）+ 8 条当日种子执行记录 + 36 条近 6 天历史执行（RUN9001 起，待确认 15 个动作）+ 动作库 40 个原子动作（10 个模块，已接入引擎 12 个）+ 概览 BI 看板（近 7 天趋势 / 结果分布 / 规则效能 / 护栏拦截 TOP）；`db.automation = {rules, runs, seq}`，懒初始化 + 旧缓存按 id 补齐规则；引擎支持 pause_ad / edit_budget / edit_roas / reprice / adjust_stock / unlist_item / retry_publish / campaign_enroll / notify 并可撤销。
+当前数据快照（改动数据种子时同步更新这里）：11 家店铺（已升级 CNSC ×6（含 1 家 PFF-3PF 泰国暮光生活馆 1 店 2 仓；木棉贸易另有马来「木棉优选·马来店」/ 菲律宾「木棉优选·菲律宾店」两家已升级单仓店）、未升级 3PF 非 PFF ×1、SIP 主店 ×1 / 附属店 ×1、本土店 ×1、未升级待授权 ×1）；**Shopee 模块（`scoped()`）统一只含 10 家已授权店铺，待授权店不进入任何统计 / 筛选 / 列表，仅在「公共/平台店铺」显示并可模拟授权**· 36 款选品货源（选品商城：9 类目 × 4 款，下标 0–12 为老 13 款、13–35 为扩池；平台 1688 ×25 / TikTok Shop ×8 / 淘宝 ×3，12 家供应商，含 supplier / moq / tiers / specs / badge / gprice 商城字段） · 57 条店铺商品（在售 56 / 下架 1；扩池 23 款各 1 条 `origin:'local'`，`itemId 8813001–8813023`，`seq.model = 7123100`） · 36 条广告计划（9 种类型全覆盖 · 10 家已授权店铺各 ≥2 个 · 投放中 20 / 学习期 6 / 已暂停 6 / 已结束 4）· 20 个平台活动 · 55 条平台活动报名 · 14 条批量策略（ST3001–ST3014：含 4 条指定 SKU 限定商品；运行中 6 / 已暂停 6 / 已完成 2，seq.st=3120）· 62 条广告账户流水 · 87 条店铺营销活动（折扣 10 / 秒杀 10 / 套装 11 / 加购 11 / 优惠券 10 / 关注礼 11 / 精选 10 / 店铺分类 14）· 3 个角色（u1 管理员 / u2 运营 / u3 只读）· 43 个路由 · AI 自动化 8 条规则（AR1001–AR1008：售罄止损 / 广告止损 / 广告放量扩投 / 定价守护 / 平台活动自动报名 / 履约超时提醒 / 发布失败自愈 / 低库存自动补货，7 类触发源）+ 8 条当日种子执行记录 + 36 条近 6 天历史执行（RUN9001 起，待确认 15 个动作）+ 动作库 40 个原子动作（10 个模块，已接入引擎 12 个）+ 概览 BI 看板（近 7 天趋势 / 结果分布 / 规则效能 / 护栏拦截 TOP）；`db.automation = {rules, runs, seq}`，懒初始化 + 旧缓存按 id 补齐规则；引擎支持 pause_ad / edit_budget / edit_roas / reprice / adjust_stock / unlist_item / retry_publish / campaign_enroll / notify 并可撤销。 · 平台店铺（公共工作台/协作与管理）：`platformShops()` 跨平台店铺档案 236 家 = Temu 200（TM0001–TM0200）+ TikTok Shop 25（TT0001–TT0025）+ Shopee 11（由 `stores` 实时派生，授权状态走 `db.disabled`，主体用 `SHOP_OWNER_ALIAS` 映射成公司名）；主体为 `SHOP_OWNERS` 9 家公司（Temu/TikTok 按 `i%9` 均分，每主体 Temu 6 个 + TikTok Shop 3 个商家号）；平台店铺页顶部范围条取 `platformShops()`；KPI 236/215/191/45；新增/编辑/模拟授权写入 `db.shopReg={auth,edit,custom,token,seq:2400}`（仅本机演示态，不进入 `scoped()`）；页面分「店铺档案 | 授权管理」两视图，`shopAuthView()` 按平台建模（Shopee 按 merchant 分组 + 3 步 OAuth 授权弹窗 `shopeeAuthModal`，TikTok 按店铺列令牌到期 / scope，Temu 按商家号聚合授权）；Shopee 授权流程口径：授权链接 `openplatform.shopee.cn/auth?partner_id&auth_type=seller&redirect_uri&response_type=code&state` → 卖家确认回跳 code（一次性 10 分钟）→ `POST /api/v2/auth/token/get` 换 access_token（4h）+ refresh_token（30 天一次性，merchant 与 shop 令牌分开刷新）
 
 商品管理数据口径（第 6 轮）：模板 7 份 = 商品模板 3（`TPL1` 引用物流 `TPL4` + 定价 `TPL6`；`TPL2` 引用 `TPL5` + `TPL7` + 平台尺码表 `SC1002`；`TPL3` 含颜色规格 + `TPL4` + `TPL6`，`schema:2`）+ 物流 2 + 定价 2，商品模板只存引用槽（`logisticsTplId` / `pricingTplId` / `sizeChartRef`）不存副本；店铺商品库存统一 `locStocks:{仓:数量}` + `shopeeStock`（无 `sellerStock`，`stock = ΣlocStocks + shopeeStock`）；草稿 / 模板 SKU 行含 `cost` 采购成本（CNY）；发布任务 22 条含 `operator` 发布人、`attempt` 提交次数、`errorCode` 错误码（`failReason` 只存用户看得懂的原因，错误码仅存 `errorCode`，不进原因文案；`PT1012` 为第 1 步创建全球商品失败的样本，`PT1006`/`PT1010` 为第 2 步失败且 `global_item_id` 已保留的样本）。
 
-文件分工：`index.html`（入口 + 资源版本号）· `data.js`（种子数据、店铺/商品、`dayData`/`report`/`scoped`、旧缓存兼容）· `dashboard.js`（经营看板）· `operations.js`（经营分析/诊断/待办/流量）· `business.js`（商品：采集箱 / 在线商品 / 发布记录 / 模板管理）· `marketing.js`（活动营销）· `ads.js`（广告投放）· `studio.js` + `studio-art.js`（内容运营）· `orders.js` + `order-desk.js`（订单）· `finance.js`（财务）· `affiliate.js`（联盟营销）· `automation.js`（AI 自动化：规则引擎 / 执行记录 / 待人工确认 / 动作库与边界）· `workspace.js`（公共工作台/工作空间/模型接入）· `app.js`（路由、侧栏、事件、**角色权限拦截**）· `README.md`（功能说明 + 每轮变更记录）。
+文件分工：`index.html`（入口 + 资源版本号）· `data.js`（种子数据、店铺/商品、`dayData`/`report`/`scoped`、旧缓存兼容）· `dashboard.js`（经营看板）· `operations.js`（经营分析/诊断/待办/流量）· `business.js`（商品：采集箱 / 在线商品 / 发布记录 / 模板管理）· `marketing.js`（活动营销）· `ads.js`（广告投放）· `studio.js` + `studio-art.js`（内容运营）· `orders.js` + `order-desk.js`（订单）· `finance.js`（财务）· `affiliate.js`（联盟营销）· `automation.js`（AI 自动化：规则引擎 / 执行记录 / 待人工确认 / 动作库与边界）· `workspace.js`（公共工作台/工作空间/模型接入）· `app.js`（路由、侧栏、事件、**角色权限拦截**）· `README.md`（开发文档：架构 / 模块 × API / 商品主流程）· `CHANGELOG.md`（每轮变更记录）。
 
 ## 1. 工作区必须干净整洁
 
-1. **项目目录只放源码与文档**：`*.js`、`*.css`、`index.html`、`README.md`、`Lucide-LICENSE.txt`、`AGENTS.md`、`CLAUDE.md`、`.git/`。除此之外不应出现任何新文件或子目录。
+1. **项目目录只放源码与文档**：`*.js`、`*.css`、`index.html`、`README.md`、`CHANGELOG.md`、`Lucide-LICENSE.txt`、`AGENTS.md`、`CLAUDE.md`、`.git/`。除此之外不应出现任何新文件或子目录。
 2. **一切临时文件放 `/tmp`**：探针 HTML、回归脚本、项目副本、Chrome profile 统一放 `/tmp/tengo-review/`（或 `/tmp/tengo-*`），任务收尾必须 `rm -rf` 删除，不留在项目内，也不留在用户目录。
 3. **禁止在项目里遗留**：`qa/` 目录、测试/探针脚本、审计报告、截图（`*.png/jpg`）、日志、备份（`*.bak`、`*~`、`copy`）、导出 CSV、`node_modules`、`.DS_Store`、spike/临时草稿。验证用的页面一定是 `/tmp` 里的副本，不是项目本身。
 4. 改文件用精准替换（Edit），不要在项目里反复生成整份副本。
@@ -34,7 +34,7 @@
 7. **数据只有一份来源**：派生数据一律由同源函数计算（`dayData()`、`report()`、`adDailyAgg()` / `adShopDay()`、`shopPipeline()`、`eligibleTargets()`、`draftErrors()`、`diagnostics()` 等），不硬编码另一套数字；金额保留 2 位小数并做 0 分母保护，空值显示 `—`，不出现 `NaN` / `undefined` / `Infinity`。
 8. **角色权限必须同步**：新增任何按钮/操作，都要确认在 `app.js` 的角色拦截规则里归属正确（只读白名单 `RO_ACTS` / `RO_OPS` / `RO_AMS`，写操作关键词 `MUT_TEXT`；运营禁用项 `OPS_MUT` / `OPS_MUT_TXT` 及授权、`wsReset` 等）；若影响权限矩阵 `ROLE_MATRIX` 一起更新。
 9. **旧缓存兼容**：改动种子数据或数据结构，必须在 `data.js` 的旧缓存兼容块里按 id 去重合并 / 补字段 / 抬高序号（避免新建撞号），保证老的 `tengo.shopee.v17` 不清缓存也正常；只有破坏性结构变更才允许 bump 存储键。
-10. **文档同步**：每轮改动在 `README.md` 追加「第 N 轮（YYYY-MM-DD）」小节，写清改了什么、关键数值、回归结果；功能描述若失效（如旧口径"6 家店铺""`shop_id_list`"）一起修正。
+10. **文档同步**：每轮改动在 `CHANGELOG.md` 追加「第 N 轮（YYYY-MM-DD）」小节，写清改了什么、关键数值、回归结果；`README.md` 是开发文档（架构 / 模块 × API / 商品主流程），若本轮改动了接口、流程、数据模型、模块文件或口径，必须同步更新对应章节与流程图，功能描述若失效（如旧口径"6 家店铺""`shop_id_list`"）一起修正。
 
 ## 3. 场景与问题考虑要全面（Shopee API + 自研功能）
 
@@ -61,5 +61,5 @@
 - [ ] `index.html` 中改动文件的 `?v=` 已 bump
 - [ ] 旧缓存兼容已处理（如果改了数据 / 结构 / 种子）
 - [ ] 角色权限拦截已核对（如果新增了操作）
-- [ ] `README.md` 已追加本轮记录
+- [ ] `CHANGELOG.md` 已追加本轮记录；若涉及接口 / 流程 / 字段，`README.md` 对应章节与流程图已同步
 - [ ] 项目目录 `ls -la` 只有源码与文档，`git status --short` 只有预期改动，`/tmp/tengo-*` 已清理
