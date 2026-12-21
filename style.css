@@ -2953,3 +2953,100 @@ dialog .fGrid .autoShopPick label.autoShopItem:has(input:checked){border-color:#
 .autoPend table{white-space:normal}
 .autoPend th,.autoPend td{vertical-align:top}
 .autoPend table td:nth-child(1){white-space:nowrap}
+
+/* ===== 第 22 轮 · 广告投放 v4.0：自建广告批量操作 + 广告策略（12-21） ===== */
+.adCamp{padding-left:40px}
+.adCamp.sel{border-color:#8f84f2;box-shadow:0 0 0 2px #6a5cf022 inset,0 6px 18px #5b4bdb14;background:#fbfaff}
+.adCampChk{position:absolute;left:12px;top:14px;width:18px;height:18px;cursor:pointer;z-index:2}
+.adCampChk input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.adCampChk i{display:block;width:18px;height:18px;border-radius:5px;border:1.5px solid #c6ccdc;background:#fff;transition:.14s}
+.adCampChk input:checked+i{background:#5b4bdb;border-color:#5b4bdb}
+.adCampChk input:checked+i::after{content:"";position:absolute;left:6px;top:2.5px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.adCampChk input:focus-visible+i{outline:2px solid #8f84f2;outline-offset:2px}
+.adCampChk input:disabled+i{background:#f1f3f9;border-color:#e2e6f0}
+.adSelAllBtn{margin-right:6px;padding:2px 10px;height:24px;border-radius:12px;border:1px solid #dcd6ff;background:#f5f3ff;color:#4a3dd0;font-size:12px;cursor:pointer}
+.adSelAllBtn:hover{background:#e9e4ff}
+.adBulkBar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;margin:0 0 10px;border-radius:12px;background:linear-gradient(90deg,#f4f2ff,#fbfaff);border:1px solid #ddd7ff;position:sticky;top:0;z-index:6;box-shadow:0 4px 14px #5b4bdb14}
+.adBulkInfo{display:flex;flex-direction:column;gap:2px;font-size:13px;color:#2b3350}
+.adBulkInfo b{color:#3f33b8}
+.adBulkInfo small{font-size:11.5px;color:#7b849c}
+.adBulkActs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.adBulkActs button{height:30px;padding:0 11px;font-size:12.5px}
+.adBulkTbl{margin:8px 0;max-height:340px;overflow:auto;border:1px solid var(--ad-line,#e9ecf5);border-radius:10px}
+.adBulkTbl table{width:100%;border-collapse:collapse;font-size:12.5px}
+.adBulkTbl th{position:sticky;top:0;background:#f7f8fc;text-align:left;padding:8px 10px;color:#6d778e;font-weight:600;white-space:nowrap}
+.adBulkTbl td{padding:8px 10px;border-top:1px solid #f0f2f8;vertical-align:top}
+.adBulkWill{display:inline-block;padding:1px 8px;border-radius:10px;background:#e7f8f0;color:#0d7c52;font-size:11.5px;white-space:nowrap}
+.adBkPrev{font-variant-numeric:tabular-nums;white-space:nowrap}
+.adBkPrev b{color:#3f33b8}
+.adBkBox{margin:10px 0;padding:12px 14px;border:1px solid #e6e9f3;border-radius:12px;background:#fafbff}
+.adBkModes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.adBkMode{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid #dfe3ee;border-radius:9px;background:#fff;font-size:12.5px;cursor:pointer}
+.adBkMode:has(input:checked){border-color:#6a5cf0;background:#f1eeff;color:#3f33b8;font-weight:600}
+.adBkMode input{margin:0;accent-color:#5b4bdb}
+.adBkLine{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:#4b5470}
+.adBkLine input{width:92px;height:30px;padding:0 8px;border:1px solid #d5daea;border-radius:8px;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.adBkQuick{display:flex;gap:4px}
+.adBkQuick button{height:26px;padding:0 9px;border-radius:7px;border:1px solid #dcd6ff;background:#f5f3ff;color:#4a3dd0;font-size:12px;cursor:pointer}
+.adBkQuick button:hover{background:#e6e0ff}
+.adBkQuick[hidden]{display:none}
+.adBkAck{display:flex;align-items:flex-start;gap:8px;margin:10px 0;padding:10px 12px;border-radius:10px;background:#fff6f7;border:1px solid #f6d9dd;color:#a52b3c;font-size:12.5px;line-height:1.5;cursor:pointer}
+.adBkAck input{margin-top:2px;accent-color:#c53a4c}
+.adResList{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
+.adResList li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:9px;background:#fafbff;border:1px solid #edf0f7;font-size:12.5px}
+.adResList li em{margin-left:auto;font-style:normal;color:#4b5470;font-size:12px}
+.adResList li.ok{border-left:3px solid #22a56b}
+.adResList li.sk{border-left:3px solid #b7bfd2;background:#f8f9fc}
+.adResList li.sk em{color:#7b849c}
+.adResList li.bad{border-left:3px solid #d24b5c;background:#fff7f8}
+.adPolTop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 10px;font-size:12.5px;color:#6d778e}
+.adPolTop b{color:#3b435c}
+.adPolList{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.adPolCard{border:1px solid var(--ad-line,#e9ecf5);border-radius:12px;padding:10px 14px;background:#fff}
+.adPolHead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.adPolHead>div:first-child{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13.5px}
+.adPolHead .adTag.api{background:#efedff;color:#4a3dd0}
+.adPolHead .adTag.ty{background:#fff5e5;color:#a8680c}
+.adPolOps{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.adPolOps button{height:28px;padding:0 9px;font-size:12px}
+.adPolBody{display:grid;grid-template-columns:1.4fr 1.2fr 1fr .9fr;gap:10px;margin-top:8px;padding-top:8px;border-top:1px dashed #e8ebf4}
+.adPolBody>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.adPolBody small{font-size:11.5px;color:#8a92a8}
+.adPolBody span{font-size:12.5px;color:#2b3350;line-height:1.45;word-break:break-word}
+@media (max-width:1100px){.adPolBody{grid-template-columns:1fr 1fr}}
+.adPolPick{margin:6px 0}
+.adPolPick small{display:block;font-size:12px;color:#6d778e;margin-bottom:4px}
+.adPolChks{display:flex;flex-wrap:wrap;gap:6px 14px}
+.adPolChks .chk{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#2b3350;cursor:pointer}
+.adPolChks .chk input{accent-color:#5b4bdb}
+.adPolCondRow,.adPolActRow{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.adPolCondRow select,.adPolActRow select{height:32px;padding:0 8px;border:1px solid #d5daea;border-radius:8px;font-size:12.5px;background:#fff;min-width:260px;max-width:100%}
+.adPolCondRow input,.adPolActRow input{width:96px;height:32px;padding:0 8px;border:1px solid #d5daea;border-radius:8px;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.adPolU{font-size:12.5px;color:#6d778e;min-width:16px}
+.adPolModeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.adPolModeGrid .adOpt{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid #dfe3ee;border-radius:10px;cursor:pointer}
+.adPolModeGrid .adOpt:has(input:checked){border-color:#6a5cf0;background:#f5f3ff}
+.adPolModeGrid .adOpt span{display:flex;flex-direction:column;gap:2px}
+.adPolModeGrid .adOpt b{font-size:12.5px;color:#2b3350}
+.adPolModeGrid .adOpt small{font-size:11.5px;color:#7b849c;line-height:1.4}
+/* 策略编辑弹窗：固定头尾 + 中部滚动，覆盖 adForm 的整宽表单样式 */
+dialog.adPolDlg{width:min(900px,95vw);max-height:92vh;padding:0;overflow:hidden}
+dialog.adPolDlg[open]{display:flex;flex-direction:column;height:auto}
+dialog.adPolDlg>.between{flex:0 0 auto;padding:18px 24px 8px;margin:0}
+dialog.adPolDlg>.adForm.adPolForm{flex:1 1 auto;min-height:0;gap:0;padding:0;display:flex;flex-direction:column}
+.adPolForm .adPolScroll{flex:1 1 auto;min-height:0;overflow:auto;padding:4px 24px 12px}
+.adPolForm .adFormGrid{display:grid;grid-template-columns:1.6fr 1fr;gap:12px}
+.adPolForm .adFormGrid label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:#4b5470}
+.adPolForm .adFormGrid input,.adPolForm .adFormGrid select{height:34px;padding:0 10px;border:1px solid #d5daea;border-radius:9px;font-size:13px;background:#fff;width:100%;box-sizing:border-box}
+.adPolForm .adSec{margin-top:12px;padding:12px 14px;border:1px solid #e8ebf4;border-radius:12px;background:#fbfcff}
+.adPolForm .adSec h4{margin:0 0 8px;font-size:13px;color:#2b3350}
+.adPolForm .adPolCondRow select,.adPolForm .adPolActRow select{width:auto;flex:1 1 320px;min-width:260px;max-width:100%}
+.adPolForm .adPolCondRow input,.adPolForm .adPolActRow input{width:104px;flex:0 0 104px}
+.adPolForm .adPolCondRow input[hidden],.adPolForm .adPolActRow input[hidden]{display:none}
+.adPolForm .adPolModeGrid .adOpt{background:#fff}
+.adPolForm .adPolModeGrid .adOpt:has(input:checked){background:#f1eeff}
+.adPolForm .adPolModeGrid .adOpt input{width:auto;height:auto}
+.adPolHint{margin:6px 24px 0;min-height:0;font-size:12.5px}
+.adPolHint:empty{margin:0}
+dialog.adPolDlg .adNewFoot{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 24px;border-top:1px solid #edf0f7;background:#fff}
+dialog.adPolDlg .adNewFoot .adFootActs{display:flex;gap:8px;align-items:center}

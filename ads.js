@@ -531,10 +531,13 @@ function adCampaignsTab(){
  const search=`<div class="adSearch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="adQ" data-adq placeholder="搜索计划名 / 商品 / 关键词" value="${esc(state.adQ||'')}" aria-label="搜索广告计划">${state.adQ?`<button class="adSearchX" data-act="adQClr" data-key="" title="清空搜索关键词" aria-label="清空搜索">×</button>`:''}</div>`
  const active=cs.filter(c=>c.status==='投放中'||c.status==='学习期')
  const kpi=adStatRow([['广告计划',cs.length,'<small>共 '+types.length+' 种类型</small>'],['投放中',cs.filter(c=>c.status==='投放中').length,'<small>学习期 '+cs.filter(c=>c.status==='学习期').length+' 个</small>'],['已暂停 / 已结束',cs.filter(c=>c.status==='已暂停').length+' / '+cs.filter(c=>c.status==='已结束').length,'<small>已暂停可恢复 · 已结束只读</small>'],['在投日预算合计',money(active.reduce((n,c)=>n+c.dailyBudget,0)),'<small>投放中 + 学习期计划</small>']])
+ const sel=Array.isArray(state.adSel)?state.adSel:[]
  const campCard=c=>{
   const x=adAgg([c],days),api=adIsApi(c.type),roasCol=x.roas>=4?'good':x.roas>=2.5?'mid':'low'
   const tgt=c.bidding==='custom_roas'&&c.roasTarget>0?`<span class="adTgt ${x.roas<c.roasTarget*.8?'bad':''}" title="目标 ROAS ${c.roasTarget}：实际 ROAS 低于目标 80% 会触发高优先级建议">目标 ${c.roasTarget}</span>`:''
-  return `<article class="adCamp st-${AD_ST_MAP[c.status]||'on'}">
+  const on=sel.includes(c.id)
+  return `<article class="adCamp st-${AD_ST_MAP[c.status]||'on'}${on?' sel':''}">
+   <label class="adCampChk" title="勾选后可批量暂停 / 恢复 / 关闭 / 调预算"><input type="checkbox" data-adsel="${c.id}" ${on?'checked':''} aria-label="选择计划 ${esc(c.name)}"><i></i></label>
    <div class="adCampTop">
     <div class="adCampId"><span class="adStDot" title="${c.status}"></span><div><b>${esc(c.name)}</b><div class="adCampTags"><span class="adTag">${c.id}</span><span class="adTag ty">${adTypeShort(c.type)}</span>${api?'<span class="adTag api">Open API 可管理</span>':'<span class="adTag ro" title="该类型 Open API 未开放，创建 / 修改 / 暂停均在卖家中心">仅卖家中心</span>'}</div></div></div>
     <div class="adCampRight">${adState(c.status)}<div class="adCampOps">${adPlanOps(c,true)}</div></div>
@@ -551,12 +554,16 @@ function adCampaignsTab(){
   </article>`
  }
  const listPage=adSlice(list,'camp')
+ const selAll=list.length>0&&list.every(c=>sel.includes(c.id))
+ const pols=adDb().policies||[],polOn=pols.filter(p=>p.status==='运行中').length
+ const selN=sel.length
+ const bulkBar=selN?`<div class="adBulkBar" role="region" aria-label="批量操作"><span class="adBulkInfo"><b>已选 ${selN} 个计划</b><small>仅 Open API 可管理的计划会执行，其余在弹窗里列出跳过原因</small></span><span class="adBulkActs">${adBtn('批量暂停','adBulk','pause','warn','把选中的投放中 / 学习期计划批量改为已暂停（可恢复）')}${adBtn('批量恢复','adBulk','resume','ok','把选中的已暂停计划批量恢复投放（余额不足的店铺会被拦截）')}${adBtn('批量调预算','adBulk','budget','soft','批量按比例 / 统一设值 / 增减调整日预算，执行前可预览变更')}${adBtn('批量关闭','adBulk','close','danger','把选中计划批量置为已结束（不可恢复），仅管理员可执行')}${adBtn('清空选择','adSelAll','clear','text','取消当前所有勾选')}</span></div>`:''
  const listHtml=list.length?`<div class="adCampList">${listPage.rows.map(campCard).join('')}</div>`+adPager(list.length,'camp','个计划'):`<article class="card empty"><h3>当前筛选下没有广告计划</h3><p>试试清空筛选条件，或直接新建一个广告计划。</p><div class="filters" style="justify-content:center"><button data-act="adClearF" data-key="">清空筛选</button><button data-act="adNew" data-key="">＋ 新建广告</button></div></article>`
  return adCal('<b>自建广告 · 可创建类型（v2.ads.*）</b><span>① 商品全站推广 Item GMV Max：v2.ads.create_manual_product_ads（bidding_method=auto）｜ ② 店铺全站推广 Shop GMV Max：v2.ads.create_gms_product_campaign（每店限 1 个）｜ ③ 手动商品广告：v2.ads.create_manual_product_ads（bidding_method=manual，Mall / 白名单）｜ 自动商品广告 create_auto_product_ads 官方标注 coming offline soon，不再提供入口；其余类型仅卖家中心创建</span>')
  +kpi
  +`<div class="adToolbar"><div class="adFilterRows">${typeRow}${stRow}</div>${search}</div>`
- +`<div class="adListHead"><span>共 <b>${cs.length}</b> 个计划 · 当前筛选 <b>${list.length}</b> 个${list.length&&listPage.pages>1?` · 第 <b>${listPage.pg}</b> / ${listPage.pages} 页`:''}</span><span class="adListLegend">${dirty?adBtn('清空筛选','adClearF','','text','重置类型 / 状态 / 搜索关键词'):''}<details class="adHelp"><summary title="展开查看每个操作按钮的说明">操作说明</summary><div class="adHelpBody"><b>详情</b>只读查看字段与效果 · <b>优化</b>按近周期表现给出建议并一键调整预算 / 目标 ROAS / 状态 · <b>修改</b>编辑该类型允许改的字段（含关键词） · <b>暂停 / 恢复</b>开关投放（余额不足时恢复会被拦截） · <b>删除</b>移除已暂停 / 已结束的计划（投放中需先暂停；Open API 无 delete 接口，为本地移除）</div></details></span></div>`
- +listHtml
+ +`<div class="adListHead"><span>共 <b>${cs.length}</b> 个计划 · 当前筛选 <b>${list.length}</b> 个${list.length&&listPage.pages>1?` · 第 <b>${listPage.pg}</b> / ${listPage.pages} 页`:''}</span><span class="adListLegend">${list.length?`<button class="adSelAllBtn" data-act="adSelAll" data-key="${selAll?'clear':'all'}" title="${selAll?'取消全选':'勾选当前筛选结果的全部 '+list.length+' 个计划（跨页保留）'}">${selAll?'取消全选':'全选当前筛选（'+list.length+'）'}</button>`:''}${adBtn('广告策略（'+polOn+'）','adPol','','soft','查看 / 新建 / 运行广告策略：按 ROAS、预算打满、余额可用天数等条件批量暂停 / 关闭 / 调预算')}${dirty?adBtn('清空筛选','adClearF','','text','重置类型 / 状态 / 搜索关键词'):''}<details class="adHelp"><summary title="展开查看每个操作按钮的说明">操作说明</summary><div class="adHelpBody"><b>批量操作</b>勾选计划后可批量暂停 / 恢复 / 调预算 / 关闭（仅管理员）；仅 Open API 可管理的计划会执行，其余列出跳过原因 · <b>广告策略</b>按条件（ROAS、预算打满、余额可用天数等）自动筛选命中计划，可试算后一键应用，或设为自动执行 · <b>详情</b>只读查看字段与效果 · <b>优化</b>按近周期表现给出建议并一键调整预算 / 目标 ROAS / 状态 · <b>修改</b>编辑该类型允许改的字段（含关键词） · <b>暂停 / 恢复</b>开关投放（余额不足时恢复会被拦截） · <b>删除</b>移除已暂停 / 已结束的计划（投放中需先暂停；Open API 无 delete 接口，为本地移除）</div></details></span></div>`
+ +bulkBar+listHtml
 }
 // 操作记录（广告）
 function adLogTab(){
@@ -1228,6 +1235,301 @@ function adApiModal(){
 }
 
 // ================= 动作分发 =================
+// ================= 批量操作（暂停 / 恢复 / 关闭 / 调预算） =================
+const AD_BULK_META={pause:{label:'批量暂停',unit:'个'},resume:{label:'批量恢复'},close:{label:'批量关闭'},budget:{label:'批量调预算'}}
+const adApiName=c=>c.type==='shop_gmv_max'?'edit_gms_product_campaign':'edit_manual_product_ads'
+function adBulkTargets(kind){
+ const sel=Array.isArray(state.adSel)?state.adSel:[]
+ const all=adDb().campaigns
+ return sel.map(id=>all.find(c=>c.id===id)).filter(Boolean).map(c=>{
+  if(!adIsApi(c.type))return {c,ok:false,why:'仅卖家中心管理（无 Open API），不可批量操作'}
+  if(kind==='pause'){if(!['投放中','学习期'].includes(c.status))return {c,ok:false,why:'当前为「'+c.status+'」，无需暂停'};return {c,ok:true}}
+  if(kind==='resume'){if(c.status!=='已暂停')return {c,ok:false,why:'当前为「'+c.status+'」，仅「已暂停」可恢复'};if(adAcc(c.shop).status==='余额不足')return {c,ok:false,why:'店铺广告余额不足（'+money(adAcc(c.shop).paid+adAcc(c.shop).free)+'），需先充值'};return {c,ok:true}}
+  if(kind==='close'){if(c.status==='已结束')return {c,ok:false,why:'已结束，无需重复关闭'};if(c.status==='学习期')return {c,ok:false,why:'学习期计划暂不建议关闭，请先暂停观察'};return {c,ok:true}}
+  if(!['投放中','学习期','已暂停'].includes(c.status))return {c,ok:false,why:'当前为「'+c.status+'」，不可调预算'}
+  if(!(c.dailyBudget>0))return {c,ok:false,why:'不限额计划不参与批量调预算'}
+  return {c,ok:true}
+ })
+}
+function adBudgetNew(c,mode,val){
+ if(mode==='set')return Math.max(1,Math.round(val*100)/100)
+ if(mode==='delta')return Math.max(1,Math.round((c.dailyBudget+val)*100)/100)
+ return Math.max(1,Math.round(c.dailyBudget*(1+val/100)*100)/100)
+}
+function adBulkModal(kind){
+ const m=AD_BULK_META[kind];if(!m)return
+ const tg=adBulkTargets(kind),okL=tg.filter(x=>x.ok),badL=tg.filter(x=>!x.ok)
+ if(!tg.length)return notify('请先勾选要批量操作的广告计划')
+ const rowT=x=>`<tr><td><b>${esc(x.c.name)}</b><div class="hintTxt">${x.c.id} · ${adTypeShort(x.c.type)}</div></td><td>${storeLabel(stores[x.c.shop])}</td><td>${adState(x.c.status)}</td><td>${x.ok?'<span class="adBulkWill">将执行</span>':'<span class="hintTxt">'+esc(x.why)+'</span>'}</td></tr>`
+ const head=`<div class="adNote"><b>${m.label} · 已选 ${tg.length} 个，可执行 ${okL.length} 个</b><span>${kind==='close'?'关闭＝把计划置为「已结束」，不可恢复；Shopee Open API 没有删除 / 关闭计划接口，真实场景只能在卖家中心暂停或结束投放，这里是本地状态变更并写操作记录。':'按每个计划类型逐条调用 v2.ads.edit_manual_product_ads / edit_gms_product_campaign（Shopee 无批量接口，Tengo 逐条执行并汇总结果）；每条执行都会写入操作记录。'}</span></div>`
+ const tableHtml=`<div class="wrap adBulkTbl"><table><thead><tr><th>计划</th><th>店铺</th><th>当前状态</th><th>执行判断</th>${kind==='budget'?'<th>变更预览</th>':''}</tr></thead><tbody>${tg.map(x=>kind==='budget'&&x.ok?rowT(x).replace('</tr>','<td class="adBkPrev" data-cid="'+x.c.id+'">—</td></tr>'):rowT(x)).join('')}</tbody></table></div>`
+ let extra=''
+ if(kind==='budget'){
+  extra=`<div class="adBkBox"><div class="adBkModes">
+   <label class="adBkMode"><input type="radio" name="adBkMode" value="pct" checked><span>按比例</span></label>
+   <label class="adBkMode"><input type="radio" name="adBkMode" value="set"><span>统一设为</span></label>
+   <label class="adBkMode"><input type="radio" name="adBkMode" value="delta"><span>统一增减</span></label>
+  </div>
+  <div class="adBkLine"><span id="adBkUnit">调整比例</span><div class="adBkQuick"><button type="button" data-act="adBkQuick" data-key="-20">−20%</button><button type="button" data-act="adBkQuick" data-key="-10">−10%</button><button type="button" data-act="adBkQuick" data-key="10">+10%</button><button type="button" data-act="adBkQuick" data-key="20">+20%</button></div><input id="adBkVal" type="number" step="1" value="-20" aria-label="批量调预算数值"><span id="adBkSuf">%</span></div>
+  <p class="hintTxt">日预算下限 ¥1；不限额计划不参与；执行前请核对上方逐条预览。</p></div>`
+ }
+ if(kind==='close')extra=`<label class="chk adBkAck"><input type="checkbox" id="adBkConfirm"> 我确认把以上 ${okL.length} 个计划关闭为「已结束」，关闭后不可恢复（只能重新新建）</label>`
+ const body=`${head}${extra}${tableHtml}${badL.length?`<p class="hintTxt">另有 ${badL.length} 个计划不会执行，原因已在上表「执行判断」列标出。</p>`:''}<p id="adHint" class="danger"></p><div class="actions">${adBtn('取消','adClose','','text','关闭弹窗，不做任何修改')}<button class="adBtn ${kind==='close'?'adBtnDanger':'adBtnPri'}" data-act="adBulkDo" data-key="${kind}" ${okL.length?'':'disabled'} title="按上表判断逐条执行并写入操作记录">确认${m.label.replace('批量','')}（${okL.length} 个）</button></div>`
+ modal(m.label+' · 已选 '+tg.length+' 个计划',body,true)
+ if(kind==='budget')adBkPreview()
+}
+function adBkPreview(){
+ if(!dialog.open)return
+ const modeEl=dialog.querySelector('input[name="adBkMode"]:checked'),valEl=$('#adBkVal');if(!modeEl||!valEl)return
+ const mode=modeEl.value,val=+valEl.value||0
+ const unit=$('#adBkUnit'),suf=$('#adBkSuf'),quick=dialog.querySelector('.adBkQuick')
+ if(unit)unit.textContent=mode==='pct'?'调整比例':mode==='set'?'统一日预算':'增减金额'
+ if(suf)suf.textContent=mode==='pct'?'%':'元'
+ if(quick)quick.hidden=mode!=='pct'
+ dialog.querySelectorAll('.adBkPrev').forEach(td=>{const c=adDb().campaigns.find(x=>x.id===td.dataset.cid);if(!c)return;const nv=adBudgetNew(c,mode,val);td.innerHTML=c.dailyBudget+' → <b>'+nv+'</b><div class="hintTxt">'+money(c.dailyBudget)+' → '+money(nv)+'（'+(nv>=c.dailyBudget?'+':'−')+pct(c.dailyBudget?Math.abs(nv-c.dailyBudget)/c.dailyBudget:0)+'）</div>'})
+}
+const adBkQuickAction=v=>{const el=$('#adBkVal');if(el){el.value=v;adBkPreview()}return}
+// 统一执行器：批量操作与策略共用（校验余额不足 / 状态前置条件，逐条写操作记录）
+function adExecOps(ops,tag){
+ const ok=[],skip=[],fail=[]
+ ops.forEach(o=>{const c=o.c,ch=o.change||{};try{
+  if(!adIsApi(c.type)){skip.push({c,why:'仅卖家中心管理（无 Open API）'});return}
+  if(ch.status==='投放中'){if(c.status!=='已暂停'){skip.push({c,why:'当前为「'+c.status+'」，仅已暂停可恢复'});return}if(adAcc(c.shop).status==='余额不足'){skip.push({c,why:'店铺广告余额不足，需先充值'});return}}
+  if(ch.status==='已暂停'&&!['投放中','学习期'].includes(c.status)){skip.push({c,why:'当前为「'+c.status+'」，无需暂停'});return}
+  if(ch.status==='已结束'&&c.status==='已结束'){skip.push({c,why:'已结束，无需重复关闭'});return}
+  const msgs=[],api=adApiName(c)
+  if(ch.status&&ch.status!==c.status){
+   const from=c.status;c.status=ch.status
+   msgs.push(ch.status==='投放中'?`恢复广告计划（v2.ads.${api}） · ${c.name}（${c.id}）`:ch.status==='已暂停'?`暂停广告计划（v2.ads.${api}） · ${c.name}（${c.id}）`:`关闭广告计划（置为已结束；Open API 无关闭 / 删除接口，本地终态） · ${c.name}（${c.id}）`)
+   if(ch.status==='已暂停'&&from==='学习期')msgs.push('（学习期暂停）')
+  }
+  if(ch.budget!=null&&Math.abs(ch.budget-c.dailyBudget)>1e-9){const old=c.dailyBudget;c.dailyBudget=Math.round(ch.budget*100)/100;msgs.push(`调整日预算（v2.ads.${api}，daily_budget ${old}→${c.dailyBudget}） · ${c.name}（${c.id}）`)}
+  if(ch.roasTarget!=null||ch.bidding){const oldB=c.bidding,oldR=c.roasTarget;if(ch.bidding)c.bidding=ch.bidding;if(ch.roasTarget!=null)c.roasTarget=ch.roasTarget;msgs.push(`调整竞价 / 目标 ROAS（v2.ads.${api}，${oldB==='custom_roas'?oldR:'自动'}→${c.bidding==='custom_roas'?c.roasTarget:'自动'}） · ${c.name}（${c.id}）`)}
+  if(!msgs.length){skip.push({c,why:'无实际变更'});return}
+  c.updatedAt=nowStr()
+  msgs.forEach(m=>log(c.shop,(tag||'')+m,{adId:c.id}))
+  ok.push({c,change:ch,desc:o.desc||msgs.map(m=>m.split('（')[0]).join('、')})
+ }catch(e){fail.push({c,why:e.message})}})
+ save()
+ return {ok,skip,fail}
+}
+function adBulkResultModal(title,res,extraSkip){
+ const li=(x,cls)=>`<li class="${cls||''}"><b>${esc(x.c.name)}</b> <span class="hintTxt">${x.c.id} · ${esc(stores[x.c.shop].name)}</span>${x.desc?'<em>'+esc(x.desc)+'</em>':x.why?'<em>'+esc(x.why)+'</em>':''}</li>`
+ const allSkip=(res.skip||[]).concat(extraSkip||[])
+ modal(title+' · 执行结果',`<div class="adNote"><b>成功 ${res.ok.length} 个 · 跳过 ${allSkip.length} 个 · 失败 ${res.fail.length} 个</b><span>每次成功变更都已逐条写入「操作记录」；跳过项没有修改任何数据。</span></div>
+ ${res.ok.length?`<h4 class="formSec">已执行（${res.ok.length}）</h4><ul class="adResList">${res.ok.map(x=>li(x,'ok')).join('')}</ul>`:''}
+ ${allSkip.length?`<h4 class="formSec">跳过（${allSkip.length}）</h4><ul class="adResList">${allSkip.map(x=>li(x,'sk')).join('')}</ul>`:''}
+ ${res.fail.length?`<h4 class="formSec">失败（${res.fail.length}）</h4><ul class="adResList">${res.fail.map(x=>li(x,'bad')).join('')}</ul>`:''}
+ <div class="actions"><button class="adBtn adBtnPri" data-action="close">完成</button></div>`,true)
+}
+function adBulkDoAction(kind){
+ const m=AD_BULK_META[kind];if(!m)return
+ const tg=adBulkTargets(kind),okL=tg.filter(x=>x.ok)
+ if(!okL.length)return ($('#adHint')&&($('#adHint').textContent='没有可执行的计划（原因见上表「执行判断」）'))
+ const hint=$('#adHint')
+ if(kind==='close'){const ack=$('#adBkConfirm');if(!ack||!ack.checked){if(hint)hint.textContent='请先勾选下方「我确认…」后再执行批量关闭';return}}
+ let mode='',val=0
+ if(kind==='budget'){
+  const me=dialog.querySelector('input[name="adBkMode"]:checked');mode=me?me.value:'pct';val=+$('#adBkVal').value
+  if(!isFinite(val)||val===0){if(hint)hint.textContent='请输入非 0 的调整数值';return}
+  if(mode==='set'&&val<1){if(hint)hint.textContent='统一日预算不能低于 ¥1';return}
+  if(mode==='pct'&&Math.abs(val)>90){if(hint)hint.textContent='按比例调整范围须在 −90% ~ +90% 之间';return}
+ }
+ const ops=okL.map(({c})=>{
+  if(kind==='pause')return {c,change:{status:'已暂停'},desc:'投放中 / 学习期 → 已暂停'}
+  if(kind==='resume')return {c,change:{status:'投放中'},desc:'已暂停 → 投放中'}
+  if(kind==='close')return {c,change:{status:'已结束'},desc:c.status+' → 已结束（不可恢复）'}
+  const nv=adBudgetNew(c,mode,val);return {c,change:{budget:nv},desc:'日预算 '+money(c.dailyBudget)+' → '+money(nv)}
+ })
+ const res=adExecOps(ops,'【'+m.label+'】')
+ render()
+ adBulkResultModal(m.label,res,tg.filter(x=>!x.ok).map(x=>({c:x.c,why:x.why})))
+ notify(`${m.label}完成：成功 ${res.ok.length} 个，跳过 ${res.skip.length+tg.filter(x=>!x.ok).length} 个`)
+}
+// ================= 广告策略（条件 → 动作，复用批量执行器） =================
+const AD_POL_COND={
+ roas_lt:{label:'近 7 天 ROAS <',unit:'',def:2.5,hasV:true},
+ roas_gt:{label:'近 7 天 ROAS ≥',unit:'',def:4,hasV:true},
+ roas_tgt_pct:{label:'近 7 天 ROAS < 目标 ROAS 的',unit:'%',def:80,hasV:true},
+ budget_full:{label:'日均花费 ≥ 日预算 × 95%（预算打满）',hasV:false},
+ bal_days:{label:'广告余额预计可用 <',unit:'天',def:2,hasV:true},
+ zero_expo:{label:'近 7 天 0 曝光且 0 花费',hasV:false},
+ ctr_lt:{label:'近 7 天 CTR <',unit:'%',def:1.2,hasV:true},
+ tacos_gt:{label:'近 7 天广告费率 TACOS >',unit:'%',def:12,hasV:true}
+}
+const AD_POL_ACT={
+ pause:{label:'暂停计划',hasV:false,def:0,unit:''},
+ close:{label:'关闭计划（置为已结束，不可恢复）',hasV:false,def:0,unit:''},
+ budget_pct:{label:'日预算按比例调整',hasV:true,def:-20,unit:'%',min:-50,max:50},
+ budget_set:{label:'日预算统一设为',hasV:true,def:100,unit:'元',min:1},
+ roas_set:{label:'目标 ROAS 改为',hasV:true,def:3.5,unit:'',min:1},
+ notify:{label:'仅提醒（不修改任何参数）',hasV:false,def:0,unit:''}
+}
+const AD_POL_MODES={notify:'仅提醒',confirm:'需确认',auto:'自动执行'}
+const adPolById=id=>(adDb().policies||[]).find(p=>p.id===id)
+function adPolScopeTxt(p){
+ const sh=(p.shops==='all'||!Array.isArray(p.shops)||!p.shops.length)?'全部店铺':p.shops.map(i=>stores[i]?stores[i].name:'').filter(Boolean).join('、')
+ const ty=(!p.types||!p.types.length)?'全部类型':p.types.map(t=>adTypeShort(t)).join(' / ')
+ return sh+' · '+ty
+}
+function adPolCondTxt(p){return (p.conds||[]).map(k=>{const d=AD_POL_COND[k.k];return d?d.label+(d.hasV?' '+k.v+(d.unit||''):''):''}).filter(Boolean).join(' 且 ')||'（未设置条件）'}
+function adPolActTxt(p){const a=p.act||{},d=AD_POL_ACT[a.type];if(!d)return'—';if(!d.hasV)return d.label;return d.label+' '+(a.type==='budget_pct'&&+a.v>0?'+':'')+a.v+(d.unit||'')}
+function adPolChange(p,c,x){
+ const act=p.act||{},t=act.type
+ if(t==='notify')return {desc:'仅提醒（不改参数）'}
+ if(t==='pause'){if(c.status!=='投放中')return {skip:'当前为「'+c.status+'」，仅投放中可暂停（学习期已被护栏跳过）'};return {change:{status:'已暂停'},desc:'暂停（投放中 → 已暂停）'}}
+ if(t==='close'){if(p.mode==='auto')return {skip:'护栏：自动执行不允许关闭计划，请改为需确认后手动确认'};return {change:{status:'已结束'},desc:'关闭（'+c.status+' → 已结束，不可恢复）'}}
+ if(t==='budget_pct'){if(!(c.dailyBudget>0))return {skip:'不限额计划不参与预算调整'};const v=Math.max(-50,Math.min(50,+act.v||0));const nv=Math.max(1,Math.round(c.dailyBudget*(1+v/100)*100)/100);return {change:{budget:nv},desc:'日预算 '+money(c.dailyBudget)+' → '+money(nv)+'（'+(v>=0?'+':'')+v+'%）'}}
+ if(t==='budget_set'){if(!(c.dailyBudget>0))return {skip:'不限额计划不参与预算调整'};let nv=Math.max(1,Math.round((+act.v||0)*100)/100);const lo=c.dailyBudget*.5,hi=c.dailyBudget*1.5,cl=Math.max(lo,Math.min(hi,nv));let note='';if(Math.abs(cl-nv)>0.005){note='（护栏：单次幅度≤50%，按 '+money(cl)+' 执行）';nv=Math.round(cl*100)/100}return {change:{budget:nv},desc:'日预算 '+money(c.dailyBudget)+' → '+money(nv)+note}}
+ if(t==='roas_set'){const v=Math.max(1,Math.round((+act.v||1)*100)/100);if(c.bidding==='custom_roas'&&Math.abs((c.roasTarget||0)-v)<1e-9)return {skip:'目标 ROAS 已是 '+v+'，无变化'};return {change:{bidding:'custom_roas',roasTarget:v},desc:c.bidding==='custom_roas'?('目标 ROAS '+(c.roasTarget||'—')+' → '+v):('竞价 自动出价 → 自定义 ROAS '+v)}}
+ return {skip:'未知动作'}
+}
+function adPolEval(p){
+ const days=7,cs=adCampaigns().filter(c=>(p.shops==='all'||!Array.isArray(p.shops)||!p.shops.length||p.shops.includes(c.shop))&&(!p.types||!p.types.length||p.types.includes(c.type)))
+ const today=day(0).replace('/','-'),runs=(adDb().polRuns||[]).filter(r=>r.polId===p.id&&String(r.at||'').slice(0,5)===today)
+ const cool=new Set();runs.forEach(r=>(r.hitIds||[]).forEach(id=>cool.add(id)))
+ const hits=[],skips=[]
+ cs.forEach(c=>{
+  if(!adIsApi(c.type))return skips.push({c,why:'仅卖家中心管理（无 Open API）'})
+  if(c.status==='已结束')return skips.push({c,why:'已结束计划不可操作'})
+  if(c.status==='学习期')return skips.push({c,why:'学习期跳过（避免打断冷启动）'})
+  if(cool.has(c.id))return skips.push({c,why:'今日已命中并执行（24h 冷却）'})
+  const x=adAgg([c],days),rep=report([stores[c.shop]]).now,avg=x.spend/days,bal=adAcc(c.shop).paid+adAcc(c.shop).free,tacos=rep.sales?x.spend/rep.sales:0
+  const pass=(p.conds||[]).length>0&&(p.conds||[]).every(k=>{const v=+k.v
+   switch(k.k){
+    case 'roas_lt':return x.roas<v
+    case 'roas_gt':return x.roas>=v
+    case 'roas_tgt_pct':return c.bidding==='custom_roas'&&c.roasTarget>0&&x.roas<c.roasTarget*v/100
+    case 'budget_full':return c.dailyBudget>0&&avg>=c.dailyBudget*.95
+    case 'bal_days':return avg>0&&bal/avg<v
+    case 'zero_expo':return x.impressions===0&&x.spend===0
+    case 'ctr_lt':return x.ctr<v/100
+    case 'tacos_gt':return tacos>v/100
+   }return false})
+  if(!pass)return
+  const out=adPolChange(p,c,x)
+  if(out.skip)return skips.push({c,why:out.skip})
+  hits.push({c,x,change:out.change||null,desc:out.desc,act:p.act.type})
+ })
+ return {hits,skips,scopeN:cs.length}
+}
+function adPolRecord(p,res,skips,note){
+ const d=adDb();if(!Array.isArray(d.polRuns))d.polRuns=[]
+ if(!d.polSeq)d.polSeq=1000
+ d.polSeq++
+ const run={id:'PR'+d.polSeq,polId:p.id,polName:p.name,at:adNow(),mode:p.mode,by:p.mode==='auto'?'自动':state.user,ok:res.ok.length,skip:(res.skip||[]).length+(skips||[]).length,hitIds:res.ok.map(o=>o.c.id),note:note||''}
+ d.polRuns.unshift(run);if(d.polRuns.length>40)d.polRuns=d.polRuns.slice(0,40)
+ p.lastRun=run.at
+ save();return run
+}
+function adPolResultModal(p,ev,res){
+ if(res){return adBulkResultModal('策略「'+p.name+'」',res,ev.skips.map(x=>({c:x.c,why:x.why})))}
+ const li=(x,cls)=>`<li class="${cls||''}"><b>${esc(x.c.name)}</b> <span class="hintTxt">${x.c.id} · ${esc(stores[x.c.shop].name)}</span><em>${esc(x.desc||x.why||'')}</em></li>`
+ modal('策略试算 · '+p.name,`<div class="adNote"><b>${esc(adPolCondTxt(p))} → ${esc(adPolActTxt(p))}</b><span>范围：${esc(adPolScopeTxt(p))}（${ev.scopeN} 个计划）· 执行模式：${AD_POL_MODES[p.mode]} · 命中 ${ev.hits.length} 个 · 跳过 ${ev.skips.length} 个。试算只做计算，不会修改任何计划。</span></div>
+ ${ev.hits.length?`<h4 class="formSec">命中计划（${ev.hits.length}）</h4><ul class="adResList">${ev.hits.map(x=>li(x,'ok')).join('')}</ul>`:empty('没有计划命中该策略条件')}
+ ${ev.skips.length?`<h4 class="formSec">跳过（${ev.skips.length}）</h4><ul class="adResList">${ev.skips.map(x=>li(x,'sk')).join('')}</ul>`:''}
+ <div class="actions"><button data-action="close">关闭</button>${ev.hits.length&&p.mode!=='notify'&&p.act.type!=='notify'?`<button class="adBtn adBtnPri" data-act="adPolApply" data-key="${p.id}" title="把命中的计划按策略动作执行并写入操作记录">应用并执行（${ev.hits.length} 个）</button>`:''}</div>`,true)
+}
+function adPolCalcModal(id){const p=adPolById(id);if(!p)return notify('未找到策略');adPolResultModal(p,adPolEval(p))}
+function adPolApplyAction(id){
+ const p=adPolById(id);if(!p)return notify('未找到策略')
+ const ev=adPolEval(p),ops=ev.hits.filter(h=>h.change).map(h=>({c:h.c,change:h.change,desc:h.desc}))
+ if(!ops.length){render();return adPolResultModal(p,ev)}
+ const res=adExecOps(ops,'【策略·'+p.name+'】')
+ adPolRecord(p,res,ev.skips,'应用执行')
+ render();adPolResultModal(p,ev,res)
+ notify('策略「'+p.name+'」执行完成：成功 '+res.ok.length+' 个')
+}
+function adPolRunAction(id){
+ const p=adPolById(id);if(!p)return notify('未找到策略')
+ if(p.status!=='运行中')return notify('策略「'+p.name+'」已停用，请先启用')
+ const ev=adPolEval(p)
+ if(p.mode==='notify'||p.act.type==='notify'){
+  adPolRecord(p,{ok:[],skip:[]},ev.skips,'仅提醒')
+  render();notify('策略「'+p.name+'」命中 '+ev.hits.length+' 个计划（仅提醒，未修改任何计划）')
+  return adPolResultModal(p,ev)
+ }
+ if(p.mode==='confirm')return adPolResultModal(p,ev)
+ adPolApplyAction(id)
+}
+function adPolModal(){
+ const d=adDb(),pols=d.policies||[],runs=(d.polRuns||[]).slice().sort((a,b)=>a.at<b.at?1:a.at>b.at?-1:0).slice(0,8)
+ const cards=pols.length?pols.map(p=>{
+  const on=p.status==='运行中'
+  return `<article class="adPolCard"><div class="adPolHead"><div><b>${esc(p.name)}</b><span class="adTag">${p.id}</span>${status(p.status,!on)}<span class="adTag ${p.mode==='auto'?'api':p.mode==='confirm'?'ty':''}">${AD_POL_MODES[p.mode]}</span></div><div class="adPolOps">${adBtn('试算','adPolCalc',p.id,'text','按近 7 天数据试算命中计划，不改任何数据')}${on?adBtn('立即运行','adPolRun',p.id,'primary','按策略模式执行：需确认先看命中清单，自动执行直接应用并写记录'):''}${adBtn('编辑','adPolEdit',p.id,'text','修改策略范围、条件、动作与执行模式')}${adBtn(on?'停用':'启用','adPolToggle',p.id,on?'warn':'ok',on?'停用后不再参与运行':'重新启用该策略')}${adBtn('删除','adPolDel',p.id,'danger','删除该策略（不影响已命中的计划）')}</div></div>
+   <div class="adPolBody"><div><small>触发条件</small><span>${esc(adPolCondTxt(p))}</span></div><div><small>执行动作</small><span>${esc(adPolActTxt(p))}</span></div><div><small>适用范围</small><span>${esc(adPolScopeTxt(p))}</span></div><div><small>最近运行</small><span>${p.lastRun?esc(p.lastRun):'—'}</span></div></div></article>`}).join(''):empty('还没有广告策略，点右上角「＋ 新建策略」创建')
+ const runRows=runs.map(r=>[`<b>${esc(r.polName||r.polId)}</b><div class="hintTxt">${esc(r.polId)} · ${esc(r.id||'')}</div>`,esc(r.at),AD_POL_MODES[r.mode]||esc(r.mode),`成功 ${r.ok} · 跳过 ${r.skip}`,esc(r.by||'—'),esc(r.note||'—')])
+ modal('广告策略（'+pols.length+'）',`<div class="adNote"><b>策略＝条件 → 动作，命中后走与「批量操作」相同的执行器</b><span>统一护栏：仅 Open API 可管理的 3 类计划参与；学习期跳过；同一计划 24 小时冷却；预算单次幅度 ≤ 50%、下限 ¥1；余额不足不能恢复；「关闭」只允许「需确认」模式手动确认。策略命中与执行都会写入「操作记录」。</span></div>
+ <div class="adPolTop"><span>执行模式：<b>仅提醒</b> 只记录命中 → <b>需确认</b> 先看清单再一键应用 → <b>自动执行</b> 立即应用并写记录</span>${adBtn('＋ 新建策略','adPolNew','','primary','新建广告策略：设置范围、条件、动作和执行模式')}</div>
+ <div class="adPolList">${cards}</div>
+ <h4 class="formSec">最近运行记录</h4>
+ ${runRows.length?`<div class="wrap"><table><thead><tr><th>策略</th><th>运行时间</th><th>模式</th><th>结果</th><th>操作人</th><th>备注</th></tr></thead><tbody>${runRows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:empty('尚未运行过策略')}
+ <div class="actions"><button data-action="close">关闭</button></div>`,true)
+}
+function adPolEditModal(id){
+ const p=id?adPolById(id):null
+ const shSel=(!p||p.shops==='all'||!Array.isArray(p.shops)||!p.shops.length)?null:p.shops
+ const tySel=(!p||!p.types||!p.types.length)?null:p.types
+ const c1=(p&&p.conds&&p.conds[0])||{k:'roas_tgt_pct',v:80},c2=(p&&p.conds&&p.conds[1])||{k:'',v:''}
+ const condOpts=(cur)=>`<option value="">（不使用）</option>`+Object.keys(AD_POL_COND).map(k=>`<option value="${k}" ${cur===k?'selected':''}>${esc(AD_POL_COND[k].label)}</option>`).join('')
+ const act=p?(p.act||{type:'pause'}):{type:'pause',v:''}
+ const actOpts=Object.keys(AD_POL_ACT).map(k=>`<option value="${k}" ${act.type===k?'selected':''}>${esc(AD_POL_ACT[k].label)}</option>`).join('')
+ const mode=p?p.mode:'confirm'
+ const shops=scoped()
+ const hasV1=c1.k&&AD_POL_COND[c1.k]&&AD_POL_COND[c1.k].hasV,hasV2=c2.k&&AD_POL_COND[c2.k]&&AD_POL_COND[c2.k].hasV
+ const condRow=(n,c)=>`<div class="adPolCondRow"><select class="adPolK" data-n="${n}" aria-label="策略条件 ${n}">${condOpts(c.k)}</select><input class="adPolV" id="polV${n}" type="number" step="any" value="${c.v!==''&&c.v!=null&&c.k&&AD_POL_COND[c.k]&&AD_POL_COND[c.k].hasV?esc(c.v):''}" aria-label="条件 ${n} 阈值" ${c.k&&AD_POL_COND[c.k]&&!AD_POL_COND[c.k].hasV?'hidden':''}><span class="adPolU" id="polU${n}">${c.k&&AD_POL_COND[c.k]?esc(AD_POL_COND[c.k].unit||''):''}</span></div>`
+ const body=`<div class="adForm adPolForm"><div class="adPolScroll">
+ <div class="adFormGrid"><label>策略名称<input id="polName" value="${esc(p?p.name:'')}" placeholder="例如：低 ROAS 止损暂停" maxlength="30"></label><label>状态<select id="polStatus"><option value="运行中" ${!p||p.status==='运行中'?'selected':''}>运行中</option><option value="已停用" ${p&&p.status==='已停用'?'selected':''}>已停用</option></select></label></div>
+ <div class="adSec"><h4>适用范围</h4><div class="adPolPick"><small>店铺（不勾选＝全部已授权店铺）</small><div class="adPolChks">${shops.map(s=>`<label class="chk"><input type="checkbox" class="polShop" value="${s.i}" ${!shSel||shSel.includes(s.i)?'checked':''}> ${esc(s.name)}</label>`).join('')}</div></div>
+ <div class="adPolPick"><small>广告类型（不勾选＝全部类型；仅 Open API 3 类可被执行）</small><div class="adPolChks">${AD_API_TYPES.map(t=>`<label class="chk"><input type="checkbox" class="polType" value="${t}" ${!tySel||tySel.includes(t)?'checked':''}> ${adTypeShort(t)}</label>`).join('')}</div></div></div>
+ <div class="adSec"><h4>触发条件（近 7 天数据，可设 1–2 条，同时满足才命中）</h4>${condRow(1,c1)}${condRow(2,c2)}<p class="hintTxt">ROAS < 目标 ROAS 的 % 只对「自定义 ROAS」竞价的计划生效；预算打满＝近 7 天日均花费 ≥ 日预算 × 95%；余额可用天数 = 余额 ÷ 近 7 天日均花费。</p></div>
+ <div class="adSec"><h4>执行动作与模式</h4><div class="adPolActRow"><select id="polAct">${actOpts}</select><input id="polActV" type="number" step="any" value="${act.v!==''&&act.v!=null?esc(act.v):(AD_POL_ACT[act.type]&&AD_POL_ACT[act.type].hasV?AD_POL_ACT[act.type].def:'')}" aria-label="动作参数"><span class="adPolU" id="polActU">${AD_POL_ACT[act.type]?esc(AD_POL_ACT[act.type].unit||''):''}</span></div>
+ <div class="adPolModeGrid">${Object.keys(AD_POL_MODES).map(k=>`<label class="adOpt"><input type="radio" name="polMode" value="${k}" ${mode===k?'checked':''}><span><b>${AD_POL_MODES[k]}</b><small>${k==='notify'?'只记录命中与提醒，不修改计划':k==='confirm'?'先列出命中计划，确认后一键应用':'立即应用并写记录（受护栏约束，不允许关闭）'}</small></span></label>`).join('')}</div></div>
+ </div><p id="adHint" class="danger adPolHint"></p><div class="adNewFoot"><span class="adFootSum">保存后可在「广告策略」里试算 / 运行</span><span class="adFootActs"><button data-action="close">取消</button><button class="adBtn adBtnPri" data-act="adPolSave" data-key="${p?p.id:''}" title="保存策略">保存策略</button></span></div></div>`
+ modal((p?'编辑广告策略 · '+p.id:'新建广告策略'),body,true,'wide adPolDlg')
+}
+function adPolSaveAction(id){
+ const name=($('#polName')?.value||'').trim(),mode=(dialog.querySelector('input[name="polMode"]:checked')||{}).value||'confirm',st=$('#polStatus')?.value||'运行中'
+ const hint=$('#adHint')
+ if(!name){if(hint)hint.textContent='请填写策略名称';return}
+ const sh=[...dialog.querySelectorAll('.polShop:checked')].map(x=>+x.value),shops=sh.length===scoped().length?'all':sh
+ const types=[...dialog.querySelectorAll('.polType:checked')].map(x=>x.value)
+ const conds=[]
+ for(const n of [1,2]){const k=dialog.querySelector('.adPolK[data-n="'+n+'"]')?.value;if(!k)continue;const d=AD_POL_COND[k];let v=0;if(d.hasV){v=+$('#polV'+n).value;if(!isFinite(v)||v<=0){if(hint)hint.textContent='条件 '+(conds.length+1)+'「'+d.label+'」请填写大于 0 的数值';return}}conds.push({k,v})}
+ if(!conds.length){if(hint)hint.textContent='至少设置 1 条触发条件';return}
+ const at=$('#polAct')?.value,ad=AD_POL_ACT[at]
+ if(!ad){if(hint)hint.textContent='请选择执行动作';return}
+ let av=0
+ if(ad.hasV){av=+$('#polActV').value;if(!isFinite(av)||av===0){if(hint)hint.textContent='请填写动作参数（非 0）';return}
+  if(at==='budget_pct'&&(av<-50||av>50)){if(hint)hint.textContent='日预算按比例调整范围 −50% ~ +50%';return}
+  if(at==='budget_set'&&av<1){if(hint)hint.textContent='统一日预算不能低于 ¥1';return}
+  if(at==='roas_set'&&av<1){if(hint)hint.textContent='目标 ROAS 不能低于 1';return}}
+ if(at==='close'&&mode==='auto'){if(hint)hint.textContent='「关闭计划」不允许自动执行，请改为「需确认」或「仅提醒」';return}
+ if(at==='notify'&&mode!=='notify'){mode='notify'}
+ const d=adDb();if(!Array.isArray(d.policies))d.policies=[]
+ const old=id?adPolById(id):null
+ if(old){Object.assign(old,{name,status:st,mode,shops,types,conds,act:{type:at,v:av},updatedAt:nowStr()})}
+ else{if(!d.polSeq)d.polSeq=1000;d.polSeq++;d.policies.push({id:'AP'+d.polSeq,name,status:st,mode,shops,types,conds,act:{type:at,v:av},createdAt:nowStr(),createdBy:state.user,lastRun:''})}
+ log(scoped()[0].i,`广告策略：${old?'修改':'新建'}策略「${name}」（${old?old.id:'AP'+d.polSeq}） · 条件：${adPolCondTxt({conds})} → ${adPolActTxt({act:{type:at,v:av}})} · ${AD_POL_MODES[mode]}`)
+ save();dialog.close();render();adPolModal();notify('已保存策略「'+name+'」')
+}
+function adPolToggleAction(id){
+ const p=adPolById(id);if(!p)return
+ p.status=p.status==='运行中'?'已停用':'运行中'
+ log(scoped()[0].i,`广告策略：${p.status==='运行中'?'启用':'停用'}策略「${p.name}」（${p.id}）`)
+ save();render();adPolModal();notify('已'+(p.status==='运行中'?'启用':'停用')+'策略「'+p.name+'」')
+}
+function adPolDelModal(id){
+ const p=adPolById(id);if(!p)return
+ modal('删除广告策略 · '+p.id,`<div class="adNote"><b>只删除策略本身，不影响已被命中的计划</b><span>历史运行记录保留在最近运行记录里，已执行的变更仍可在「操作记录」查到。</span></div><p>策略：<b>${esc(p.name)}</b>（${p.id} · ${AD_POL_MODES[p.mode]} · ${p.status}）</p><p class="hintTxt">${esc(adPolCondTxt(p))} → ${esc(adPolActTxt(p))}</p><div class="actions"><button data-action="close">取消</button><button class="adBtn adBtnDanger" data-act="adPolDelDo" data-key="${p.id}">确认删除</button></div>`,true)
+}
+function adPolDelDoAction(id){
+ const p=adPolById(id);if(!p)return
+ db.ads.policies=(db.ads.policies||[]).filter(x=>x.id!==id)
+ log(scoped()[0].i,`广告策略：删除策略「${p.name}」（${p.id}）`)
+ save();dialog.close();render();adPolModal();notify('已删除策略 '+id)
+}
+
 function adAction(d){
  const {act,key}=d
  if(act==='adTab'){state.tab=key;state.page=1;return render()}
@@ -1258,6 +1560,20 @@ function adAction(d){
  if(act==='adOptimizeApply')return adOptimizeApplyAction(key)
  if(act==='adDelete')return adDeleteModal(key)
  if(act==='adDeleteDo')return adDeleteDoAction(key)
+ if(act==='adSelAll'){if(roleOf()==='只读')return notify('当前角色（只读）仅可查看与导出，写操作已被拦截');const cs=adCampaigns(),q=(state.adQ||'').trim().toLowerCase(),list=cs.filter(c=>(!state.adType||c.type===state.adType)&&(!state.adStatus||c.status===state.adStatus)&&(!q||[c.name,c.id,adPromoText(c),adBidText(c)].concat((c.keywords||[]).map(k=>k.kw)).join(' ').toLowerCase().includes(q)));const cur=Array.isArray(state.adSel)?state.adSel:[];state.adSel=key==='clear'?[]:(list.every(c=>cur.includes(c.id))?cur.filter(id=>!list.some(c=>c.id===id)):[...new Set(cur.concat(list.map(c=>c.id)))]);return render()}
+ if(act==='adBulk')return adBulkModal(key)
+ if(act==='adBulkDo')return adBulkDoAction(key)
+ if(act==='adBkQuick')return adBkQuickAction(key)
+ if(act==='adPol')return adPolModal()
+ if(act==='adPolCalc')return adPolCalcModal(key)
+ if(act==='adPolRun')return adPolRunAction(key)
+ if(act==='adPolApply')return adPolApplyAction(key)
+ if(act==='adPolNew')return adPolEditModal('')
+ if(act==='adPolEdit')return adPolEditModal(key)
+ if(act==='adPolSave')return adPolSaveAction(key)
+ if(act==='adPolToggle')return adPolToggleAction(key)
+ if(act==='adPolDel')return adPolDelModal(key)
+ if(act==='adPolDelDo')return adPolDelDoAction(key)
  if(act==='adJoin')return adJoinModal(key)
  if(act==='adJoinDo')return adJoinDoAction(key)
  if(act==='adAdjust')return adAdjustModal(key)
@@ -1275,6 +1591,10 @@ function adAction(d){
 document.addEventListener('change',e=>{
  const t=e.target
  if(t.dataset&&t.dataset.adf){state[t.dataset.adf]=t.value;state.page=1;return render()}
+ if(t.dataset&&t.dataset.adsel){if(roleOf()==='只读'){t.checked=!t.checked;return}const id=t.dataset.adsel,cur=Array.isArray(state.adSel)?state.adSel:[];state.adSel=t.checked?[...new Set(cur.concat(id))]:cur.filter(x=>x!==id);return render()}
+ if(t.name==='adBkMode'){adBkPreview();return}
+ if(t.classList&&t.classList.contains('adPolK')){const n=t.dataset.n,u=$('#polU'+n),v=$('#polV'+n),d=AD_POL_COND[t.value];if(u)u.textContent=d?d.unit||'':'';if(v){v.hidden=!(d&&d.hasV);if(d&&d.hasV&&!v.value)v.value=d.def}}
+ if(t.id==='polAct'){const d=AD_POL_ACT[t.value],u=$('#polActU'),v=$('#polActV');if(u)u.textContent=d?d.unit||'':'';if(v){v.hidden=!(d&&d.hasV);if(d&&d.hasV)v.value=d.def}}
  if(!dialog.open)return
  if(t.name==='adMode'){const b=dialog.querySelector('#adItemBox');if(b)b.hidden=t.value!=='manual'}
  if(t.name==='adBid'){const b=dialog.querySelector('#adRoasBox');if(b)b.hidden=t.value!=='custom'}
@@ -1354,6 +1674,7 @@ document.addEventListener('mouseout',e=>{
 })
 let adQTimer=null
 document.addEventListener('input',e=>{
+ if(e.target.id==='adBkVal'){adBkPreview();return}
  if(!e.target.dataset||e.target.dataset.adq===undefined)return
  const v=e.target.value
  clearTimeout(adQTimer)

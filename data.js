@@ -1139,8 +1139,22 @@ function seedMarketing(){
 // - manual_product 手动商品广告（关键词 / 关联位）     创建 create_manual_product_ads（bidding_method=manual，Mall / 白名单）
 // - new_product / shop_ads / live_ads / brand_ads / meta_ads / google_ads：仅卖家中心，Open API 暂未开放
 // perf 为近 30 天总量（CNY），日序列与周期汇总由 ads.js 按确定性权重拆分；ads.accounts 为店铺级广告账户余额与开关快照。
+// 广告策略种子（条件 → 动作）：预置 5 条，覆盖止损暂停 / 低效封顶 / 达标放量 / 余额保护 / 零曝光清理
+function seedAdPolicies(){return [
+ {id:'AP1001',name:'低 ROAS 止损暂停',status:'运行中',mode:'confirm',shops:'all',types:[],conds:[{k:'roas_tgt_pct',v:80}],act:{type:'pause',v:0},createdAt:'2026-12-14 10:00',createdBy:'u1',lastRun:'2026-12-15 09:30'},
+ {id:'AP1002',name:'低效计划预算封顶',status:'运行中',mode:'confirm',shops:'all',types:[],conds:[{k:'roas_lt',v:3.5},{k:'budget_full',v:0}],act:{type:'budget_pct',v:-20},createdAt:'2026-12-14 10:05',createdBy:'u1',lastRun:'2026-12-15 09:30'},
+ {id:'AP1003',name:'达标计划放量 +20%',status:'运行中',mode:'confirm',shops:'all',types:[],conds:[{k:'roas_gt',v:4}],act:{type:'budget_pct',v:20},createdAt:'2026-12-14 10:10',createdBy:'u1',lastRun:'2026-12-15 09:30'},
+ {id:'AP1004',name:'余额不足保护',status:'运行中',mode:'auto',shops:'all',types:[],conds:[{k:'bal_days',v:2}],act:{type:'pause',v:0},createdAt:'2026-12-14 10:15',createdBy:'u1',lastRun:'2026-12-15 09:30'},
+ {id:'AP1005',name:'零曝光计划清理',status:'已停用',mode:'notify',shops:'all',types:[],conds:[{k:'zero_expo',v:0}],act:{type:'close',v:0},createdAt:'2026-12-14 10:20',createdBy:'u1',lastRun:''}
+]}
 function seedAds(){
  return {
+  policies:seedAdPolicies(),
+  polSeq:1005,
+  polRuns:[
+   {id:'PR1002',polId:'AP1004',polName:'余额不足保护',at:'2026-12-15 09:30',mode:'auto',by:'自动',ok:1,skip:8,hitIds:['AD1007'],note:'演示样本：余额可用不足 2 天，自动暂停 1 个'},
+   {id:'PR1001',polId:'AP1001',polName:'低 ROAS 止损暂停',at:'2026-12-15 09:30',mode:'confirm',by:'u1',ok:2,skip:8,hitIds:['AD1004','AD1013'],note:'演示样本：试算命中 2 个，确认后暂停'}
+  ],
   accounts:[
    {shop:0,opened:true,status:'正常',paid:1280.00,free:200.00,autoTopUp:true,campaignSurge:false,atuSalesRate:0},
    {shop:1,opened:true,status:'余额不足',paid:8.00,free:4.00,autoTopUp:false,campaignSurge:false,atuSalesRate:0},
@@ -1308,7 +1322,7 @@ const seedMaterials=()=>[
  {pi:10,src:'商城选中',at:'2026-12-15 18:26',note:'选品商城 · 纯棉圆领女士T恤'}
 ]
 const defaultDb=()=>({materials:seedMaterials(),pickAi:{msgs:[]},disabled:[8],drafts:seedDrafts(),shopItems:seedShopItems(),publishTasks:seedPublishTasks(),templates:seedTemplates(),sizeCharts:seedSizeCharts(),scSync:{},log:seedLog(),orderCases:seedOrderCases(),steps:{},tasks:[],marketing:seedMarketing(),ads:seedAds(),finance:seedFinance(),seq:{task:2000,item:8820000,model:7123100,global:2000,draft:2000,tpl:100,ad:1100,en:1100}})
-const state={days:14,metric:'sales',owner:'',market:'',shop:'',open:'经营中心',tab:'',query:'',q:'',fSite:'',fShop:'',fState:'',fCat:'',fSrc:'',fOwner:'',fTgt:'',fGlobal:'',fPlatform:'',fAssignee:'',fSort:'',fDir:'',page:1,user:'u1',pendingTab:'',fTplShop:'',fTplState:'',mSt:'',mShop:'',mQ:'',cType:'',cSite:'',cSt:'',rSt:'',eTool:'',eShop:'',eSt:'',efCamp:'',efShop:'',efSt:'',mkPg:{},adType:'',adStatus:'',adDim:'店铺',adQ:'',adLedger:'',adMetric:'gmv',adHour:'spend',adShopView:'',adOpt:'',adSort:'',adPageSize:10,adPg:{},finSt:'',finQ:'',finPage:1,finWt:'',finWtPage:1,finReconSt:'',autoQ:'',autoSt:'',autoMode:'',autoTrg:'',autoRunQ:'',autoRunSt:'',autoRunRule:'',autoLibQ:'',autoLibMod:'',mallCat:'',mallQ:'',mallPlat:'',mallSite:'',mallSort:'',mallOnlyNew:false,mallPage:1,mallPs:12,mallPicked:[]}
+const state={days:14,metric:'sales',owner:'',market:'',shop:'',open:'经营中心',tab:'',query:'',q:'',fSite:'',fShop:'',fState:'',fCat:'',fSrc:'',fOwner:'',fTgt:'',fGlobal:'',fPlatform:'',fAssignee:'',fSort:'',fDir:'',page:1,user:'u1',pendingTab:'',fTplShop:'',fTplState:'',mSt:'',mShop:'',mQ:'',cType:'',cSite:'',cSt:'',rSt:'',eTool:'',eShop:'',eSt:'',efCamp:'',efShop:'',efSt:'',mkPg:{},adType:'',adStatus:'',adDim:'店铺',adQ:'',adLedger:'',adMetric:'gmv',adHour:'spend',adOpt:'',adSort:'',adSel:[],adPageSize:10,adPg:{},finSt:'',finQ:'',finPage:1,finWt:'',finWtPage:1,finReconSt:'',autoQ:'',autoSt:'',autoMode:'',autoTrg:'',autoRunQ:'',autoRunSt:'',autoRunRule:'',autoLibQ:'',autoLibMod:'',mallCat:'',mallQ:'',mallPlat:'',mallSite:'',mallSort:'',mallOnlyNew:false,mallPage:1,mallPs:12,mallPicked:[]}
 // Shopee 模块统一数据范围：已授权店铺（db.disabled = 未完成授权，不进入筛选 / 统计 / 列表，只用于公共/平台店铺授权）
 function scoped(){const off=db.disabled||[];return stores.filter(s=>!off.includes(s.i)&&(!state.owner||state.owner===s.owner)&&(!state.market||state.market===s.market)&&(!state.shop||state.shop===s.name))}
 const storageKey='tengo.shopee.v17'
@@ -1384,6 +1398,10 @@ if(db.ads&&Array.isArray(db.ads.campaigns)){
  _sa.enrollments.forEach(e=>{if(!_eIds.has(e.id))db.ads.enrollments.push(JSON.parse(JSON.stringify(e)))})
  if(!Array.isArray(db.ads.ledger)||db.ads.ledger.length<=15)db.ads.ledger=JSON.parse(JSON.stringify(_sa.ledger))
  ;(db.ads.accounts||[]).forEach(a=>{if(a.shop===4&&!a.atuSalesRate)a.atuSalesRate=3})
+ if(!Array.isArray(db.ads.policies))db.ads.policies=seedAdPolicies()
+ seedAdPolicies().forEach(p=>{if(!db.ads.policies.some(x=>x.id===p.id))db.ads.policies.push(JSON.parse(JSON.stringify(p)))})
+ if(!Array.isArray(db.ads.polRuns))db.ads.polRuns=[]
+ if(!db.ads.polSeq||db.ads.polSeq<1000+db.ads.policies.length)db.ads.polSeq=1000+db.ads.policies.length
 }
 // 兼容旧缓存：12-18 木棉贸易新增跨境店（木棉优选·马来店 9 / 菲律宾店 10）——移除误挂到蓝鲸跨境橙光优选店的 8802002，补入新店商品与发布结果，并修正 G1003 的 PH 目标归属
 {
