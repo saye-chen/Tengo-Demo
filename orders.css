@@ -1,0 +1,187 @@
+.ordTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;margin:18px 0}
+.ordTiles button{background:white;border:1px solid var(--line);border-radius:14px;justify-content:start;text-align:left;padding:16px 18px;gap:14px;color:#68738b;font-size:13px}
+.ordTiles button:hover,.ordTiles .on{border-color:#897bf2;background:linear-gradient(115deg,#fff,#f1efff);box-shadow:0 3px 12px #5444d310;color:var(--accent)}
+.ordTiles strong{display:block;color:var(--ink);font-size:25px;line-height:1.3;font-variant-numeric:tabular-nums}
+.ordTiles i,.ordProduct i{display:grid;place-items:center;border-radius:12px;width:42px;height:42px;background:var(--soft);color:var(--accent)}
+.ordTiles button:nth-child(2) i{background:#fff2da;color:#b7700a}
+.ordTiles button:nth-child(3) i{background:#e7f2ff;color:#2579d8}
+.ordTiles button:last-child i{background:#dff8ef;color:#138164}
+.ordTiles button:nth-child(4):not(:last-child) i{background:#ffece8;color:#d75332}
+.ordTools,.ordTools form,.ordFoot,.ordProduct,.ordSummary{display:flex;align-items:center;gap:10px}
+.ordTools,.ordFoot{padding:14px 18px;color:#68738b;font-size:13px;flex-wrap:wrap}
+.ordTools form{border:1px solid var(--line);border-radius:9px;padding-left:10px;max-width:100%}
+.ordTools input{width:210px;min-width:0;border:0;background:transparent;padding:6px 0}
+.ordTools form button{color:var(--accent);white-space:nowrap}
+.ordTools span{margin-left:auto}
+.ordFoot{justify-content:end}
+.ordList{padding:0;overflow:hidden}
+.ordList td small{display:block;font-size:12px;margin-top:4px}
+.ordList td .text{padding:0;font-weight:550}
+.ordList td,.ordList th{padding:13px 15px;white-space:nowrap}
+.ordList tbody tr:hover{background:#fafaff}
+.ordList input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.ordProduct i{width:34px;height:34px;border-radius:9px;background:#f1f3fa;color:#627197}
+.ordRisk{color:#c25127;font-weight:550}
+.ordSummary,.ordConfirm{padding:16px;background:#f6f7fc;border-radius:10px;justify-content:space-between}
+.ordConfirm{max-height:220px;overflow:auto;margin-bottom:16px;line-height:2}
+.ordLine{border-left:2px solid var(--line);padding-left:18px;margin-left:6px;color:#68738b}
+.ordLine p:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#c6ccdf;margin:0 15px 1px -23px}
+.ordLine p:first-child{color:var(--accent)}
+.ordLine p:first-child:before{background:var(--accent)}
+#ordBatch:disabled{opacity:.5;cursor:default}
+.ordTiles{gap:10px}
+.ordTiles button{min-width:0;padding:14px;gap:10px}
+.ordSeven{grid-template-columns:repeat(7,minmax(0,1fr))}
+.ordSeven button{padding:12px;gap:8px}
+.ordSeven i{width:32px;height:32px;border-radius:10px}
+.ordTiles button:nth-child(3) i,.ordTiles button:nth-child(4) i{color:#3574c9;background:#e8f2ff}
+.ordSeven button:nth-child(3) i,.ordTiles:has(>button:nth-child(5):last-child) button:nth-child(4) i{color:#bf5129;background:#ffebe4}
+.ordSeven button:nth-child(5) i{background:#dff8ef;color:#138164}
+.ordSeven button:nth-child(n+6) i{color:#64728d;background:#edf0f6}
+.ordTiles .on strong{color:var(--accent)}
+.ordChip{background:#f4f6fa;font-size:12px;color:#52607a}
+.ordChip:hover{background:var(--soft);color:var(--accent)}
+.ordList td{padding:12px 14px;font-size:13px}
+.ordList td small,.ordSummary small,.ordParcel small,.ordGroup small,.ordApi small{display:block;color:#717e95;line-height:1.6;margin-top:3px}
+.ordFoot span{margin-right:auto}
+.ordList .wrap{overflow:auto}
+.ordList td:last-child,.ordList th:last-child{position:sticky;right:0;background:white;box-shadow:-4px 0 8px #1d285404}
+.ordParcel,.ordApi{border-top:1px solid var(--line);padding:15px 0}
+.ordParcel .actions:empty,.ordLine:empty{display:none}
+.ordApi a{display:inline-block;font-size:13px;color:var(--accent);margin:6px 16px 0 0;text-decoration:none}
+.ordApi a:hover{text-decoration:underline}
+.ordGroup+.ordGroup{margin-top:14px}
+.ordForm label,.ordGroup select{display:block;margin:10px 0}
+.ordForm input,.ordForm select,.ordGroup select{display:block;background:white;width:100%;border:1px solid #dce1ed;border-radius:8px;padding:9px;margin-top:5px}
+#ordError{color:#ba4629}
+.ordConfirm{max-height:36vh}
+@media(max-width:1250px){.ordSeven{grid-template-columns:repeat(4,1fr)}.ordTools{gap:6px}}
+@media(max-width:740px){.ordTiles{grid-template-columns:repeat(2,1fr)}.ordTools form{width:100%}.ordTools input{flex:1}.ordTiles button{padding:10px}.ordTiles strong{font-size:21px}}
+main:has(.ordTiles) header [data-scope=days]{display:none}
+.ordNote{display:flex;margin:14px 0;gap:8px}
+.ordNote input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px}
+.ordSeven button:nth-child(4):not(:last-child) i{color:#3574c9;background:#e8f2ff}
+.ordList th:last-child{background:#f7f8fc}
+@media(max-width:740px){
+ .ordSeven{display:flex;overflow:auto;scroll-snap-type:x proximity}
+ .ordSeven button{min-width:118px;scroll-snap-align:start}
+ .ordList table,.ordList tbody,.ordList thead{display:block;min-width:0;width:100%}
+ .ordList thead th{display:none}
+ .ordList thead th:has(input){display:flex;align-items:center;gap:8px}
+ .ordList thead th:has(input):after{content:'全选本页可操作包裹'}
+ .ordList tbody tr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:14px;border-top:1px solid var(--line);position:relative}
+ .ordList td,.ordList td:last-child{position:static;padding:0;border:0;white-space:normal;box-shadow:none;background:transparent}
+ .ordList td:has(input){position:absolute;top:15px;left:10px}
+ .ordList td:has(input)+td{padding-left:26px}
+ .ordList td:has(.ordProduct){grid-row:2;grid-column:1}
+ .ordList td:nth-last-child(3){grid-row:1;grid-column:2;text-align:right}
+ .ordList td:nth-last-child(4){grid-row:2;grid-column:2;text-align:right}
+ .ordList td:last-child button{margin-left:auto}
+ .ordList td:nth-last-child(2){grid-column:1;grid-row:3;font-size:12px}
+ .ordFoot span{font-size:11px}
+ .ordList .ordProduct i{flex-shrink:0}
+}
+.ordStatus.blue{color:#3265b4;background:#eaf2ff}
+.ordStatus.danger{color:#ba4423;background:#ffebe4}
+.ordStatus.muted{color:#626c81;background:#eef1f6}
+.ordList button:focus-visible,.ordTiles button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* 订单分析与操作工作台 */
+.odHead,.odGrid,.odOverview,.odSummary,.odFooter,.odRowActions,.odLegend{display:flex;align-items:center;gap:12px}
+.odOverview{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:20px;font-variant-numeric:tabular-nums}
+.odOverview h3{font-size:16px;margin:0}
+.odOverview .card,.ordList{border-radius:15px;box-shadow:0 3px 10px #16285404}
+.odMetrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:7px;gap:5px}
+.odMetrics button{position:relative;display:grid;justify-content:start;justify-items:start;gap:6px;padding:16px 18px;border-radius:11px;text-align:left;color:#66718b;font-size:13px}
+.odMetrics button.chosen{background:linear-gradient(115deg,#eeecff,#f6f5ff);color:#5145c6}
+.odMetrics button.chosen:after{content:'';position:absolute;right:16px;top:20px;width:7px;height:7px;background:#6555e7;border-radius:50%;box-shadow:0 0 0 4px #dedaff}
+.odMetrics strong{font-size:clamp(21px,1.85vw,31px);line-height:1.3;letter-spacing:-.6px;color:var(--ink)}
+.odMetrics .chosen strong{color:#5747d5}
+.odMetrics em{font-style:normal;font-weight:550}
+.odMetrics .good{color:#12846b}.odMetrics .bad{color:#cf5436}
+.odGrid{display:grid;align-items:stretch;grid-template-columns:minmax(0,2.1fr) minmax(270px,1fr);gap:18px}
+.odGrid .card:first-child{display:flex;flex-direction:column;justify-content:space-between}
+.odChart{display:block;width:100%;height:auto;margin:14px 0;max-height:265px;overflow:visible}
+.odChart text{fill:#80899f;font:11px -apple-system,sans-serif}
+.odChart g:hover circle{r:6;fill:#6956ed}
+.odCaption,.odLegend{font-size:12px;color:#727e97}
+.odLegend:before,.odLegend span:before{content:'';width:17px;border-top:3px solid #6756e7;display:inline-block;vertical-align:middle;margin-right:-6px}
+.odLegend span:before{border-top:2px dashed #99a6bd;margin-right:6px}
+.odTasks{display:flex;flex-direction:column;gap:4px}
+.odTasks .between{margin-bottom:8px}
+.odTasks button{justify-content:start;width:100%;flex:1;padding:8px 6px;font-size:14px}
+.odTasks button>svg{color:#a3aabe}
+.odTasks i,.odSummary i{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#efedff;color:#6758d6}
+.odTasks button:nth-child(2) i,.odTasks button:nth-child(4) i{background:#fff0e6;color:#d4682c}
+.odTasks button:nth-child(5) i{background:#ffebea;color:#d24a43}
+.odTasks b{margin-left:auto;font-size:17px}
+.odRank .between{margin-bottom:14px}
+.odRank th,.odRank td{padding:12px 16px}
+.odRank .text{padding:0}
+.odBar{background:linear-gradient(90deg,#edebff var(--share),transparent var(--share));border-radius:5px;color:#5343ce;font-weight:600;padding:4px 8px}
+main:has(.ordList,.odOverview) .heading .actions{margin:0}
+.ordTiles,.ordTiles.ordSeven{display:flex;gap:4px;overflow:auto;scrollbar-width:thin;border-bottom:1px solid #dee2ee;margin:16px 0}
+.ordTiles button,.ordTiles button.on,.ordTiles button:hover{min-width:max-content;background:transparent;border:none;border-bottom:3px solid transparent;box-shadow:none;border-radius:0;padding:12px 15px;color:#65728a}
+.ordTiles button.on,.ordTiles button:hover{color:#5c4ed7;border-color:#6859e7}
+.ordTiles button i{display:none}
+.ordTiles span{display:flex;gap:7px;align-items:center;font-size:14px;font-weight:550}
+.ordTiles button strong{font-size:12px;border-radius:6px;color:#68738b;background:#e9ecf4;padding:2px 7px}
+.ordTiles button.on strong{color:white;background:#6858e8}
+.ordTools{padding:17px 20px}
+.ordTools form:focus-within{border-color:#7969e9;box-shadow:0 0 0 3px #f0edff}
+.ordList th,.ordList th:last-child{background:#f8f9fc;color:#67728a;font-size:12px}
+.ordList tbody tr:hover td{background:#fafaff}
+.ordProduct i{background:#edeaff;color:#695adc;width:39px;height:39px}
+.ordList tr:nth-child(3n) .ordProduct i{background:#e2f6f1;color:#207c73}
+.ordList tr:nth-child(3n+2) .ordProduct i{background:#eaf2ff;color:#467ac6}
+.ordProduct{font-weight:550}.ordProduct small{font-weight:400}
+.odRowActions{gap:10px}.odCancelLink{color:#a74638;font-size:12px;padding:4px}
+.odCancelLink:hover{background:#fff1ef}
+dialog.odDialog{width:min(550px,94vw);max-height:90vh;overflow:auto;padding:0;border-radius:18px}
+.odDialog>.between:first-child,.odFooter{padding:17px 23px;position:sticky;background:white;z-index:2}
+.odDialog>.between:first-child{top:0;border-bottom:1px solid var(--line)}
+.odDialog h3{margin:0;font-size:17px}
+.odFormBody{padding:20px 24px 0}
+.odSummary{background:#f5f6fb;padding:15px;border-radius:12px;margin-bottom:15px}
+.odSummary i{flex:none;width:40px;height:40px;background:white}
+.odSummary strong{margin-left:auto;font-size:18px}
+.odSummary small,.odDispatch small{display:block;margin-top:4px}
+.odFormBody label{display:block;font-size:13px;font-weight:550;margin:15px 0 8px}
+.odFormBody label input:not([type=checkbox]),.odFormBody label select,.odFormBody label textarea{font-size:14px;font-weight:400;margin:6px 0 0;padding:11px 12px;border-radius:9px;background:#fff}
+.odFormBody :is(input,textarea,select):focus{outline:2px solid #aaa1fa;outline-offset:1px}
+.odWarning{padding:13px 15px;background:#fff6e9;color:#935121;font-size:13px;border-radius:10px;margin-top:14px;line-height:1.7}
+.odDispatch{background:#fafbfe;border:1px solid #e5e9f3;border-radius:12px;padding:15px;margin-bottom:14px}
+.odDispatch summary{cursor:pointer;color:#6153d9;font-size:13px;margin:6px 0}
+.odFooter{bottom:0;border-top:1px solid var(--line);justify-content:flex-end}
+.odFooter small{margin-right:auto}
+.odDanger{background:#c84332;color:white;padding:9px 16px}.odDanger:hover{background:#ab3325}
+.odDetail>*:not(:first-child){margin-left:23px;margin-right:23px}
+.odDetail .odSummary{margin-top:20px}
+.odMeta{font-size:13px;color:#68738b}
+.odDetail .ordNote input{margin:0!important}
+.odDetail .ordNote button{flex:none}
+.odDetail .ordParcel{padding:18px 0}
+.odDetail .ordLine{font-size:13px}
+.odDetail .ordParcel+.ordParcel{margin-top:0}
+.odDetail{padding-bottom:16px!important}
+.odDialog #ordError{font-size:13px;min-height:5px}
+@media(max-width:1100px){.odGrid{grid-template-columns:1fr}.odMetrics{grid-template-columns:repeat(3,1fr)}.odHead{flex-wrap:wrap}}
+@media(max-width:740px){.odMetrics{display:flex;overflow:auto}.odMetrics button{min-width:145px}.odOverview .card:not(.odMetrics){padding:15px}.odRank .between{flex-wrap:wrap}.odGrid .card:first-child{overflow:auto}.odChart{min-width:485px}.odRowActions{justify-content:end;gap:5px}.ordTiles button{padding:10px}.ordList td:last-child{justify-self:end}.odFormBody{padding:14px 16px 0}.odFooter{padding:12px}.odSummary{padding:10px;gap:8px}.odSummary strong{font-size:15px}.odHead{margin-top:10px}.odDialog h3{font-size:15px}.ordTools{padding:12px}}
+dialog.odDialog .odFormBody label :is(select,input,textarea){display:block;width:100%;max-width:none;min-height:40px;line-height:1.5}
+.odDialog .odFormBody label{color:#4f5970}
+.odFormBody details[open]{padding-bottom:3px}
+.odFormBody #ordError:empty{min-height:0}
+.odDialog .odFooter button{white-space:nowrap}
+.odDialog small,.odDialog .ordLine p{overflow-wrap:anywhere}
+.odRowActions .odCancelLink{color:#707b92}
+.odRowActions .odCancelLink:hover{color:#b33c31}
+.odDialog .actions:empty{display:none}
+.odDialog .odSummary{overflow-wrap:anywhere}
+.odDialog .odSummary strong{flex-shrink:0}
+.odDetail .ordParcel .actions{flex-wrap:wrap}
+.odDetail .ordNote{align-items:center}
+.ordList .odRowActions .text{white-space:nowrap}
+.odDialog .odFormBody .odWarning{line-height:1.7}
+@media(max-width:740px){.odRowActions{flex-wrap:wrap}.ordList .odRowActions .odCancelLink{white-space:nowrap}.odDialog .odFooter{gap:5px}.odDialog .odFooter small{font-size:11px}}
+.odApiPreview{margin-top:14px;border:1px solid #e5e9f3;border-radius:10px;padding:10px 12px;background:#fafbfe}
+.odApiPreview summary{cursor:pointer;color:#6153d9;font-size:13px}
+.odApiPreview pre{margin:8px 0 0;max-height:190px;overflow:auto;font-size:12px;line-height:1.6;color:#42506b;background:#fff;border:1px solid #e7ebf4;border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-all}

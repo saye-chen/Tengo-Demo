@@ -1,0 +1,813 @@
+.amLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin: 6px 0;
+}
+.amChart {
+  height: 150px;
+  display: flex;
+  align-items: end;
+  gap: 1%;
+  margin: 24px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.amChart button {
+  flex: 1;
+  min-width: 0;
+  min-height: 3px;
+  max-width: 9%;
+  padding: 0;
+  background: var(--accent);
+  border: 0;
+  border-radius: 5px 5px 0 0;
+}
+.amChart button:hover {
+  filter: brightness(0.78);
+}
+.amDialog label {
+  display: block;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.amDialog input[type='checkbox'],
+#amAll,
+#page:has(#amShop) input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin-right: 7px;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+.amDialog a {
+  font-size: 13px;
+  line-height: 2;
+  color: var(--accent);
+}
+.amDialog p {
+  overflow-wrap: anywhere;
+}
+#amError {
+  color: #bc392c;
+}
+#amQ {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 12px;
+  min-width: 215px;
+}
+#page:has(#amShop) .empty button {
+  display: inline-flex;
+}
+.amGrid,
+.amPeople {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(310px, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.amGrid .op {
+  margin: 0;
+  overflow: visible;
+}
+/* 卡片内容撑满整行高度：趋势图 / 漏斗随相邻卡片拉伸，底部不留白 */
+.amGrid .op:has(.amGraph),
+.amGrid .op:has(.amFunnel) {
+  display: flex;
+  flex-direction: column;
+}
+.amGrid .op:has(.amGraph) .amGraph {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 164px;
+}
+/* 效果分析：成交贡献条形随右侧卡片高度均分，不留底部空白 */
+.amGrid .op:has(.amRank) {
+  display: flex;
+  flex-direction: column;
+}
+.amGrid .op:has(.amRank) .amRank {
+  flex: 1;
+  align-content: center;
+}
+.amFunnel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 4px;
+}
+.amGrid .op > .between:first-child {
+  margin-bottom: 12px;
+  min-height: 34px;
+}
+.amGrid .op > .between:first-child h3 {
+  margin: 0;
+}
+.amHero {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.7px;
+}
+.amGraph {
+  width: 100%;
+  height: 164px;
+  margin: 10px 0 0;
+  display: block;
+  min-height: 0;
+}
+.amGraph circle {
+  cursor: pointer;
+}
+.amGraph circle:hover,
+.amGraph circle:focus {
+  r: 8;
+  fill: #30247f;
+}
+.amPair,
+.amTodo {
+  font-size: 13px;
+  padding: 9px 0;
+}
+.amPair span {
+  color: var(--sub);
+}
+.amTodo {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.amTodo small,
+.amPartner small,
+.amBalance small,
+.amDate strong {
+  display: block;
+}
+.amMeter {
+  height: 7px;
+  background: #eeeff6;
+  overflow: hidden;
+  border-radius: 6px;
+  margin: 5px 0;
+}
+.amMeter i {
+  height: 100%;
+  display: block;
+  border-radius: 6px;
+}
+.amLeader,
+.amRank {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 36px 110px 1fr minmax(92px, auto);
+  gap: 10px;
+  text-align: right;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.amLeader {
+  grid-template-columns: 36px minmax(96px, 140px) 48px 1fr minmax(88px, auto);
+}
+.amLeaderN {
+  font-size: 12px;
+  color: #7c8599;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.amLeader b {
+  font-variant-numeric: tabular-nums;
+}
+.amRank {
+  grid-template-columns: minmax(125px, 38%) 1fr 55px;
+}
+.amRank button,
+.amLeader button {
+  text-align: left;
+  justify-content: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.amAvatar {
+  background: color-mix(in srgb, var(--tone) 12%, white);
+  color: var(--tone);
+  border: 2px solid white;
+  font-size: 13px;
+  width: 38px;
+  height: 38px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 700;
+}
+.amBalance,
+.amPlan {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.amBalance strong {
+  font-size: 21px;
+  font-weight: 650;
+}
+.amTools {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.amTools .filters {
+  margin-bottom: 0;
+}
+.amPlan {
+  padding: 0;
+  overflow: hidden;
+  align-items: stretch;
+  gap: 0;
+}
+.amDate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 145px;
+  background: #f1effd;
+  color: #5045b3;
+}
+.amPlan:nth-of-type(even) .amDate {
+  background: #e7f5f3;
+  color: #19786c;
+}
+.amDate strong {
+  font-size: 25px;
+  letter-spacing: -1px;
+}
+.amBody {
+  flex: 1;
+  min-width: min(320px, 100%);
+  padding: 18px 24px;
+  overflow-wrap: anywhere;
+}
+.amBody .amPair {
+  padding-bottom: 0;
+}
+.amStack .amAvatar + .amAvatar {
+  margin-left: -8px;
+}
+.amPeople {
+  grid-template-columns: repeat(auto-fit, minmax(min(305px, 100%), 1fr));
+}
+.amPartner .amAvatar {
+  width: 46px;
+  height: 46px;
+  font-size: 16px;
+}
+.amBio {
+  color: #62708a;
+  margin: 9px 0 17px;
+  font-size: 13px;
+}
+.amNumbers {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.amNumbers b {
+  font-size: 17px;
+}
+.amPartner .primary {
+  padding: 7px 16px;
+  font-size: 13px;
+}
+.amBalance {
+  border-left: 4px solid #138677;
+  gap: 14px;
+}
+.amBalance > div {
+  flex: 1;
+  min-width: 120px;
+  border-right: 1px solid var(--line);
+}
+.amBalance > div:last-child {
+  border: 0;
+  color: #a76321;
+}
+.amBalance > div:first-child {
+  color: #13776a;
+}
+#page:has(#amShop) input[type='date'],
+#page:has(#amShop) select:not(#amShop) {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+}
+#page:has(#amShop) .segment,
+.amBody .between {
+  flex-wrap: wrap;
+}
+#page:has(#amShop) td small {
+  display: block;
+}
+#page:has(#amShop) td .amLine {
+  flex-wrap: nowrap;
+}
+#page:has(#amShop) .prodCell {
+  min-width: 170px;
+}
+#page:has(#amShop) .segment button {
+  padding: 7px 12px;
+}
+@media (max-width: 1080px) {
+  .amGrid {
+    grid-template-columns: 1fr;
+  }
+  .amGrid .op {
+    overflow: auto;
+  }
+  .amBalance strong {
+    font-size: 17px;
+  }
+}
+@media (max-width: 600px) {
+  .amDate {
+    width: 100%;
+    flex-direction: row;
+    justify-content: start;
+    padding: 8px 16px;
+  }
+  .amBody {
+    padding: 14px;
+  }
+  .amLeader {
+    grid-template-columns: 35px minmax(72px, auto) 42px 1fr auto;
+    gap: 5px;
+  }
+  .amGraph {
+    height: 125px;
+  }
+  .amBalance > div {
+    border: 0;
+  }
+  .amRank {
+    grid-template-columns: minmax(90px, 46%) 1fr 46px;
+  }
+  .amPartner,
+  .amGrid .op {
+    padding: 14px;
+  }
+  .amPeople {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 2026-12-17 第二轮：概览副指标、分析页日趋势、接口口径分组 */
+.amSub {
+  color: #62708a;
+  display: block;
+  margin-top: 2px;
+}
+.amTrend {
+  margin-bottom: 16px;
+  padding: 18px 22px;
+}
+.amTrend .between h3 {
+  margin: 0;
+}
+.amTrend .amChart {
+  height: 120px;
+  margin: 18px 0 6px;
+  gap: 3px;
+}
+.amTrend .amChart button {
+  max-width: none;
+  cursor: pointer;
+}
+.amTrend .amChart button:hover,
+.amTrend .amChart button:focus-visible {
+  filter: brightness(0.8);
+}
+.amApiGroup {
+  margin-top: 14px;
+}
+.amApiGroup h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.amApiGroup h4 small {
+  font-weight: 400;
+  color: var(--sub);
+  margin-left: 4px;
+}
+.amApiRow {
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.amApiRow:last-child {
+  border-bottom: 0;
+}
+.amDialog .amApiRow a {
+  display: inline-block;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.amApiRow small {
+  display: block;
+  color: #62708a;
+  line-height: 1.5;
+}
+.amBalance strong + small {
+  color: #7a8499;
+  font-size: 11px;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+/* 2026-12-18 第三轮：概览 KPI / 漏斗、分析洞察、通用分页、达人库卡片与档案 */
+.amKpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.amKpi {
+  background: #fff;
+  border: 1px solid #eef0f6;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.amKpi small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.amKpi strong {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.amKpi em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: #8a93a8;
+}
+.amDelta {
+  font-size: 11.5px;
+  display: inline-block;
+  width: fit-content;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #f4f5fa;
+  color: #7c8599;
+  font-variant-numeric: tabular-nums;
+}
+.amDelta.up {
+  background: #e9f7f1;
+  color: #137a5e;
+}
+.amDelta.down {
+  background: #fdeeea;
+  color: #b8452f;
+}
+.amInsights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.amInsight {
+  background: #f5f4ff;
+  border: 1px solid #e4e0fb;
+  color: #4a3fb5;
+  font-size: 12.5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  line-height: 1.5;
+}
+.amFunnelRow {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 72px 52px;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+  padding: 5px 0;
+}
+.amFunnelRow b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.amFunnelRow small {
+  text-align: right;
+  color: #7c8599;
+}
+.amFunnelBar {
+  height: 16px;
+  background: #f1f2f8;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.amFunnelBar i {
+  display: block;
+  height: 100%;
+  border-radius: 7px;
+}
+.amChRow {
+  padding: 7px 0;
+}
+.amChRow small {
+  display: block;
+  color: #7c8599;
+  font-size: 12px;
+}
+.amPager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0 2px;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid #eef0f6;
+  border-radius: 12px;
+}
+.amPgInfo {
+  font-size: 12.5px;
+  color: #7c8599;
+}
+.amPgInfo b {
+  color: #26304a;
+  font-variant-numeric: tabular-nums;
+}
+.amPgNums {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.amPgBtn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px solid #e6e9f2;
+  background: #fff;
+  color: #4a5570;
+  font-size: 12.5px;
+  font-weight: 560;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.amPgBtn:hover:not(.disabled) {
+  border-color: #c3bbf8;
+  color: #4234c8;
+  background: #f6f4ff;
+}
+.amPgBtn.on {
+  background: linear-gradient(135deg, #6a5cf0, #5341d4);
+  border-color: transparent;
+  color: #fff;
+}
+.amPgBtn.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.amPgDots {
+  color: #9aa3b8;
+  padding: 0 2px;
+  font-size: 12px;
+}
+.amPgSize {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #7c8599;
+  white-space: nowrap;
+}
+.amPgSz {
+  min-width: 30px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 8px;
+  border: 1px solid #e6e9f2;
+  background: #f7f8fc;
+  color: #5c6882;
+  font-size: 12px;
+  font-weight: 560;
+  cursor: pointer;
+}
+.amPgSz:hover {
+  border-color: #c3bbf8;
+  color: #4234c8;
+}
+.amPgSz.on {
+  background: #efedff;
+  border-color: #c9c0fb;
+  color: #4234d8;
+}
+.amSortH {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.amSortH:hover,
+.amSortH.on {
+  color: #5341d4;
+}
+/* 顶部汇总条：等宽单元格铺满整行，与 KPI 卡视觉一致 */
+.amStatBar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  padding: 0;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+.amStatBar .amStat {
+  padding: 16px 20px;
+  border-left: 1px solid #eef0f6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.amStatBar .amStat:first-child {
+  border-left: 0;
+}
+.amStatBar small {
+  font-size: 12px;
+  color: var(--sub);
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.amStatBar b {
+  font-size: 23px;
+  font-weight: 660;
+  letter-spacing: -0.4px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.amStatBar em {
+  font-style: normal;
+  font-size: 12px;
+  color: #8a93a8;
+  display: block;
+}
+.amStatBar .amMeter {
+  margin: 7px 0 6px;
+}
+/* 概览：公开 vs 定向对比块 */
+.amVSRow {
+  padding: 8px 0 12px;
+}
+.amVSRow + .amVSRow {
+  border-top: 1px solid #eef0f6;
+  padding-top: 14px;
+}
+.amVSRow > .between {
+  font-size: 13px;
+  color: #5c6882;
+}
+.amVSRow > .between b {
+  color: var(--ink);
+  font-size: 13.5px;
+}
+.amVSVal {
+  font-size: 24px;
+  font-weight: 660;
+  letter-spacing: -0.4px;
+  margin: 6px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+.amVSGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.amVSGrid small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.amVSGrid b {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.amPill {
+  display: inline-block;
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: #f1f3f9;
+  color: #7c8599;
+  font-weight: 560;
+}
+.amPill.on {
+  background: #e8f6f0;
+  color: #137a5e;
+}
+.amPill.wait {
+  background: #eef1fb;
+  color: #3f5bb0;
+}
+.amPill.past {
+  background: #f4f4f8;
+  color: #7c8599;
+}
+.amPill.idle {
+  background: #fff4e6;
+  color: #a76321;
+}
+.amPill.off {
+  background: #fdeeea;
+  color: #b8452f;
+}
+.amPartner h3 {
+  margin: 0;
+}
+.amNumbers + .amNumbers {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: -10px;
+}
+.amPickPeople {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 2px 14px;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+.amPickPeople label {
+  margin: 4px 0;
+}
+.amPickPeople small {
+  color: var(--sub);
+}
+.amProfHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.amProfHead h3 {
+  margin: 0;
+}
+.amProfHead h3 small {
+  font-weight: 400;
+  color: var(--sub);
+  margin-left: 4px;
+}
+.amProfHead > div {
+  flex: 1;
+  min-width: 180px;
+}
+.amProfHead small {
+  color: #62708a;
+}
+.amDialog h4 {
+  margin: 16px 0 6px;
+  font-size: 13.5px;
+}
+@media (max-width: 1080px) {
+  .amKpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .amFunnelRow {
+    grid-template-columns: 64px minmax(0, 1fr) 52px 44px;
+    font-size: 12px;
+  }
+  .amPager {
+    justify-content: center;
+  }
+}

@@ -1,5 +1,7 @@
 const $=s=>document.querySelector(s)
 const dialog=$('dialog')
+// 用户按 Esc 关掉弹窗后，清除「从全球详情进入子弹窗、保存后返回详情」的上下文，避免下次无关保存误跳回旧全球详情
+dialog.addEventListener('cancel',()=>{gpCtx=null})
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${symbols[name]}</svg>`
 const link=(id,label,cls='text')=>`<button class="${cls}" data-go="${id}">${label}</button>`
 const title=(name,desc,tools='')=>`<div class="between heading"><div><h1>${name}</h1><small>${desc}</small></div>${tools}</div>`
@@ -29,7 +31,7 @@ function sidebar(){
  const pos=$('nav')?.scrollTop||0
  $('aside').innerHTML=`<div class="brand"><i><svg width="24" height="24" viewBox="0 0 24 24"><path fill="white" d="M3 4h20l-3 5H4zm6 7h6l-3 10H6z"/></svg></i>Tengo <small>跨境</small></div>
  <div class="switch">${link('公共/选品市场',icon('LayoutGrid',16)+'公共工作台',pub?'active':'')}${link('经营概览/经营看板','<b>S</b>Shopee',pub?'':'active')}</div>
- <nav>${nav}</nav><div class="user"><i>MC</i><div>Miles Chen<small>管理员 · 演示空间</small></div>${link('公共/工作空间',icon('Settings'))}</div>`
+ <nav>${nav}</nav>${(()=>{const m=member(state.user)||members[0];return `<div class="user"><i>${m.ini}</i><div>${m.name}<small>${m.role} · 演示空间</small></div>${link('公共/工作空间',icon('Settings'))}</div>`})()}`
  $('nav').scrollTop=pos
 }
 function select(key,label,items){
@@ -37,16 +39,25 @@ function select(key,label,items){
 }
 function render(){
  sidebar()
- const owners=stores.filter(s=>!state.owner||s.owner===state.owner)
+ const authed=stores.filter(s=>!(db.disabled||[]).includes(s.i))
+ const owners=authed.filter(s=>!state.owner||s.owner===state.owner)
  const markets=owners.filter(s=>!state.market||s.market===state.market)
  $('header').innerHTML=`<button data-action="toggle" aria-label="切换导航">${icon('PanelLeft')}</button>
  <span class="crumb">${current.public?'公共工作台':'Shopee'}　/　${current.group}</span>
- <div class="scope">${current.public&&current.name!=='平台店铺'&&current.name!=='订单管理'?'':select('owner','主体',stores)+select('market','市场',owners)+select('shop','店铺',markets)+scopeTools()}</div>
+ <div class="scope">${current.public&&current.name!=='平台店铺'&&current.name!=='订单管理'?'':select('owner','主体',authed)+select('market','市场',owners)+select('shop','店铺',markets)+scopeTools()}</div>
  <button class="search" data-action="search" aria-label="搜索菜单">${icon('Search',16)}<span>搜索菜单　⌘ K</span></button><small class="demo">演示数据</small>`
 
  $('#page').innerHTML=content(current)
+ // 表头全选 / 半选态：每个带勾选的表格按 tbody 已勾选比例设置 indeterminate
+ document.querySelectorAll('#page thead input[type=checkbox]').forEach(h=>{
+  const tbl=h.closest('table');if(!tbl)return
+  const cbs=[...tbl.querySelectorAll('tbody input[type=checkbox]')].filter(c=>!c.disabled)
+  const on=cbs.filter(c=>c.checked).length
+  h.indeterminate=on>0&&on<cbs.length
+ })
  if(state._qFocus){state._qFocus=false;const qi=document.querySelector('#page input[data-q]');if(qi){qi.focus();try{qi.setSelectionRange(qi.value.length,qi.value.length)}catch(_){}}}
  if(state._tplFocus){state._tplFocus=false;const ti=document.querySelector('#page input[data-tplq]');if(ti){ti.focus();try{ti.setSelectionRange(ti.value.length,ti.value.length)}catch(_){}}}
+ if(state._adFocus){state._adFocus=false;const ai=document.querySelector('#page input[data-adq]');if(ai){ai.focus();try{ai.setSelectionRange(ai.value.length,ai.value.length)}catch(_){}}}
  document.title=current.name+' · Tengo'
 }
 function route(){
@@ -109,6 +120,28 @@ function claim(id){
  ${stores.filter(s=>s.mode==='standard').map(s=>`<label class="pick ${off(s)?'off':''}"><input type="checkbox" value="std:${s.i}" ${off(s)?'disabled':''}>${storeLabel(s)}<small>${s.code} · ${s.type} · 未升级全球商品${off(s)?' · 待授权':''}</small></label>`).join('')}
  <div class="actions"><button class="primary" data-confirm="${id}">创建草稿</button></div><p id="hint"></p>`)
 }
+// —— 角色权限（软权限 · 本机演示）：管理员全部；运营不可删除 / 授权 / 财务核销；只读仅可查看与导航 ——
+const roleOf=id=>(members.find(m=>m.id===(id||state.user))||members[0]).role||'只读'
+const RO_ACTS=new Set(['adApi','adRule','adDetail','adRoaDetail','adScope','adScopeReset','adClearF','adQClr','adShopGo','adTab','adOptimize','adPage','adPageSize','adSort','api','catClose','catL1','catL2','catOpen','catPick','clearFilter','clearFilters','clearPick','clearTplFilter','detail','draftHistory','draftSource','fCatL1','fCatL2','fCatOpen','fCatPick','fieldPerm','filter','finApi','finApiTab','finDownload','finExport','finGoShop','finGoStatus','finOrderDetail','finPage','finPayoutDetail','finReconSt','finStPreview','finWt','finWtPage','gTab','globalView','goPublishRecords','history','inOnline','logs','more','next','prev','page','scView','siDetail','siTab','taskDetail','tplPreview','tplCalc','tplBack','tplEditCancel','view','viewGlobalTab','viewShopItem','mktStratView','mktCampDetail','mktCampOffers','mktRegDetail','mktGoPending','mktGoTool','mktView','mktPage','mktGdView','mktStatPick','mktNewAny','mktNewPick','mediaTab','mediaOpen','mediaBack','draftCancel','batchClose','batchExport','attrMs','toggleSku','formStepNext','formStepPrev','owMore','siMore','gMore','dMore','draftMore','tkChart','profitBreak'])
+const RO_OPS=new Set(['inspect','info','rules','all','jobs','adPlan','adOpt','prodDrill','prodOnline'])
+const RO_AMS=new Set(['all','api','back','campaignOrders','cancel','chart','day','detail','dim','drill','export','go','history','ledger','next','order','page','pending','poll','prev','profile','receipt','reset','scope','search','size','source','statement','tasks','trend','whole','ametric','asort'])
+const MUT_TEXT=/新建|创建|新增|添加|保存|发布|编辑|修改|删除|移除|提交|确认|撤回|取消|结束|停用|启用|上架|下架|改价|调价|批量|上传|生成|套用|转交|认领|接管|修复|重发|重试|同步|申请|报名|议价|报价|核销|提现|充值|授权|断开|转让|设为|置顶|完成|处理|跟进|指派|邀请|复制|重置|清空|刷新|重算|换绑|设为主图|开通|暂停|恢复|续投|优化|下线|上线|开始|存为|接入|加入|收藏/
+const OPS_MUT=/(Delete|Remove|^finRecon)/, OPS_MUT_TXT=/删除|移除|核销/
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,[data-act],[data-op]')
+ if(!b)return
+ const d=b.dataset||{},act=d.act||d.op||d.studio||d.ams||'',label=((b.textContent||'')+' '+(b.getAttribute('aria-label')||'')).trim()
+ const role=roleOf()
+ if(role==='管理员')return
+ let msg=''
+ if(role==='运营'){
+  if(d.auth!==undefined||OPS_MUT.test(act)||OPS_MUT_TXT.test(label)||(act==='siBatchDo'&&/删除/.test(label))||d.action==='reset'||act==='wsReset'||act==='wsResetDo')msg='当前角色（运营）无权执行删除 / 店铺授权 / 财务核销 / 重置演示数据操作'
+ }else{
+  const viewOnly=RO_ACTS.has(act)||!!d.adview||(d.op&&(Object.hasOwn(ops,d.op)||RO_OPS.has(d.op)))||d.days||d.metric||d.go||d.group||['toggle','search','close'].includes(d.action)||(d.ams&&RO_AMS.has(d.ams))||d.tab!==undefined
+  if(!viewOnly||d.confirm||d.add||d.box||d.library||d.auth!==undefined||(MUT_TEXT.test(label)&&d.tab===undefined&&!RO_ACTS.has(act)&&!(d.ams&&RO_AMS.has(d.ams))))msg='当前角色（只读）仅可查看与导出，写操作已被拦截'
+ }
+ if(msg){e.preventDefault();e.stopPropagation();notify(msg+(label?'：'+label.split(/\s+/)[0]:''))}
+},true)
 document.addEventListener('click',e=>{
  if(innerWidth<=850&&document.body.classList.contains('mobile')&&!e.target.closest('aside')){document.body.classList.remove('mobile');return}
  const button=e.target.closest('button')
@@ -125,7 +158,7 @@ document.addEventListener('click',e=>{
  }
  if(d.action==='toggle')return document.body.classList.toggle(innerWidth<=850?'mobile':'collapsed')
  if(d.action==='search')return search()
- if(d.action==='close')return dialog.close()
+ if(d.action==='close'){gpCtx=null;return dialog.close()}
  if(d.claim)return claim(+d.claim)
  if(d.confirm){
    // 只取店铺目标勾选框（add:/new:/std:），排除 dupOk「确认再新建一份」等辅助勾选框，避免 value 被误当成店铺解析
@@ -191,7 +224,7 @@ document.addEventListener('click',e=>{
    else list.splice(at,1)
    save();notify('已更新本地演示数据')
  }
- if('tab' in d){state.tab=d.tab;state.page=1}
+ if('tab' in d){if(state.tab!==d.tab&&current.id==='商品管理/在线商品'){siPicked.clear();gpPicked.clear()}state.tab=d.tab;state.page=1}
  if(d.days)state.days=+d.days
  if('metric' in d)state.metric=d.metric
  render()
@@ -215,7 +248,18 @@ document.addEventListener('change',e=>{
  if(e.target.id==='fileInput')return handleUpload(e.target.files)
  const pick=e.target.dataset.pick
  if(pick){if(e.target.checked)picked.add(pick);else picked.delete(pick);return render()}
- if(e.target.dataset.pickall){visibleDraftIds.forEach(id=>e.target.checked?picked.add(id):picked.delete(id));return render()}
+ if(e.target.dataset.pickall){currentPageDraftIds.forEach(id=>e.target.checked?picked.add(id):picked.delete(id));return render()}
+ // 在线商品 · 店铺商品：表头全选直接写 siPicked（当前可见列表），不再依赖行 DOM 的 checked
+ if(e.target.dataset.sipickall){const on=e.target.checked;siPageKeys.forEach(k=>on?siPicked.add(k):siPicked.delete(k));return render()}
+ // 在线商品 · 全球商品
+ if(e.target.dataset.gpick){const k=e.target.dataset.gpick;if(e.target.checked)gpPicked.add(k);else gpPicked.delete(k);return render()}
+ if(e.target.dataset.gpickall){const on=e.target.checked;gpPageIds.forEach(id=>on?gpPicked.add(id):gpPicked.delete(id));return render()}
+ // 发布记录
+ if(e.target.dataset.tpick){const k=e.target.dataset.tpick;if(e.target.checked)taskPicked.add(k);else taskPicked.delete(k);return render()}
+ if(e.target.dataset.tpickall){const on=e.target.checked;taskPageIds.forEach(id=>on?taskPicked.add(id):taskPicked.delete(id));return render()}
+ // 模板管理（本地模板）
+ if(e.target.dataset.tplpick){const k=e.target.dataset.tplpick;if(e.target.checked)tplPicked.add(k);else tplPicked.delete(k);return render()}
+ if(e.target.dataset.tplpickall){const on=e.target.checked;tplPageIds.forEach(id=>on?tplPicked.add(id):tplPicked.delete(id));return render()}
  if(e.target.dataset.catlvl){catCascade(e.target);return}
  if(e.target.dataset.recat){readDraftForm();return openDraftForm()}
  if(e.target.classList&&e.target.classList.contains('attrInput')&&e.target.dataset.attrId&&editing&&(categoryAttrs[editing.categoryId]||[]).some(a=>a.dep&&a.dep.id===+e.target.dataset.attrId)){readDraftForm();return openDraftForm()}
@@ -227,14 +271,13 @@ document.addEventListener('change',e=>{
  if(e.target.dataset.puball){dialog.querySelectorAll('input[name=pubShop]:not(:disabled)').forEach(el=>el.checked=e.target.checked);return}
  const sp=e.target.dataset.sipick
  if(sp){if(e.target.checked)siPicked.add(sp);else siPicked.delete(sp);return render()}
- if(e.target.dataset.sipickall){document.querySelectorAll('[data-sipick]').forEach(el=>{if(el.checked)siPicked.add(el.dataset.sipick);else siPicked.delete(el.dataset.sipick)});return render()}
  const fkey=e.target.dataset.filter
  if(fkey){state[fkey]=e.target.value;state.page=1;return render()}
  if(e.target.dataset.q!==undefined){const v=e.target.value;if(state.q===v)return;state.q=v;state.page=1;state._qFocus=true;return render()}
  const key=e.target.dataset.scope
  if(!key)return
  state[key]=e.target.value
- if(key==='user')try{localStorage.setItem('tengo.user',state.user)}catch(_){}
+ if(key==='user'){try{localStorage.setItem('tengo.user',state.user)}catch(_){}picked.clear();siPicked.clear();gpPicked.clear();taskPicked.clear();tplPicked.clear()}
  if(key==='owner')state.market=''
  if(['owner','market'].includes(key))state.shop=''
  if(key==='days')state.days=+state.days

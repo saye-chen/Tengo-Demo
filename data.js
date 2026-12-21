@@ -17,7 +17,14 @@ const stores=[
  {name:'暮光生活馆',market:'泰国',owner:'木棉贸易',code:'TH',base:1820,rating:4.6,i:2,shopId:600003,merchantId:'M1002',merchantName:'木棉贸易',merchantRegion:'CN',type:'跨境店',upgraded:true,fulfill:'PFF - 3PF Shop',priceLimit:[1,300000]},
  {name:'岛屿数码店',market:'新加坡',owner:'木棉贸易',code:'SG',base:1490,rating:4.9,i:3,shopId:600004,merchantId:null,merchantName:'',merchantRegion:'',type:'跨境店',upgraded:false,sip:'主店',priceLimit:[1,20000]},
  {name:'蓝鲸配件专营店',market:'马来西亚',owner:'蓝鲸跨境',code:'MY',base:1180,rating:4.5,i:4,shopId:600005,merchantId:'M1001',merchantName:'蓝鲸跨境',merchantRegion:'CN',type:'跨境店',upgraded:true,priceLimit:[1,30000]},
- {name:'木棉家居店',market:'越南',owner:'木棉贸易',code:'VN',base:920,rating:4.6,i:5,shopId:600006,merchantId:null,merchantName:'',merchantRegion:'',type:'本土店',upgraded:false,priceLimit:[1000,5000000]}
+ {name:'木棉家居店',market:'越南',owner:'木棉贸易',code:'VN',base:920,rating:4.6,i:5,shopId:600006,merchantId:null,merchantName:'',merchantRegion:'',type:'本土店',upgraded:false,priceLimit:[1000,5000000]},
+ // 2026-12-17 场景补齐：SIP 附属店（随主店自动上架，不走 get_publishable_shop）、3PF 非 PFF 店（Pure · 本地仓履约）、待授权店铺（db.disabled 默认含 8）
+ {name:'岛屿数码店 · 马来附属店',market:'马来西亚',owner:'木棉贸易',code:'MY',base:640,rating:4.5,i:6,shopId:600007,merchantId:null,merchantName:'',merchantRegion:'',type:'SIP店',upgraded:false,sip:'附属店',sipMain:3,priceLimit:[1,30000]},
+ {name:'澄海家居店',market:'泰国',owner:'木棉贸易',code:'TH',base:700,rating:4.4,i:7,shopId:600008,merchantId:null,merchantName:'',merchantRegion:'',type:'跨境店',upgraded:false,fulfill:'Pure - 3PF Shop',priceLimit:[1,300000]},
+ {name:'晨星优品店',market:'菲律宾',owner:'蓝鲸跨境',code:'PH',base:520,rating:4.3,i:8,shopId:600010,merchantId:null,merchantName:'',merchantRegion:'',type:'跨境店',upgraded:false,priceLimit:[1,500000]},
+ // 2026-12-18 演示数据补齐：木棉贸易（M1002）名下补齐马来、菲律宾两家已升级 CNSC 跨境店，与泰国暮光生活馆（1 店 2 仓 PFF）组成「同一全球商品 G1003 → 泰国双仓 + 马来单仓 + 菲律宾单仓」的父子级库存/价格示例
+ {name:'木棉优选·马来店',market:'马来西亚',owner:'木棉贸易',code:'MY',base:1250,rating:4.6,i:9,shopId:600011,merchantId:'M1002',merchantName:'木棉贸易',merchantRegion:'CN',type:'跨境店',upgraded:true,priceLimit:[1,30000]},
+ {name:'木棉优选·菲律宾店',market:'菲律宾',owner:'木棉贸易',code:'PH',base:980,rating:4.5,i:10,shopId:600012,merchantId:'M1002',merchantName:'木棉贸易',merchantRegion:'CN',type:'跨境店',upgraded:true,priceLimit:[1,500000]}
 ].map(s=>({...s,mode:s.upgraded?'global':'standard'}))
 // 仓库维度（location_id）：CNZ=中国跨境仓（所有跨境/PFF 店共用）；3PF 本地仓按站点/店铺绑定，如 TH000001Z 仅暮光生活馆（PFF - 3PF Shop）可见
 const warehouses=[
@@ -35,6 +42,11 @@ Object.assign(stores[2],{itemLimit:600,reservedStock:150})
 Object.assign(stores[3],{itemLimit:300,reservedStock:0})
 Object.assign(stores[4],{itemLimit:500,reservedStock:0})
 Object.assign(stores[5],{itemLimit:200,reservedStock:0})
+Object.assign(stores[6],{itemLimit:300,reservedStock:0})
+Object.assign(stores[7],{itemLimit:400,reservedStock:120})
+Object.assign(stores[8],{itemLimit:300,reservedStock:0})
+Object.assign(stores[9],{itemLimit:350,reservedStock:0})
+Object.assign(stores[10],{itemLimit:350,reservedStock:0})
 const products=[
  ['Headphones','云感无线降噪耳机','数码音频',68,2.6,'img_ear_1','1688','https://detail.1688.com/offer/7001001.html'],
  ['Keyboard','便携折叠蓝牙键盘','电脑配件',36,2.4,'img_key_1','1688','https://detail.1688.com/offer/7001002.html'],
@@ -46,8 +58,28 @@ const products=[
  ['Box','便携蓝牙音箱','数码音频',18,2.6,'img_speaker_1','1688','https://detail.1688.com/offer/7001008.html'],
  ['Box','20000mAh 移动电源','手机配件',42,2.4,'img_power_1','TikTok Shop','https://shop.tiktok.com/view/product/7001009'],
  ['Box','法式碎花连衣裙','女装服饰',58,2.8,'img_dress_1','1688','https://detail.1688.com/offer/7001010.html'],
- ['Box','纯棉圆领女士T恤','女装服饰',22,2.6,'img_tshirt_1','1688','https://detail.1688.com/offer/7001011.html']
+ ['Box','纯棉圆领女士T恤','女装服饰',22,2.6,'img_tshirt_1','1688','https://detail.1688.com/offer/7001011.html'],
+ ['Box','磁吸无线充电宝 10000mAh','手机配件',42,2.4,'img_power_1','TikTok Shop','https://shop.tiktok.com/view/product/7001012'],
+ ['Box','氮化镓快充充电器 65W','手机配件',28,2.5,'img_power_1','1688','https://detail.1688.com/offer/7001013.html']
 ].map(([icon,name,category,cost,k,cover,platform,sourceUrl],i)=>({icon,name,category,cost,k,cover,platform,sourceUrl,i,gprice:Math.round(cost*2.2)}))
+// 商品级经营漏斗画像（演示模拟，按 products 下标）：ctr=点击率基准，arrive=点击→访客到达率，tilt=访客获取倾向（越大越费流量、转化越低），cart=加购率
+const funnelTrait=[
+ {ctr:.032,arrive:.72,tilt:.95,cart:.12}, // 0 耳机
+ {ctr:.009,arrive:.70,tilt:1.55,cart:.08}, // 1 键盘：点击率低 + 转化偏低
+ {ctr:.024,arrive:.68,tilt:1.15,cart:.10}, // 2 手表
+ {ctr:.041,arrive:.75,tilt:.70,cart:.15}, // 3 背包
+ {ctr:.048,arrive:.74,tilt:.55,cart:.16}, // 4 台灯：高点击高转化
+ {ctr:.018,arrive:.62,tilt:1.80,cart:.06}, // 5 相机：访客多、转化低
+ {ctr:.026,arrive:.70,tilt:1.00,cart:.12}, // 6 保温杯
+ {ctr:.010,arrive:.66,tilt:1.20,cart:.09}, // 7 音箱：点击率低
+ {ctr:.029,arrive:.71,tilt:1.05,cart:.13}, // 8 移动电源
+ {ctr:.034,arrive:.69,tilt:1.25,cart:.11}, // 9 连衣裙
+ {ctr:.043,arrive:.73,tilt:.80,cart:.14}, // 10 T恤
+ {ctr:.021,arrive:.70,tilt:2.00,cart:.09}, // 11 充电宝：转化偏低
+ {ctr:.030,arrive:.72,tilt:1.00,cart:.12}  // 12 充电器
+]
+// 各渠道的曝光→点击、点击→访客画像（演示模拟）：自然搜索 / 付费广告 / 内容推荐 / 直接访问
+const CH_ARRIVE=[.78,.62,.70,.90],CH_CTR=[.036,.052,.028,.16]
 // 演示用类目树（对齐官方 get_category：支持多级层级；类目 ID 为演示值）。
 const categoryTree=[
  {id:10000,name:'手机与数码',children:[
@@ -101,8 +133,8 @@ const catInSubtree=(id,rootId)=>id!=null&&catAncestors(id).includes(+rootId)
 const catLegacyMap={'数码音频':100001,'电脑配件':100002,'智能穿戴':100003,'摄影器材':100004,'户外箱包':100005,'家居照明':100006}
 const catLeafByKeyword=kw=>{const k=String(kw||'');if(catLegacyMap[k])return catById(catLegacyMap[k]);return catLeaves().find(c=>c.name===k)||catLeaves().find(c=>c.name.includes(k)||k.includes(c.name)||c.path.split(' / ').includes(k))||null}
 const brands=[{id:0,name:'Tengo'},{id:1,name:'无品牌'},{id:2,name:'OEM'}]
-// 演示成员（认领人 / 负责人 / 操作人；权限管理落地前先用当前操作人模拟）
-const members=[{id:'u1',name:'Miles Chen',role:'管理员',ini:'MC'},{id:'u2',name:'Nina Wu',role:'运营',ini:'NW'},{id:'u3',name:'Leo Zhang',role:'运营',ini:'LZ'}]
+// 演示成员（认领人 / 负责人 / 操作人）。角色权限：管理员（全部）/ 运营（除删除、店铺授权、财务核销外）/ 只读（仅查看，写操作拦截）。
+const members=[{id:'u1',name:'Miles Chen',role:'管理员',ini:'MC'},{id:'u2',name:'Nina Wu',role:'运营',ini:'NW'},{id:'u3',name:'Leo Zhang',role:'只读',ini:'LZ'}]
 // 素材库 / 作品库 / 本地上传统一媒体索引（图片 image_id、视频 video_id 演示资源）。
 const mediaAssets=[
  {id:'img_ear_1',name:'耳机主图',type:'image',lib:'素材库'},
@@ -308,23 +340,48 @@ catLeaves().forEach(leaf=>{
 const wave=[.72,.79,.76,.95,.84,.91,.87,1.01,.89,.82,.96,1.12,1.03,1.07,1.21,.99,1.08,.95,1.04,1.14,1.23,1.08,1.15,1.02,1.17,1.29,1.19,1.34,1.28,1.46]
 const split=(total,weights)=>{
  const base=weights.reduce((a,b)=>a+b,0)
+ if(!base)return weights.map(()=>0)
+ let last=weights.length-1
+ for(let i=weights.length-1;i>=0;i--)if(weights[i]){last=i;break}
  let left=total
  return weights.map((w,i)=>{
-   const value=i===weights.length-1?left:Math.floor(total*w/base)
-   left-=value
+   // 取整余数给最后一个有权重的项，避免余数落到权重为 0 的商品上
+   const value=i===last?left:Math.floor(total*w/base)
+   if(i!==last)left-=value
    return value
  })
+}
+// 每家店铺的在架商品（按 seedShopItems 的 sourceProduct 映射）：经营分摊、订单样本、商品分析都以此为口径，不随本机增删在线商品而变。
+const shopCarried=(()=>{
+ const m={}
+ seedShopItems().forEach(si=>{if(si.sourceProduct==null)return;(m[si.shopIdx]=m[si.shopIdx]||[]).push(si.sourceProduct)})
+ return m
+})()
+const carriedOf=shopIdx=>shopCarried[shopIdx]||products.map((_,i)=>i)
+const carriedProduct=(shopIdx,k)=>{const l=carriedOf(shopIdx);return l[((k%l.length)+l.length)%l.length]}
+// 广告花费 / 广告成交额与「广告投放」模块同源：取该店计划近 30 天日数据（adDailyAgg）；更早日期（t<31）按日均 ×0.88 推算，
+// 保证看板 / 财务 / 营销分析引用的是同一份广告样本（广告模块增删改计划后，看板随之变化）。
+let _adDaySig='',_adShopDaily={}
+function adShopDay(si,t){
+ if(typeof adDailyAgg!=='function'||typeof adDb!=='function')return null
+ const cs=adDb().campaigns||[],sig=cs.map(c=>c.id+c.status+(c.perf?c.perf.spend+'/'+c.perf.gmv:'')).join('|')
+ if(sig!==_adDaySig){_adDaySig=sig;_adShopDaily={}}
+ if(!_adShopDaily[si])_adShopDaily[si]=adDailyAgg(cs.filter(c=>c.shop===si))
+ const d=_adShopDaily[si],i=t-31
+ if(i>=0&&i<d.length)return {ads:Math.round(d[i].spend*100)/100,adSales:Math.round(d[i].gmv*100)/100}
+ const avg=d.reduce((o,x)=>({ads:o.ads+x.spend,adSales:o.adSales+x.gmv}),{ads:0,adSales:0}),k=t<31?.88:1
+ return {ads:Math.round(avg.ads/d.length*k*100)/100,adSales:Math.round(avg.adSales/d.length*k*100)/100}
 }
 // t 为距基准日的倒序号（60 = 2026-12-16，59 = 12-15，依此类推）。
 function dayData(shop,t){
  const meta=siteMeta[shop.code],aov=97+shop.i*9
  const gross=Math.round(shop.base*wave[t%30]*(t<30?.84:1)*(1+.055*Math.sin(t+shop.i))*(shop.i===2&&t>=46?.67:1))
  const paid=Math.max(1,Math.round(gross/aov))
- const adRate=(shop.i===1&&t>=46)?.19:.094,ads=Math.round(gross*adRate),adSales=Math.round(gross*.30)
+ const adS=adShopDay(shop.i,t),ads=adS?adS.ads:Math.round(gross*.094),adSales=adS?adS.adSales:Math.round(gross*.30)
  const placed=paid+Math.ceil(paid*(shop.i===4?.30:.12))
  const refunds=Math.floor(paid*(shop.i===4?.15:.046)+.35)
  const refundCost=Math.round(refunds*aov*.9)
- const weights=products.map(p=>8+((shop.i+p.i)%6)*4+4*Math.sin(t/5+p.i))
+ const weights=products.map(p=>carriedOf(shop.i).includes(p.i)?8+((shop.i+p.i)%6)*4+4*Math.sin(t/5+p.i):0)
  const ws=weights.reduce((a,b)=>a+b,0)
  const goods=Math.round(gross*weights.reduce((a,w,i)=>a+w/ws/products[i].k,0))
  const shipping=Math.round(paid*meta.ship)
@@ -334,15 +391,27 @@ function dayData(shop,t){
  const profit=net-goods-shipping-fees-ads
  const visits=Math.round(paid*(21+shop.i*2.1+2*Math.sin(t/3)+(shop.i===2&&t>=46?15:0)+(shop.i===5?5:0)))
  const channels=[48+7*Math.sin(t/3),shop.i===1?48:25,17,10]
- return {sales:gross,paid,ads,adSales,profit,placed,refunds,refundCost,goods,shipping,fees,commission,txnFee,serviceFee,visits,carts:Math.round(visits*.14),
-  sku:split(gross,weights),units:split(paid,weights),traffic:split(visits,channels),orders:split(paid,channels.map((w,j)=>w*[1.3,.75,1.1,.85][j]))}
+ const traffic=split(visits,channels),orders=split(paid,channels.map((w,j)=>w*[1.3,.75,1.1,.85][j]))
+ const sku=split(gross,weights),units=split(paid,weights)
+ // 商品级漏斗（演示模拟）：曝光 → 点击 → 访客 → 加购 → 支付。Σ各商品 = 当日店铺合计，与渠道拆分同源。
+ const vw=weights.map((w,i)=>w*funnelTrait[i].tilt*(.9+.2*Math.abs(Math.sin(t/6+i*1.7+shop.i))))
+ const pv=split(visits,vw)
+ const pclicks=pv.map((v,i)=>v?Math.ceil(v/(funnelTrait[i].arrive*(1+.1*Math.sin(t/4+i*.9+shop.i)))):0)
+ const pimp=pclicks.map((c,i)=>c?Math.ceil(c/(funnelTrait[i].ctr*(1+.14*Math.sin(t/5+i*1.3+shop.i)))):0)
+ const pcarts=pv.map((v,i)=>{const u=Math.min(units[i],v);return Math.round(u+(v-u)*funnelTrait[i].cart*(1+.18*Math.sin(t/3+i)))})
+ const totClicks=pclicks.reduce((a,b)=>a+b,0),totImp=pimp.reduce((a,b)=>a+b,0)
+ // 渠道级曝光 / 点击：与商品级共享当日总曝光、总点击（只换拆分维度），Σ渠道 = Σ商品 = 当日合计
+ const cclicks=split(totClicks,traffic.map((v,j)=>v/CH_ARRIVE[j]))
+ const cimp=split(totImp,traffic.map((v,j)=>v/(CH_ARRIVE[j]*CH_CTR[j])))
+ return {sales:gross,paid,ads,adSales,profit,placed,refunds,refundCost,goods,shipping,fees,commission,txnFee,serviceFee,visits,carts:pcarts.reduce((a,b)=>a+b,0),
+  sku,units,traffic,orders,pv,pclicks,pimp,pcarts,cclicks,cimp}
 }
 // 订单中心与经营看板同源：取近 3 天（12/16 待发货、12/15 运输中、12/14 已完成）的支付订单样本。
 const orders=stores.flatMap(s=>[60,59,58].flatMap(t=>{
  const d=dayData(s,t),aov=97+s.i*9,dayLabel='12'+String(16-(60-t)).padStart(2,'0'),statusByAge={60:'待发货',59:'运输中',58:'已完成'}[t]
  return Array.from({length:d.paid},(_,k)=>({
   shop:s,number:'SP26'+dayLabel+String(s.i+1).padStart(2,'0')+String(k+1).padStart(4,'0'),
-  product:products[(k+s.i*2)%6].name,status:statusByAge,amount:aov+((k*13+s.i*5)%7-3)*3,
+  product:products[carriedProduct(s.i,k)].name,status:statusByAge,amount:aov+((k*13+s.i*5)%7-3)*3,
   after:statusByAge==='已完成'&&k<d.refunds
  }))
 }))
@@ -375,8 +444,8 @@ function seedDrafts(){
    attributes:{1008:'LED',1027:'触控'},source:{type:'公共采集',platform:'淘宝',url:'https://item.taobao.com/item.htm?id=7001005',productId:4,cost:24,collectedAt:'2026-12-09 10:50'},
    images:['img_lamp_1','img_lamp_2'],tier:[],models:[{globalModelId:'GM1003-1',label:'默认',tiers:[],sku:'BM-LAMP-WHT',price:53,stock:180,loc:{CNZ:60,TH000001Z:120},cost:24}],
    weight:.6,dim:{l:22,w:16,h:12},daysToShip:3,condition:'NEW',
-   targets:[{shopIdx:2,shopRegion:'TH',taskId:'PT1005',status:'成功',itemId:8803001,failReason:''}],
-   createdAt:'2026-12-09 11:05',updatedAt:'2026-12-12 15:20'},
+   targets:[{shopIdx:2,shopRegion:'TH',taskId:'PT1005',status:'成功',itemId:8803001,failReason:''},{shopIdx:9,shopRegion:'MY',taskId:'PT1013',status:'成功',itemId:8811001,failReason:''},{shopIdx:10,shopRegion:'PH',taskId:'PT1011',status:'成功',itemId:8812001,failReason:''}],
+   createdAt:'2026-12-09 11:05',updatedAt:'2026-12-14 10:20'},
   {id:'D1004',claimedBy:'u3',claimedAt:'2026-12-15 17:30',assignee:'u3',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:3,globalItemId:null,name:'城市通勤双肩背包',categoryId:null,categoryName:'',brand:'Tengo',description:'',
    attributes:{},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001004.html',productId:3,cost:39,collectedAt:'2026-12-15 17:25'},
    images:[],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'BM-BAG-BLK',price:86,stock:160,cost:39}],
@@ -433,7 +502,7 @@ function seedDrafts(){
    attributes:{1111:'圆领',1112:'短袖',1113:'宽松',1114:'纯棉'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001011.html',productId:10,cost:22,collectedAt:'2026-12-12 10:15'},
    images:['img_tshirt_1','img_model_1'],tier:[],models:[{globalModelId:'GM1006-1',label:'默认',tiers:[],sku:'BM-TSHIRT-WHT',price:49,stock:200,loc:{CNZ:200},cost:22}],
    weight:.18,dim:{l:30,w:22,h:2},daysToShip:4,condition:'NEW',warranty:0,origin:'中国',remark:'BM-TSHIRT-WHT',
-   targets:[{shopIdx:2,shopRegion:'TH',taskId:'PT1008',status:'成功',itemId:8803002,failReason:''}],createdAt:'2026-12-12 10:20',updatedAt:'2026-12-12 10:30'},
+   targets:[{shopIdx:2,shopRegion:'TH',taskId:'PT1008',status:'成功',itemId:8803002,failReason:''},{shopIdx:9,shopRegion:'MY',taskId:'PT1015',status:'成功',itemId:8811002,failReason:''},{shopIdx:10,shopRegion:'PH',taskId:'PT1016',status:'成功',itemId:8812002,failReason:''}],createdAt:'2026-12-12 10:20',updatedAt:'2026-12-12 10:30'},
   {id:'D1011',claimedBy:'u2',claimedAt:'2026-12-11 08:55',assignee:'u2',type:'standard',owner:'木棉贸易',merchantId:null,sourceProduct:3,globalItemId:null,shopIdx:5,name:'城市通勤双肩背包（VN 本土款）',categoryId:100005,categoryName:'户外运动 / 箱包 / 双肩背包',brand:'Tengo',description:'防泼水尼龙面料，20L 容量，独立笔记本隔层。',
    attributes:{1007:'20',1025:'3'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001004.html',productId:3,cost:39,collectedAt:'2026-12-11 08:50'},
    images:['img_bag_1'],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'VN-BAG-BLK',price:86,stock:30,cost:39}],
@@ -460,34 +529,90 @@ function seedShopItems(){
   {itemId:8801002,shopIdx:0,globalItemId:'G1007',origin:'global',sourceProduct:7,name:'便携蓝牙音箱',categoryName:'手机与数码 / 音频设备 / 便携音箱',images:['img_speaker_1','img_speaker_2'],tier:[],status:'在售',
    models:[{modelId:7100801,globalModelId:'GM1007-1',label:'默认',sku:'BK-SPK-BLK',price:27.9,stock:80,locStocks:{CNZ:80}}],updatedAt:'2026-12-13 10:26'},
   {itemId:8803002,shopIdx:2,globalItemId:'G1006',origin:'global',sourceProduct:10,name:'纯棉圆领女士T恤',categoryName:'女装与服饰 / 女装 / 女士T恤',images:['img_tshirt_1','img_model_1'],tier:[],status:'在售',
-   models:[{modelId:7100901,globalModelId:'GM1006-1',label:'默认',sku:'BM-TSHIRT-WHT',price:235.2,stock:200,locStocks:{CNZ:200}}],updatedAt:'2026-12-12 10:30'}
+   models:[{modelId:7100901,globalModelId:'GM1006-1',label:'默认',sku:'BM-TSHIRT-WHT',price:235.2,stock:200,locStocks:{CNZ:200}}],updatedAt:'2026-12-12 10:30'},
+  // 2026-12-17 补充：给「新建广告」预留未在投商品（商品全站推广要求商品不与其它全站推广互斥）
+  {itemId:8801003,shopIdx:0,origin:'local',sourceProduct:11,name:'磁吸无线充电宝 10000mAh',categoryName:'手机与数码 / 数码配件 / 移动电源',images:['img_power_1'],tier:[],status:'在售',
+   models:[{modelId:7101101,label:'默认',sku:'BK-PWR-10K',price:59.9,stock:150,locStocks:{CNZ:150}}],updatedAt:'2026-12-15 11:20'},
+  {itemId:8806003,shopIdx:3,origin:'local',sourceProduct:12,name:'氮化镓快充充电器 65W',categoryName:'手机与数码 / 数码配件 / 充电器',images:['img_power_1'],tier:[],status:'在售',
+   models:[{modelId:7101201,label:'默认',sku:'SG-GAN-65W',price:29.9,stock:90}],updatedAt:'2026-12-15 11:25'},
+  // 2026-12-17 数据充足度补充：让每家店都有多个在售商品，商品分析 / 联盟营销 / 营销工具 / 广告选品不再只有 1 个样本
+  // 木棉贸易（M1002）跨境店的已升级 CNSC 商品：同一全球商品 G1003（台灯）/ G1006（T恤）→ 泰国双仓 + 马来单仓 + 菲律宾单仓
+  {itemId:8811001,shopIdx:9,globalItemId:'G1003',origin:'global',sourceProduct:4,name:'柔光阅读台灯',categoryName:'家居生活 / 灯具照明 / 阅读台灯',images:['img_lamp_1','img_lamp_2'],tier:[],status:'在售',
+   models:[{modelId:7102101,globalModelId:'GM1003-1',label:'默认',sku:'BM-LAMP-WHT',price:32.86,stock:60,locStocks:{CNZ:60},ifSaleable:true}],updatedAt:'2026-12-14 10:18'},
+  {itemId:8812001,shopIdx:10,globalItemId:'G1003',origin:'global',sourceProduct:4,name:'柔光阅读台灯',categoryName:'家居生活 / 灯具照明 / 阅读台灯',images:['img_lamp_1','img_lamp_2'],tier:[],status:'在售',
+   models:[{modelId:7102201,globalModelId:'GM1003-1',label:'默认',sku:'BM-LAMP-WHT',price:424,stock:60,locStocks:{CNZ:60},ifSaleable:true}],updatedAt:'2026-12-14 10:19'},
+  {itemId:8811002,shopIdx:9,globalItemId:'G1006',origin:'global',sourceProduct:10,name:'纯棉圆领女士T恤',categoryName:'女装与服饰 / 女装 / 女士T恤',images:['img_tshirt_1','img_model_1'],tier:[],status:'在售',
+   models:[{modelId:7102102,globalModelId:'GM1006-1',label:'默认',sku:'BM-TSHIRT-WHT',price:30.38,stock:200,locStocks:{CNZ:200}}],updatedAt:'2026-12-14 10:22'},
+  {itemId:8812002,shopIdx:10,globalItemId:'G1006',origin:'global',sourceProduct:10,name:'纯棉圆领女士T恤',categoryName:'女装与服饰 / 女装 / 女士T恤',images:['img_tshirt_1','img_model_1'],tier:[],status:'在售',
+   models:[{modelId:7102202,globalModelId:'GM1006-1',label:'默认',sku:'BM-TSHIRT-WHT',price:392,stock:200,locStocks:{CNZ:200}}],updatedAt:'2026-12-14 10:23'},
+  {itemId:8806004,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:0,name:'云感无线降噪耳机（SG 本地款）',categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',images:['img_ear_1','img_ear_2'],tier:['颜色'],status:'在售',
+   models:[{modelId:7101301,label:'曜石黑',sku:'SG-EAR-BLK',price:39.9,stock:40},{modelId:7101302,label:'云雾白',sku:'SG-EAR-WHT',price:39.9,stock:25}],updatedAt:'2026-12-15 09:10'},
+  {itemId:8806005,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:1,name:'便携折叠蓝牙键盘（SG 本地款）',categoryName:'手机与数码 / 电脑外设 / 键盘鼠标',images:['img_key_1'],tier:[],status:'在售',
+   models:[{modelId:7101401,label:'默认',sku:'SG-KEY-BLK',price:16.9,stock:60}],updatedAt:'2026-12-15 09:12'},
+  {itemId:8809002,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:11,name:'磁吸无线充电宝 10000mAh（VN 本地款）',categoryName:'手机与数码 / 数码配件 / 移动电源',images:['img_power_1'],tier:[],status:'在售',
+   models:[{modelId:7101501,label:'默认',sku:'VN-PWR-10K',price:420000,stock:25}],updatedAt:'2026-12-14 16:40'},
+  {itemId:8809003,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:4,name:'柔光阅读台灯（VN 本地款）',categoryName:'家居生活 / 灯具照明 / 阅读台灯',images:['img_lamp_1'],tier:[],status:'在售',
+   models:[{modelId:7101601,label:'默认',sku:'VN-LAMP-WHT',price:165000,stock:18}],updatedAt:'2026-12-14 16:45'},
+  // 补齐 13 个商品池里此前没有任何在售映射的 3 款（保温杯 6 / 移动电源 8 / 连衣裙 9），商品分析不再有「零曝光」行
+  {itemId:8806006,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:6,name:'POD 定制保温杯 450ml（SG 本地款）',categoryName:'家居生活 / 厨房餐具 / 保温杯',images:['art_cup_1'],tier:['颜色'],status:'在售',
+   models:[{modelId:7101701,label:'雾白',sku:'SG-CUP-WHT',price:18.9,stock:50},{modelId:7101702,label:'墨绿',sku:'SG-CUP-GRN',price:18.9,stock:35}],updatedAt:'2026-12-15 14:20'},
+  {itemId:8806007,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:8,name:'20000mAh 移动电源（SG 本地款）',categoryName:'手机与数码 / 手机配件 / 移动电源',images:['img_power_1'],tier:[],status:'在售',
+   models:[{modelId:7101801,label:'默认',sku:'SG-POWER-20K',price:27.9,stock:70}],updatedAt:'2026-12-15 14:22'},
+  {itemId:8809004,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:9,name:'法式碎花连衣裙（VN 本地款）',categoryName:'女装与服饰 / 女装 / 连衣裙',images:['img_dress_1'],tier:['颜色'],status:'在售',
+   models:[{modelId:7101901,label:'米白',sku:'VN-DRESS-WHT',price:285000,stock:28},{modelId:7101902,label:'藏青',sku:'VN-DRESS-NVY',price:285000,stock:22}],updatedAt:'2026-12-15 14:25'},
+  // 新场景店铺的在售商品：SIP 附属店（随主店同步上架）/ 3PF 非 PFF 店 / 待授权店
+  {itemId:8807001,shopIdx:6,globalItemId:null,origin:'local',sourceProduct:0,name:'云感无线降噪耳机（SIP 附属店）',categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',images:['img_ear_1'],tier:['颜色'],status:'在售',
+   models:[{modelId:7102001,label:'曜石黑',sku:'MY-EAR-BLK',price:92.9,stock:36},{modelId:7102002,label:'云雾白',sku:'MY-EAR-WHT',price:92.9,stock:20}],updatedAt:'2026-12-15 10:05'},
+  {itemId:8807002,shopIdx:6,globalItemId:null,origin:'local',sourceProduct:1,name:'便携折叠蓝牙键盘（SIP 附属店）',categoryName:'手机与数码 / 电脑外设 / 键盘鼠标',images:['img_key_1'],tier:[],status:'在售',
+   models:[{modelId:7102003,label:'默认',sku:'MY-KEY-BLK',price:45.9,stock:44}],updatedAt:'2026-12-15 10:08'},
+  {itemId:8808001,shopIdx:7,globalItemId:null,origin:'local',sourceProduct:7,name:'便携蓝牙音箱（3PF 本地款）',categoryName:'手机与数码 / 音频设备 / 蓝牙音箱',images:['img_speaker_1'],tier:[],status:'在售',
+   models:[{modelId:7102004,label:'默认',sku:'TH-SPK-BLK',price:590,stock:52,locStocks:{CNZ:40},shopeeStock:12}],updatedAt:'2026-12-15 12:30'},
+  {itemId:8808002,shopIdx:7,globalItemId:null,origin:'local',sourceProduct:2,name:'轻量运动智能手表（3PF 本地款）',categoryName:'手机与数码 / 智能穿戴 / 智能手表',images:['img_watch_1'],tier:[],status:'在售',
+   models:[{modelId:7102005,label:'默认',sku:'TH-WATCH-BLK',price:1120,stock:34,locStocks:{CNZ:26},shopeeStock:8}],updatedAt:'2026-12-15 12:35'},
+  {itemId:8810001,shopIdx:8,globalItemId:null,origin:'local',sourceProduct:4,name:'柔光阅读台灯（待授权店铺）',categoryName:'家居生活 / 灯具照明 / 阅读台灯',images:['img_lamp_1'],tier:[],status:'在售',
+   models:[{modelId:7102006,label:'默认',sku:'PH-LAMP-WHT',price:520,stock:30}],updatedAt:'2026-12-16 09:00'},
+  {itemId:8810002,shopIdx:8,globalItemId:null,origin:'local',sourceProduct:0,name:'云感无线降噪耳机（待授权店铺）',categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',images:['img_ear_1'],tier:['颜色'],status:'在售',
+   models:[{modelId:7102007,label:'曜石黑',sku:'PH-EAR-BLK',price:1090,stock:22},{modelId:7102008,label:'云雾白',sku:'PH-EAR-WHT',price:1090,stock:14}],updatedAt:'2026-12-16 09:05'}
  ]
 }
 function seedPublishTasks(){
+ // failReason 一律写用户看得懂的说明（不含错误码）；errorCode 单独存，仅在详情技术信息 / 导出里出现
  return [
-  {taskId:'PT1001',pipeline:'global',draftId:'D1001',productName:'云感无线降噪耳机',globalItemId:'G1001',shopIdx:0,shopRegion:'MY',status:'成功',itemId:8801001,failReason:'',createdAt:'2026-12-11 09:30',updatedAt:'2026-12-11 09:31',operator:'u1'},
-  {taskId:'PT1002',pipeline:'global',draftId:'D1001',productName:'云感无线降噪耳机',globalItemId:'G1001',shopIdx:1,shopRegion:'PH',status:'成功',itemId:8802001,failReason:'',createdAt:'2026-12-11 09:30',updatedAt:'2026-12-11 09:32',operator:'u1'},
-  {taskId:'PT1003',pipeline:'global',draftId:'D1002',productName:'便携折叠蓝牙键盘',globalItemId:'G1002',shopIdx:4,shopRegion:'MY',status:'成功',itemId:8805001,failReason:'',createdAt:'2026-12-12 09:15',updatedAt:'2026-12-12 09:16',operator:'u2'},
-  {taskId:'PT1004',pipeline:'global',draftId:'D1002',productName:'便携折叠蓝牙键盘',globalItemId:'G1002',shopIdx:1,shopRegion:'PH',status:'待核实',itemId:null,failReason:'发布结果待确认（RESULT_UNKNOWN）：轮询超时，请重新查询发布任务结果',createdAt:'2026-12-12 09:15',updatedAt:'2026-12-12 09:16',operator:'u2'},
-  {taskId:'PT1005',pipeline:'global',draftId:'D1003',productName:'柔光阅读台灯',globalItemId:'G1003',shopIdx:2,shopRegion:'TH',status:'成功',itemId:8803001,failReason:'',createdAt:'2026-12-10 15:20',updatedAt:'2026-12-10 15:21'},
-  {taskId:'PT1006',pipeline:'global',draftId:'D1008',productName:'便携蓝牙音箱',globalItemId:'G1005',shopIdx:2,shopRegion:'TH',status:'失败',itemId:null,failReason:'系统繁忙，请稍后重试（CREATE_PUBLISH_TASK_FAILED）',createdAt:'2026-12-14 16:20',updatedAt:'2026-12-14 16:21',operator:'u2',shopType:'跨境店'},
-  {taskId:'PT1007',pipeline:'product',draftId:'D1011',productName:'城市通勤双肩背包（VN 本土款）',globalItemId:null,shopIdx:5,shopRegion:'VN',status:'成功',itemId:8809001,failReason:'',createdAt:'2026-12-11 09:00',updatedAt:'2026-12-11 09:01',operator:'u2',shopType:'本土店'},
-  {taskId:'PT1008',pipeline:'global',draftId:'D1012',productName:'纯棉圆领女士T恤',globalItemId:'G1006',shopIdx:2,shopRegion:'TH',status:'成功',itemId:8803002,failReason:'',createdAt:'2026-12-12 10:25',updatedAt:'2026-12-12 10:26',operator:'u1',shopType:'跨境店'},
-  {taskId:'PT1009',pipeline:'global',draftId:'D1013',productName:'便携蓝牙音箱',globalItemId:'G1007',shopIdx:0,shopRegion:'MY',status:'成功',itemId:8801002,failReason:'',createdAt:'2026-12-13 10:20',updatedAt:'2026-12-13 10:21',operator:'u2',shopType:'跨境店'},
-  {taskId:'PT1010',pipeline:'global',draftId:'D1013',productName:'便携蓝牙音箱',globalItemId:'G1007',shopIdx:1,shopRegion:'PH',status:'失败',itemId:null,failReason:'系统繁忙，请稍后重试（CREATE_PUBLISH_TASK_FAILED）',createdAt:'2026-12-13 10:20',updatedAt:'2026-12-13 10:22',operator:'u2',shopType:'跨境店'}
+  {taskId:'PT1001',pipeline:'global',draftId:'D1001',productName:'云感无线降噪耳机',globalItemId:'G1001',shopIdx:0,shopRegion:'MY',status:'成功',itemId:8801001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-11 09:30',updatedAt:'2026-12-11 09:31',operator:'u1'},
+  {taskId:'PT1002',pipeline:'global',draftId:'D1001',productName:'云感无线降噪耳机',globalItemId:'G1001',shopIdx:1,shopRegion:'PH',status:'成功',itemId:8802001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-11 09:30',updatedAt:'2026-12-11 09:32',operator:'u1'},
+  {taskId:'PT1003',pipeline:'global',draftId:'D1002',productName:'便携折叠蓝牙键盘',globalItemId:'G1002',shopIdx:4,shopRegion:'MY',status:'成功',itemId:8805001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-12 09:15',updatedAt:'2026-12-12 09:16',operator:'u2'},
+  {taskId:'PT1004',pipeline:'global',draftId:'D1002',productName:'便携折叠蓝牙键盘',globalItemId:'G1002',shopIdx:1,shopRegion:'PH',status:'待核实',itemId:null,failReason:'平台还没返回发布结果（查询超时）',errorCode:'RESULT_UNKNOWN',attempt:1,createdAt:'2026-12-12 09:15',updatedAt:'2026-12-12 09:16',operator:'u2'},
+  {taskId:'PT1005',pipeline:'global',draftId:'D1003',productName:'柔光阅读台灯',globalItemId:'G1003',shopIdx:2,shopRegion:'TH',status:'成功',itemId:8803001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-10 15:20',updatedAt:'2026-12-10 15:21',operator:'u1'},
+  {taskId:'PT1006',pipeline:'global',draftId:'D1008',productName:'便携蓝牙音箱',globalItemId:'G1005',shopIdx:2,shopRegion:'TH',status:'失败',itemId:null,failReason:'平台系统繁忙，这次发布请求没有被受理',errorCode:'CREATE_PUBLISH_TASK_FAILED',attempt:1,createdAt:'2026-12-14 16:20',updatedAt:'2026-12-14 16:21',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1007',pipeline:'product',draftId:'D1011',productName:'城市通勤双肩背包（VN 本土款）',globalItemId:null,shopIdx:5,shopRegion:'VN',status:'成功',itemId:8809001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-11 09:00',updatedAt:'2026-12-11 09:01',operator:'u2',shopType:'本土店'},
+  {taskId:'PT1008',pipeline:'global',draftId:'D1012',productName:'纯棉圆领女士T恤',globalItemId:'G1006',shopIdx:2,shopRegion:'TH',status:'成功',itemId:8803002,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-12 10:25',updatedAt:'2026-12-12 10:26',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1009',pipeline:'global',draftId:'D1013',productName:'便携蓝牙音箱',globalItemId:'G1007',shopIdx:0,shopRegion:'MY',status:'成功',itemId:8801002,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-13 10:20',updatedAt:'2026-12-13 10:21',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1010',pipeline:'global',draftId:'D1013',productName:'便携蓝牙音箱',globalItemId:'G1007',shopIdx:1,shopRegion:'PH',status:'失败',itemId:null,failReason:'平台系统繁忙，这次发布请求没有被受理',errorCode:'CREATE_PUBLISH_TASK_FAILED',attempt:1,createdAt:'2026-12-13 10:20',updatedAt:'2026-12-13 10:22',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1011',pipeline:'global',draftId:'D1003',productName:'柔光阅读台灯',globalItemId:'G1003',shopIdx:10,shopRegion:'PH',status:'成功',itemId:8812001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-14 10:18',updatedAt:'2026-12-14 10:20',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1012',pipeline:'global',draftId:'D1006',productName:'POD 定制保温杯 450ml',globalItemId:null,shopIdx:0,shopRegion:'MY',status:'失败',itemId:null,failReason:'店铺授权失效，第 1 步「创建全球商品」没有提交成功',errorCode:'AUTH_TOKEN_INVALID',attempt:1,createdAt:'2026-12-16 09:45',updatedAt:'2026-12-16 09:45',operator:'u1',shopType:'跨境店',merchantId:'M1001'},
+  {taskId:'PT1013',pipeline:'global',draftId:'D1003',productName:'柔光阅读台灯',globalItemId:'G1003',shopIdx:9,shopRegion:'MY',status:'成功',itemId:8811001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-14 10:17',updatedAt:'2026-12-14 10:18',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1015',pipeline:'global',draftId:'D1012',productName:'纯棉圆领女士T恤',globalItemId:'G1006',shopIdx:9,shopRegion:'MY',status:'成功',itemId:8811002,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-12 10:21',updatedAt:'2026-12-12 10:22',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1016',pipeline:'global',draftId:'D1012',productName:'纯棉圆领女士T恤',globalItemId:'G1006',shopIdx:10,shopRegion:'PH',status:'成功',itemId:8812002,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-12 10:22',updatedAt:'2026-12-12 10:23',operator:'u1',shopType:'跨境店'}
  ]
 }
 // 商品模板 / 物流模板 / 定价模板均为 Tengo 本地模板（Shopee Open Platform 没有模板级 CRUD 接口）：
 // 套用时把字段写回商品（add / update item），不回写已发布商品。type / status / scope / version 用于模板管理页的列表、作用域与停用。
 function seedTemplates(){
+ // 四类模板资产：商品模板（自有资料+属性+规格 SKU）通过引用槽组合物流模板、定价模板、平台尺码表，不存副本
  return [
-  {id:'TPL1',type:'product',name:'数码小件 · 标准跨境模板',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},brand:'Tengo',weight:.3,dim:{l:15,w:10,h:5},daysToShip:2,condition:'NEW',warranty:12,origin:'中国',tier:null,attributes:null,updatedAt:'2026-12-12 10:00',by:'u1'},
-  {id:'TPL2',type:'product',name:'服饰轻小件 · 7 天发货模板',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},brand:'Tengo',weight:.2,dim:{l:30,w:20,h:3},daysToShip:5,condition:'NEW',warranty:0,origin:'中国',tier:null,attributes:null,updatedAt:'2026-12-13 15:30',by:'u2'},
-  {id:'TPL3',type:'product',name:'蓝牙耳机 · 含属性与颜色规格',status:'active',version:1,scope:{categoryId:100001,categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',shopIdxs:[]},brand:'Tengo',weight:.35,dim:{l:16,w:12,h:8},daysToShip:2,condition:'NEW',warranty:12,origin:'中国',tier:[{name:'颜色',options:['曜石黑','云雾白'],colors:{'曜石黑':'#2b2b2b','云雾白':'#efefef'}}],attributes:{1001:'蓝牙 5.3',1033:'ANC 主动降噪',1035:'5.3'},updatedAt:'2026-12-14 09:20',by:'u1'},
-  {id:'TPL4',type:'logistics',name:'轻小件 · 标准跨境物流参数',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},weight:.3,dim:{l:20,w:12,h:5},daysToShip:2,note:'重量 ≤ 0.5kg 的轻小件；写入 weight / dimension / days_to_ship',updatedAt:'2026-12-13 11:00',by:'u2'},
-  {id:'TPL5',type:'logistics',name:'大件 · 7 天备货物流参数',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},weight:1.2,dim:{l:40,w:25,h:15},daysToShip:7,note:'家居 / 户外大件，备货 7 天',updatedAt:'2026-12-14 16:10',by:'u1'},
-  {id:'TPL6',type:'pricing',name:'数码小件 · 标准跨境定价',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},cost:0,domesticShip:2,packaging:1,firstLeg:0,commissionPct:12,txnPct:2,servicePct:2.5,adsPct:5,profitMode:'margin',profitVal:20,discountPct:0,round:'2',note:'全球价 CNY =（采购成本 + 国内运费 2 + 包装 1）÷（1 − 佣金 12% − 交易 2% − 服务 2.5% − 广告 5% − 目标毛利 20%），保留 2 位小数',updatedAt:'2026-12-12 09:00',by:'u1'},
-  {id:'TPL7',type:'pricing',name:'家居大件 · 目标利润定价',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},cost:0,domesticShip:8,packaging:3,firstLeg:15,commissionPct:12,txnPct:2,servicePct:2.5,adsPct:3,profitMode:'amount',profitVal:35,discountPct:5,round:'.99',note:'全球价 CNY =（采购成本 + 国内运费 8 + 包装 3 + 头程 15 + 目标利润 ¥35）÷（1 − 佣金 12% − 交易 2% − 服务 2.5% − 广告 3% − 折扣预留 5%），尾数 .99',updatedAt:'2026-12-15 10:20',by:'u2'}
+  {id:'TPL1',type:'product',schema:2,name:'数码小件 · 标准跨境模板',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},title:'便携数码小件',description:'轻小件数码配件，跨境标准包装发货。',brand:'Tengo',condition:'NEW',warranty:12,origin:'中国',tier:null,attributes:null,
+   models:[{globalModelId:null,label:'默认',tiers:[],sku:'',price:0,stock:0,cost:35}],logisticsTplId:'TPL4',pricingTplId:'TPL6',sizeChartRef:null,updatedAt:'2026-12-12 10:00',by:'u1'},
+  {id:'TPL2',type:'product',schema:2,name:'服饰轻小件 · 7 天发货模板',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},title:'服饰轻小件',description:'轻小件服饰，7 天备货发货。',brand:'Tengo',condition:'NEW',warranty:0,origin:'中国',tier:null,attributes:null,
+   models:[{globalModelId:null,label:'默认',tiers:[],sku:'',price:0,stock:0,cost:25}],logisticsTplId:'TPL5',pricingTplId:'TPL7',
+   sizeChartRef:{type:'platform',scId:'SC1002',sizeChartId:1500008608,name:'女装连衣裙尺码表（cm）',categoryId:100022},updatedAt:'2026-12-13 15:30',by:'u2'},
+  {id:'TPL3',type:'product',schema:2,name:'蓝牙耳机 · 含属性与颜色规格',status:'active',version:1,scope:{categoryId:100001,categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',shopIdxs:[]},title:'TWS 蓝牙耳机 ANC 主动降噪',description:'蓝牙 5.3 入耳式耳机，支持 ANC 主动降噪。',brand:'Tengo',condition:'NEW',warranty:12,origin:'中国',
+   tier:[{name:'颜色',options:['曜石黑','云雾白'],colors:{'曜石黑':'#2b2b2b','云雾白':'#efefef'}}],attributes:{1001:'蓝牙 5.3',1033:'ANC 主动降噪',1035:'5.3'},
+   models:[{globalModelId:null,label:'曜石黑',tiers:['曜石黑'],sku:'TPL-EAR-BLK',price:0,stock:0,cost:48},{globalModelId:null,label:'云雾白',tiers:['云雾白'],sku:'TPL-EAR-WHT',price:0,stock:0,cost:48}],
+   logisticsTplId:'TPL4',pricingTplId:'TPL6',sizeChartRef:null,updatedAt:'2026-12-14 09:20',by:'u1'},
+  {id:'TPL4',type:'logistics',schema:2,name:'轻小件 · 标准跨境物流参数',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},weight:.3,dim:{l:20,w:12,h:5},daysToShip:2,note:'重量 ≤ 0.5kg 的轻小件；写入 weight / dimension / days_to_ship',updatedAt:'2026-12-13 11:00',by:'u2'},
+  {id:'TPL5',type:'logistics',schema:2,name:'大件 · 7 天备货物流参数',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},weight:1.2,dim:{l:40,w:25,h:15},daysToShip:7,note:'家居 / 户外大件，备货 7 天',updatedAt:'2026-12-14 16:10',by:'u1'},
+  {id:'TPL6',type:'pricing',schema:2,name:'数码小件 · 标准跨境定价',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},cost:0,domesticShip:2,packaging:1,firstLeg:0,commissionPct:12,txnPct:2,servicePct:2.5,adsPct:5,profitMode:'margin',profitVal:20,discountPct:0,round:'2',note:'全球价 CNY =（采购成本 + 国内运费 2 + 包装 1）÷（1 − 佣金 12% − 交易 2% − 服务 2.5% − 广告 5% − 目标毛利 20%），保留 2 位小数',updatedAt:'2026-12-12 09:00',by:'u1'},
+  {id:'TPL7',type:'pricing',schema:2,name:'家居大件 · 目标利润定价',status:'active',version:1,scope:{categoryId:null,categoryName:'不限类目',shopIdxs:[]},cost:0,domesticShip:8,packaging:3,firstLeg:15,commissionPct:12,txnPct:2,servicePct:2.5,adsPct:3,profitMode:'amount',profitVal:35,discountPct:5,round:'.99',note:'全球价 CNY =（采购成本 + 国内运费 8 + 包装 3 + 头程 15 + 目标利润 ¥35）÷（1 − 佣金 12% − 交易 2% − 服务 2.5% − 广告 3% − 折扣预留 5%），尾数 .99',updatedAt:'2026-12-15 10:20',by:'u2'}
  ]
 }
 // 尺码表限制（模拟 get_global_item_limit / product.get_item_limit 返回的 size_chart_limit）：
@@ -522,7 +647,22 @@ function seedLog(){
   {shop:3,name:'转交草稿给 Leo Zhang · 轻量运动智能手表',time:'2026-12-15 18:20',by:'u2',draftId:'D1005'},
   {shop:3,name:'认领创建普通商品草稿 D1005（product.add_item） · 轻量运动智能手表',time:'2026-12-15 18:00',by:'u2',draftId:'D1005'},
   {shop:2,name:'认领创建全球商品草稿 D1004 · 城市通勤双肩背包',time:'2026-12-15 17:30',by:'u3',draftId:'D1004'},
-  {shop:5,name:'认领创建普通商品草稿 D1011（product.add_item） · 城市通勤双肩背包（VN 本土款）',time:'2026-12-11 08:55',by:'u2',draftId:'D1011'}
+  {shop:5,name:'认领创建普通商品草稿 D1011（product.add_item） · 城市通勤双肩背包（VN 本土款）',time:'2026-12-11 08:55',by:'u2',draftId:'D1011'},
+  // 广告投放演示样本（操作记录页预置历史；用户新的广告操作会排在最前）
+  {shop:0,name:'优化广告计划（v2.ads.edit_manual_product_ads） · 降噪耳机 · 全站推广（AD1001）日预算 ¥150 → ¥180',time:'2026-12-15 09:10',by:'u1',adId:'AD1001'},
+  {shop:3,name:'恢复广告计划（v2.ads.edit_manual_product_ads） · 智能手表 · 全站推广（AD1004）自动出价',time:'2026-12-16 08:30',by:'u2',adId:'AD1004'},
+  {shop:0,name:'新建广告计划（v2.ads.create_manual_product_ads） · 充电宝 · 手动关键词广告（AD1017）',time:'2026-12-06 11:20',by:'u1',adId:'AD1017'},
+  {shop:2,name:'修改广告计划（v2.ads.edit_gms_product_campaign） · 暮光生活馆 · 店铺全站推广（AD1003）日预算 ¥120 → ¥150 / 目标 ROAS 3.8',time:'2026-12-15 10:00',by:'u1',adId:'AD1003'},
+  {shop:1,name:'暂停广告计划（v2.ads.edit_gms_product_campaign） · 橙光优选店 · 店铺全站推广（AD1019）· 广告余额不足',time:'2026-12-14 09:00',by:'u2',adId:'AD1019'},
+  {shop:4,name:'新建广告计划（v2.ads.create_gms_product_campaign） · 蓝鲸配件专营店 · 店铺全站推广（AD1028）',time:'2026-12-01 10:30',by:'u1',adId:'AD1028'},
+  {shop:3,name:'暂停广告计划（v2.ads.edit_manual_product_ads） · 复古数码相机 · 全站推广（AD1024）· ROAS 偏低观察',time:'2026-12-14 17:40',by:'u2',adId:'AD1024'},
+  {shop:1,name:'暂停广告计划（v2.ads.edit_manual_product_ads） · 降噪耳机 · 全站推广（AD1005）',time:'2026-12-15 18:40',by:'u2',adId:'AD1005'},
+  {shop:4,name:'广告账户充值（卖家中心 Ads Wallet，Open API 无接口） · +¥300.00（银行转账）',time:'2026-12-05 09:00',by:'u1'},
+  {shop:4,name:'报名平台广告活动「年终大促增量包 · Campaign Sales Boost」（卖家中心，Open API 无接口）· Auto Top-Up (Sales) 3% / 日预算 ¥90 / 目标 ROAS 3.6',time:'2026-12-14 10:20',by:'u2',actId:'ACT1001'},
+  {shop:2,name:'领取平台广告活动奖励（卖家中心，Open API 无接口） · Shopee Ads Mission 达标奖励 +¥80.00 免费广告金',time:'2026-12-14 09:10',by:'u2',actId:'ACT1002'},
+  {shop:2,name:'报名平台广告活动「年终大促增量包 · Campaign Sales Boost」（卖家中心，Open API 无接口）· Auto Top-Up (Sales) 5% / 日预算 ¥150 / 目标 ROAS 3.8',time:'2026-12-13 15:10',by:'u1',actId:'ACT1001'},
+  {shop:0,name:'模拟卖家中心修改广告账户设置（v2.ads.get_shop_toggle_info 仅查询） · 自动充值 开启',time:'2026-12-02 09:05',by:'u1'},
+  {shop:5,name:'报名平台广告活动「旺季直播广告激励计划 · 直播成交达标返广告金」（卖家中心，Open API 无接口）',time:'2026-12-16 10:30',by:'u2',actId:'ACT1005'}
  ]
 }
 // ===== 活动营销（本地模拟，字段对齐 Shopee Open Platform 营销 API v2；演示基准时间 2026-12-17 15:00） =====
@@ -530,46 +670,79 @@ function seedLog(){
 // 平台活动（活动报名）没有完整的公开 Open API，本 Demo 用本地 campaigns + registrations 模拟 CNSC 卖家中心的三类报名：自主提报 / 商品议价 / 商品确认。
 function seedMarketing(){
  return {
-  seq:{discount:5004,flash:6004,bundle:7004,addon:8004,voucher:9005,follow:3003,topPicks:4003,shopCat:1005,reg:2110},
+  seq:{discount:5008,flash:6008,bundle:7008,addon:8008,voucher:9009,follow:3007,topPicks:4007,shopCat:1009,reg:2400,gd:5004,st:3120},
   discounts:[
    {id:'DC5001',shopIdx:0,name:'年终耳机直降 · 9 折',startAt:'2026-12-15 00:00',endAt:'2026-12-21 23:59',purchaseLimit:5,items:[{itemId:8801001,models:[{modelId:7100101,price:83.14},{modelId:7100102,price:83.14}]}],createdAt:'2026-12-14 10:20',ended:false},
    {id:'DC5002',shopIdx:2,name:'台灯暖冬 85 折',startAt:'2026-12-18 00:00',endAt:'2026-12-25 23:59',purchaseLimit:3,items:[{itemId:8803001,models:[{modelId:7100401,price:216.24}]}],createdAt:'2026-12-16 09:10',ended:false},
-   {id:'DC5003',shopIdx:4,name:'键盘年末清仓 8 折',startAt:'2026-12-01 00:00',endAt:'2026-12-10 23:59',purchaseLimit:2,items:[{itemId:8805001,models:[{modelId:7100301,price:39.18}]}],createdAt:'2026-11-30 16:00',ended:false}
+   {id:'DC5003',shopIdx:4,name:'键盘年末清仓 8 折',startAt:'2026-12-01 00:00',endAt:'2026-12-10 23:59',purchaseLimit:2,items:[{itemId:8805001,models:[{modelId:7100301,price:39.18}]}],createdAt:'2026-11-30 16:00',ended:false},
+   {id:'DC5004',shopIdx:7,name:'蓝牙音箱本地仓直降 · 9 折',startAt:'2026-12-16 00:00',endAt:'2026-12-24 23:59',purchaseLimit:3,items:[{itemId:8808001,models:[{modelId:7102004,price:531}]}],createdAt:'2026-12-15 13:00',ended:false},
+   {id:'DC5005',shopIdx:6,name:'SIP 附属店 · 耳机 85 折',startAt:'2026-12-16 00:00',endAt:'2026-12-23 23:59',purchaseLimit:5,items:[{itemId:8807001,models:[{modelId:7102001,price:78.97},{modelId:7102002,price:78.97}]}],createdAt:'2026-12-15 10:30',ended:false},
+   // 木棉贸易跨境店（木棉优选·马来店 9 / 木棉优选·菲律宾店 10）
+   {id:'DC5006',shopIdx:9,name:'台灯新品直降 · 9 折',startAt:'2026-12-15 00:00',endAt:'2026-12-24 23:59',purchaseLimit:3,items:[{itemId:8811001,models:[{modelId:7102101,price:29.57}]}],createdAt:'2026-12-14 11:00',ended:false},
+   {id:'DC5007',shopIdx:10,name:'T恤新品直降 · 85 折',startAt:'2026-12-16 00:00',endAt:'2026-12-25 23:59',purchaseLimit:3,items:[{itemId:8812002,models:[{modelId:7102202,price:333.2}]}],createdAt:'2026-12-15 11:10',ended:false}
   ],
   flashSales:[
    {id:'FS6001',shopIdx:0,slotId:'TS20261217-3',slotLabel:'12-17 12:00–18:00',startAt:'2026-12-17 12:00',endAt:'2026-12-17 18:00',items:[{itemId:8801002,models:[{modelId:7100801,promoPrice:22.9,promoStock:50,purchaseLimit:3}]}],createdAt:'2026-12-16 11:00',ended:false},
    {id:'FS6002',shopIdx:3,slotId:'TS20261218-2',slotLabel:'12-18 06:00–12:00',startAt:'2026-12-18 06:00',endAt:'2026-12-18 12:00',items:[{itemId:8806001,models:[{modelId:7100501,promoPrice:18.5,promoStock:20,purchaseLimit:2},{modelId:7100502,promoPrice:18.5,promoStock:20,purchaseLimit:2}]}],createdAt:'2026-12-16 17:20',ended:false},
-   {id:'FS6003',shopIdx:2,slotId:'TS20261216-4',slotLabel:'12-16 18:00–23:59',startAt:'2026-12-16 18:00',endAt:'2026-12-17 00:00',items:[{itemId:8803001,models:[{modelId:7100401,promoPrice:199,promoStock:30,purchaseLimit:3}]}],createdAt:'2026-12-15 09:30',ended:false}
+   {id:'FS6003',shopIdx:2,slotId:'TS20261216-4',slotLabel:'12-16 18:00–23:59',startAt:'2026-12-16 18:00',endAt:'2026-12-17 00:00',items:[{itemId:8803001,models:[{modelId:7100401,promoPrice:199,promoStock:30,purchaseLimit:3}]}],createdAt:'2026-12-15 09:30',ended:false},
+   {id:'FS6004',shopIdx:6,slotId:'TS20261218-3',slotLabel:'12-18 12:00–18:00',startAt:'2026-12-18 12:00',endAt:'2026-12-18 18:00',items:[{itemId:8807001,models:[{modelId:7102001,promoPrice:84.9,promoStock:12,purchaseLimit:2},{modelId:7102002,promoPrice:84.9,promoStock:8,purchaseLimit:2}]}],createdAt:'2026-12-16 15:10',ended:false},
+   {id:'FS6005',shopIdx:7,slotId:'TS20261219-1',slotLabel:'12-19 06:00–12:00',startAt:'2026-12-19 06:00',endAt:'2026-12-19 12:00',items:[{itemId:8808001,models:[{modelId:7102004,promoPrice:520,promoStock:20,purchaseLimit:3}]}],createdAt:'2026-12-16 16:20',ended:false},
+   {id:'FS6006',shopIdx:9,slotId:'TS20261219-2',slotLabel:'12-19 06:00–12:00',startAt:'2026-12-19 06:00',endAt:'2026-12-19 12:00',items:[{itemId:8811001,models:[{modelId:7102101,promoPrice:28.9,promoStock:20,purchaseLimit:2}]}],createdAt:'2026-12-16 09:30',ended:false},
+   {id:'FS6007',shopIdx:10,slotId:'TS20261220-1',slotLabel:'12-20 06:00–12:00',startAt:'2026-12-20 06:00',endAt:'2026-12-20 12:00',items:[{itemId:8812001,models:[{modelId:7102201,promoPrice:379,promoStock:20,purchaseLimit:2}]}],createdAt:'2026-12-16 10:10',ended:false}
   ],
   bundleDeals:[
    {id:'BD7001',shopIdx:0,name:'耳机 + 音箱 满 2 件 85 折',ruleType:2,discountPercentage:15,minAmount:2,purchaseLimit:3,startAt:'2026-12-14 00:00',endAt:'2026-12-24 23:59',items:[8801001,8801002],createdAt:'2026-12-13 15:00',ended:false},
    {id:'BD7002',shopIdx:2,name:'任选 2 件立减 ฿40',ruleType:3,discountValue:40,minAmount:2,purchaseLimit:2,startAt:'2026-12-19 00:00',endAt:'2026-12-28 23:59',items:[8803001,8803002],createdAt:'2026-12-16 13:40',ended:false},
-   {id:'BD7003',shopIdx:2,name:'台灯 + T 恤 固定套装价 ฿420',ruleType:1,fixPrice:420,minAmount:2,purchaseLimit:1,startAt:'2026-12-05 00:00',endAt:'2026-12-12 23:59',items:[8803001,8803002],createdAt:'2026-12-04 10:00',ended:true,endedAt:'2026-12-10 10:00'}
+   {id:'BD7003',shopIdx:2,name:'台灯 + T 恤 固定套装价 ฿420',ruleType:1,fixPrice:420,minAmount:2,purchaseLimit:1,startAt:'2026-12-05 00:00',endAt:'2026-12-12 23:59',items:[8803001,8803002],createdAt:'2026-12-04 10:00',ended:true,endedAt:'2026-12-10 10:00'},
+   {id:'BD7004',shopIdx:6,name:'耳机 + 键盘 满 2 件 9 折',ruleType:2,discountPercentage:10,minAmount:2,purchaseLimit:2,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',items:[8807001,8807002],createdAt:'2026-12-15 15:00',ended:false},
+   {id:'BD7005',shopIdx:7,name:'音箱 + 手表 满 2 件 88 折',ruleType:2,discountPercentage:12,minAmount:2,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',items:[8808001,8808002],createdAt:'2026-12-16 11:00',ended:false},
+   {id:'BD7006',shopIdx:9,name:'台灯 + T恤 满 2 件 9 折',ruleType:2,discountPercentage:10,minAmount:2,purchaseLimit:2,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',items:[8811001,8811002],createdAt:'2026-12-15 14:00',ended:false},
+   {id:'BD7007',shopIdx:10,name:'台灯 + T恤 满 2 件 88 折',ruleType:2,discountPercentage:12,minAmount:2,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',items:[8812001,8812002],createdAt:'2026-12-16 12:00',ended:false}
   ],
   addOnDeals:[
    {id:'AO8001',shopIdx:0,name:'买耳机加购音箱享 9 折',ruleType:2,discountPercentage:10,purchaseLimit:2,startAt:'2026-12-15 00:00',endAt:'2026-12-25 23:59',mainItems:[8801001],subItems:[{itemId:8801002,addOnPrice:25.11}],createdAt:'2026-12-14 14:10',ended:false},
    {id:'AO8002',shopIdx:2,name:'买 T 恤加购台灯 ฿199',ruleType:1,purchaseLimit:1,startAt:'2026-12-20 00:00',endAt:'2026-12-30 23:59',mainItems:[8803002],subItems:[{itemId:8803001,addOnPrice:199}],createdAt:'2026-12-16 10:30',ended:false},
-   {id:'AO8003',shopIdx:0,name:'买音箱加购耳机 RM79',ruleType:1,purchaseLimit:1,startAt:'2026-12-02 00:00',endAt:'2026-12-12 23:59',mainItems:[8801002],subItems:[{itemId:8801001,addOnPrice:79}],createdAt:'2026-12-01 09:00',ended:true,endedAt:'2026-12-11 09:00'}
+   {id:'AO8003',shopIdx:0,name:'买音箱加购耳机 RM79',ruleType:1,purchaseLimit:1,startAt:'2026-12-02 00:00',endAt:'2026-12-12 23:59',mainItems:[8801002],subItems:[{itemId:8801001,addOnPrice:79}],createdAt:'2026-12-01 09:00',ended:true,endedAt:'2026-12-11 09:00'},
+   {id:'AO8004',shopIdx:6,name:'买耳机加购键盘 RM32',ruleType:1,purchaseLimit:1,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',mainItems:[8807001],subItems:[{itemId:8807002,addOnPrice:32}],createdAt:'2026-12-15 16:00',ended:false},
+   {id:'AO8005',shopIdx:7,name:'买音箱加购手表享 9 折',ruleType:2,discountPercentage:10,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',mainItems:[8808001],subItems:[{itemId:8808002,addOnPrice:1008}],createdAt:'2026-12-16 11:30',ended:false},
+   {id:'AO8006',shopIdx:9,name:'买 T恤加购台灯 RM26.9',ruleType:1,purchaseLimit:1,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',mainItems:[8811002],subItems:[{itemId:8811001,addOnPrice:26.9}],createdAt:'2026-12-15 15:00',ended:false},
+   {id:'AO8007',shopIdx:10,name:'买台灯加购 T恤享 9 折',ruleType:2,discountPercentage:10,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',mainItems:[8812001],subItems:[{itemId:8812002,addOnPrice:352.8}],createdAt:'2026-12-16 13:00',ended:false}
   ],
   vouchers:[
    {id:'VC9001',shopIdx:0,name:'店铺满减 · 满 RM150 减 RM15',code:'TENGO',voucherType:1,rewardType:1,discountAmount:15,percentage:null,maxPrice:null,minBasketPrice:150,usageQuantity:500,claimed:312,used:88,startAt:'2026-12-10 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[],createdAt:'2026-12-09 10:00',ended:false},
    {id:'VC9002',shopIdx:1,name:'耳机商品券 · 9 折最高减 ₱100',code:'EAR10',voucherType:2,rewardType:2,discountAmount:null,percentage:10,maxPrice:100,minBasketPrice:500,usageQuantity:300,claimed:120,used:30,startAt:'2026-12-20 00:00',endAt:'2027-01-20 23:59',displayChannels:[1],items:[8802001],createdAt:'2026-12-15 09:20',ended:false},
    {id:'VC9003',shopIdx:2,name:'金币返现 5% · 最高 ฿60',code:'COIN5',voucherType:1,rewardType:3,discountAmount:null,percentage:5,maxPrice:60,minBasketPrice:200,usageQuantity:200,claimed:200,used:150,startAt:'2026-12-01 00:00',endAt:'2026-12-15 23:59',displayChannels:[1,3],items:[],createdAt:'2026-11-30 11:00',ended:false},
-   {id:'VC9004',shopIdx:3,name:'店铺满减 · 满 S$60 减 S$5',code:'SG60',voucherType:1,rewardType:1,discountAmount:5,percentage:null,maxPrice:null,minBasketPrice:60,usageQuantity:100,claimed:40,used:12,startAt:'2026-12-16 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[],createdAt:'2026-12-15 16:40',ended:false}
+   {id:'VC9004',shopIdx:3,name:'店铺满减 · 满 S$60 减 S$5',code:'SG60',voucherType:1,rewardType:1,discountAmount:5,percentage:null,maxPrice:null,minBasketPrice:60,usageQuantity:100,claimed:40,used:12,startAt:'2026-12-16 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[],createdAt:'2026-12-15 16:40',ended:false},
+   {id:'VC9005',shopIdx:6,name:'店铺满减 · 满 RM120 减 RM10',code:'SIP10',voucherType:1,rewardType:1,discountAmount:10,percentage:null,maxPrice:null,minBasketPrice:120,usageQuantity:150,claimed:26,used:5,startAt:'2026-12-15 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[],createdAt:'2026-12-14 14:20',ended:false},
+   {id:'VC9006',shopIdx:7,name:'音箱商品券 · 9 折最高减 ฿80',code:'SPK10',voucherType:2,rewardType:2,discountAmount:null,percentage:10,maxPrice:80,minBasketPrice:500,usageQuantity:120,claimed:18,used:3,startAt:'2026-12-16 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[8808001],createdAt:'2026-12-15 17:00',ended:false},
+   {id:'VC9007',shopIdx:9,name:'店铺满减 · 满 RM60 减 RM5',code:'MYM60',voucherType:1,rewardType:1,discountAmount:5,percentage:null,maxPrice:null,minBasketPrice:60,usageQuantity:150,claimed:24,used:6,startAt:'2026-12-15 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[],createdAt:'2026-12-14 16:00',ended:false},
+   {id:'VC9008',shopIdx:10,name:'T恤商品券 · 9 折最高减 ₱40',code:'TEE10',voucherType:2,rewardType:2,discountAmount:null,percentage:10,maxPrice:40,minBasketPrice:300,usageQuantity:100,claimed:12,used:2,startAt:'2026-12-16 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[8812002],createdAt:'2026-12-15 16:30',ended:false}
   ],
   followPrizes:[
    {id:'FP3001',shopIdx:0,name:'关注店铺领 RM5 券',rewardType:1,discountAmount:5,percentage:null,maxPrice:null,minBasketPrice:30,usageQuantity:200,claimed:145,startAt:'2026-12-12 00:00',endAt:'2027-02-28 23:59',createdAt:'2026-12-11 10:00',ended:false},
-   {id:'FP3002',shopIdx:3,name:'关注领 8 折券（最高 S$15）',rewardType:2,discountAmount:null,percentage:20,maxPrice:15,minBasketPrice:20,usageQuantity:100,claimed:60,startAt:'2026-12-15 00:00',endAt:'2027-01-31 23:59',createdAt:'2026-12-14 15:00',ended:false}
+   {id:'FP3002',shopIdx:3,name:'关注领 8 折券（最高 S$15）',rewardType:2,discountAmount:null,percentage:20,maxPrice:15,minBasketPrice:20,usageQuantity:100,claimed:60,startAt:'2026-12-15 00:00',endAt:'2027-01-31 23:59',createdAt:'2026-12-14 15:00',ended:false},
+   {id:'FP3003',shopIdx:6,name:'关注店铺领 RM5 券',rewardType:1,discountAmount:5,percentage:null,maxPrice:null,minBasketPrice:30,usageQuantity:100,claimed:22,startAt:'2026-12-15 00:00',endAt:'2027-02-28 23:59',createdAt:'2026-12-14 16:00',ended:false},
+   {id:'FP3004',shopIdx:7,name:'关注领 9 折券（最高 ฿60）',rewardType:2,discountAmount:null,percentage:10,maxPrice:60,minBasketPrice:100,usageQuantity:80,claimed:11,startAt:'2026-12-16 00:00',endAt:'2027-01-31 23:59',createdAt:'2026-12-15 17:30',ended:false},
+   {id:'FP3005',shopIdx:9,name:'关注店铺领 RM3 券',rewardType:1,discountAmount:3,percentage:null,maxPrice:null,minBasketPrice:20,usageQuantity:100,claimed:16,startAt:'2026-12-15 00:00',endAt:'2027-02-28 23:59',createdAt:'2026-12-14 17:00',ended:false},
+   {id:'FP3006',shopIdx:10,name:'关注领 9 折券（最高 ₱40）',rewardType:2,discountAmount:null,percentage:10,maxPrice:40,minBasketPrice:100,usageQuantity:80,claimed:9,startAt:'2026-12-16 00:00',endAt:'2027-01-31 23:59',createdAt:'2026-12-15 17:40',ended:false}
   ],
   topPicks:[
    {id:'TP4001',shopIdx:0,name:'年末热卖精选',items:[8801001,8801002],updatedAt:'2026-12-15 10:00'},
-   {id:'TP4002',shopIdx:2,name:'家居好物',items:[8803001,8803002],updatedAt:'2026-12-14 11:20'}
+   {id:'TP4002',shopIdx:2,name:'家居好物',items:[8803001,8803002],updatedAt:'2026-12-14 11:20'},
+   {id:'TP4003',shopIdx:6,name:'SIP 附属店 · 耳机 + 键盘精选',items:[8807001,8807002],updatedAt:'2026-12-16 09:30'},
+   {id:'TP4004',shopIdx:7,name:'本地仓好物',items:[8808001,8808002],updatedAt:'2026-12-16 10:00'},
+   {id:'TP4005',shopIdx:9,name:'木棉优选·马来店 · 台灯 + T恤精选',items:[8811001,8811002],updatedAt:'2026-12-16 10:30'},
+   {id:'TP4006',shopIdx:10,name:'木棉优选·菲律宾店 · 家居好物',items:[8812001,8812002],updatedAt:'2026-12-16 10:40'}
   ],
   shopCategories:[
    {id:'CT1001',shopIdx:0,name:'降噪耳机',sortWeight:1,itemIds:[8801001],updatedAt:'2026-12-12 09:00'},
    {id:'CT1002',shopIdx:0,name:'蓝牙音箱',sortWeight:2,itemIds:[8801002],updatedAt:'2026-12-12 09:05'},
    {id:'CT1003',shopIdx:2,name:'家居照明',sortWeight:1,itemIds:[8803001],updatedAt:'2026-12-13 10:00'},
-   {id:'CT1004',shopIdx:3,name:'智能穿戴',sortWeight:1,itemIds:[8806001],updatedAt:'2026-12-14 15:30'}
+   {id:'CT1004',shopIdx:3,name:'智能穿戴',sortWeight:1,itemIds:[8806001],updatedAt:'2026-12-14 15:30'},
+   {id:'CT1005',shopIdx:6,name:'音频设备',sortWeight:1,itemIds:[8807001],updatedAt:'2026-12-16 11:00'},
+   {id:'CT1006',shopIdx:7,name:'本地仓音箱',sortWeight:1,itemIds:[8808001],updatedAt:'2026-12-16 11:20'},
+   {id:'CT1007',shopIdx:9,name:'家居照明',sortWeight:1,itemIds:[8811001],updatedAt:'2026-12-16 11:30'},
+   {id:'CT1008',shopIdx:10,name:'家居照明',sortWeight:1,itemIds:[8812001],updatedAt:'2026-12-16 11:35'}
   ],
   campaigns:[
    {id:'CP2001',name:'跨境年终大促返场 · 马来站',kind:'自主提报',site:'MY',signStart:'2026-12-10 10:00',signEnd:'2026-12-17 23:00',startAt:'2026-12-20 00:00',endAt:'2026-12-23 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件',minDiscount:10,minStock:20,maxLimit:5},
@@ -579,7 +752,19 @@ function seedMarketing(){
    {id:'CP2005',name:'双十二返场 · 全站点',kind:'自主提报',site:'全站点',signStart:'2026-12-01 00:00',signEnd:'2026-12-09 18:00',startAt:'2026-12-12 00:00',endAt:'2026-12-14 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件',minDiscount:10,minStock:20,maxLimit:5},
    {id:'CP2006',name:'跨境年终大促 · 新加坡站',kind:'自主提报',site:'SG',signStart:'2026-12-14 09:00',signEnd:'2026-12-20 18:00',startAt:'2026-12-22 00:00',endAt:'2026-12-25 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件',minDiscount:10,minStock:20,maxLimit:5},
    {id:'CP2007',name:'年终大促 · 马来站 商品议价',kind:'商品议价',site:'MY',signStart:'2026-12-13 10:00',signEnd:'2026-12-19 18:00',startAt:'2026-12-20 00:00',endAt:'2026-12-23 23:59',rule:'平台已给出建议价与建议库存；卖家报价 ≤ 建议价更易通过',offers:[{shopIdx:4,itemId:8805001,suggestPrice:42,suggestStock:80,suggestLimit:3},{shopIdx:0,itemId:8801002,suggestPrice:24.9,suggestStock:60,suggestLimit:3}]},
-   {id:'CP2008',name:'双十二返场 · 泰国站',kind:'自主提报',site:'TH',signStart:'2026-11-28 00:00',signEnd:'2026-12-08 18:00',startAt:'2026-12-12 00:00',endAt:'2026-12-14 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件',minDiscount:10,minStock:20,maxLimit:5}
+   {id:'CP2008',name:'双十二返场 · 泰国站',kind:'自主提报',site:'TH',signStart:'2026-11-28 00:00',signEnd:'2026-12-08 18:00',startAt:'2026-12-12 00:00',endAt:'2026-12-14 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件',minDiscount:10,minStock:20,maxLimit:5},
+   {id:'CP2009',name:'黑五大促 · 马来站',kind:'自主提报',site:'MY',signStart:'2026-11-10 10:00',signEnd:'2026-11-20 23:00',startAt:'2026-11-25 00:00',endAt:'2026-11-27 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件'},
+   {id:'CP2010',name:'黑五大促 · 菲律宾站',kind:'自主提报',site:'PH',signStart:'2026-11-10 10:00',signEnd:'2026-11-20 23:00',startAt:'2026-11-25 00:00',endAt:'2026-11-27 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件'},
+   {id:'CP2011',name:'黑五大促 · 新加坡站',kind:'自主提报',site:'SG',signStart:'2026-11-10 10:00',signEnd:'2026-11-20 23:00',startAt:'2026-11-25 00:00',endAt:'2026-11-27 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件'},
+   {id:'CP2012',name:'11.11 大促 · 泰国站',kind:'自主提报',site:'TH',signStart:'2026-10-28 10:00',signEnd:'2026-11-06 23:00',startAt:'2026-11-08 00:00',endAt:'2026-11-11 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件'},
+   {id:'CP2013',name:'11.11 大促 · 马来站',kind:'自主提报',site:'MY',signStart:'2026-10-28 10:00',signEnd:'2026-11-06 23:00',startAt:'2026-11-08 00:00',endAt:'2026-11-11 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件'},
+   {id:'CP2014',name:'双十二 · 新加坡站',kind:'自主提报',site:'SG',signStart:'2026-12-01 00:00',signEnd:'2026-12-09 18:00',startAt:'2026-12-10 00:00',endAt:'2026-12-14 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件'},
+   {id:'CP2015',name:'双十二 · 马来站',kind:'自主提报',site:'MY',signStart:'2026-12-01 00:00',signEnd:'2026-12-09 18:00',startAt:'2026-12-10 00:00',endAt:'2026-12-14 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件'},
+   {id:'CP2016',name:'年末清仓 · 全站点',kind:'自主提报',site:'全站点',signStart:'2026-12-05 09:00',signEnd:'2026-12-13 18:00',startAt:'2026-12-15 00:00',endAt:'2026-12-16 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件'},
+   {id:'CP2017',name:'圣诞节大促 · 全站点',kind:'自主提报',site:'全站点',signStart:'2026-12-16 09:00',signEnd:'2026-12-21 18:00',startAt:'2026-12-24 00:00',endAt:'2026-12-26 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件'},
+   {id:'CP2018',name:'圣诞秒杀确认 · 泰国站',kind:'商品确认',site:'TH',signStart:'2026-12-17 09:00',signEnd:'2026-12-22 12:00',startAt:'2026-12-24 12:00',endAt:'2026-12-24 18:00',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件',offers:[{shopIdx:2,itemId:8803002,confirmPrice:209,confirmStock:60,confirmLimit:3}]},
+   {id:'CP2019',name:'元旦跨年 · 马来站',kind:'自主提报',site:'MY',signStart:'2026-12-17 09:00',signEnd:'2026-12-28 18:00',startAt:'2026-12-30 00:00',endAt:'2027-01-02 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件'},
+   {id:'CP2020',name:'元旦跨年 · 泰国站 商品议价',kind:'商品议价',site:'TH',signStart:'2026-12-16 09:00',signEnd:'2026-12-26 18:00',startAt:'2026-12-30 00:00',endAt:'2027-01-02 23:59',rule:'平台已给出建议价与建议库存；卖家报价 ≤ 建议价更易通过',offers:[{shopIdx:2,itemId:8803001,suggestPrice:229,suggestStock:80,suggestLimit:5},{shopIdx:2,itemId:8803002,suggestPrice:199,suggestStock:120,suggestLimit:5}]},
   ],
   registrations:[
    {id:'RG2100',campaignId:'CP2005',shopIdx:0,itemId:8801002,price:25.9,stock:60,purchaseLimit:3,status:'已通过',submittedAt:'2026-12-03 11:20',note:'审核通过，已参加活动',effect:{exposure:12800,clicks:640,orders:48,units:52,gmv:1346.8}},
@@ -588,7 +773,118 @@ function seedMarketing(){
    {id:'RG2103',campaignId:'CP2004',shopIdx:2,itemId:8803002,price:209,stock:60,purchaseLimit:3,status:'待确认',submittedAt:'2026-12-15 14:00',note:'已入选，请在 12-18 12:00 前确认参加'},
    {id:'RG2104',campaignId:'CP2006',shopIdx:3,itemId:8806001,price:19.5,stock:30,purchaseLimit:2,status:'待审核',submittedAt:'2026-12-16 16:30',note:'已提交，等待平台审核'},
    {id:'RG2105',campaignId:'CP2001',shopIdx:4,itemId:8805001,price:46,stock:50,purchaseLimit:3,status:'需改价',submittedAt:'2026-12-15 11:00',note:'活动价需 ≤ RM44.08（原价 RM48.98 的 9 折）；请修改后重新提交'},
-   {id:'RG2106',campaignId:'CP2008',shopIdx:2,itemId:8803002,price:209,stock:80,purchaseLimit:3,status:'已通过',submittedAt:'2026-11-29 15:10',note:'审核通过，活动已结束',effect:{exposure:8600,clicks:430,orders:36,units:41,gmv:8569}}
+   {id:'RG2106',campaignId:'CP2008',shopIdx:2,itemId:8803002,price:209,stock:80,purchaseLimit:3,status:'已通过',submittedAt:'2026-11-29 15:10',note:'审核通过，活动已结束',effect:{exposure:8600,clicks:430,orders:36,units:41,gmv:8569}},
+   {id:'RG2107',campaignId:'CP2001',shopIdx:6,itemId:8807001,price:83.61,stock:44,purchaseLimit:2,status:'待审核',submittedAt:'2026-12-16 10:20',note:'已提交，等待平台审核'},
+   {id:'RG2108',campaignId:'CP2003',shopIdx:7,itemId:8808001,price:540,stock:52,purchaseLimit:3,status:'需改价',submittedAt:'2026-12-16 14:05',note:'活动价需 ≤ ฿531.00（原价 ฿590 的 9 折）；请修改后重新提交'},
+   {id:'RG2109',campaignId:'CP2009',shopIdx:0,itemId:8801001,price:89.9,stock:30,purchaseLimit:5,status:'已通过',submittedAt:'2026-11-06 15:59',note:'审核通过，活动已结束',effect:{exposure:8502,clicks:328,orders:16,units:16,gmv:1438.4}},
+   {id:'RG2110',campaignId:'CP2009',shopIdx:0,itemId:8801002,price:25.9,stock:50,purchaseLimit:2,status:'已通过',submittedAt:'2026-11-13 10:23',note:'审核通过，活动已结束',effect:{exposure:37277,clicks:1554,orders:103,units:107,gmv:2771.3}},
+   {id:'RG2111',campaignId:'CP2009',shopIdx:4,itemId:8805001,price:46,stock:40,purchaseLimit:5,status:'已通过',submittedAt:'2026-11-12 10:51',note:'审核通过，活动已结束',effect:{exposure:30644,clicks:1333,orders:70,units:71,gmv:3266}},
+   {id:'RG2112',campaignId:'CP2009',shopIdx:6,itemId:8807001,price:83.61,stock:40,purchaseLimit:2,status:'已通过',submittedAt:'2026-11-06 18:42',note:'审核通过，活动已结束',effect:{exposure:11577,clicks:540,orders:22,units:25,gmv:2090.25}},
+   {id:'RG2113',campaignId:'CP2010',shopIdx:1,itemId:8802001,price:1090,stock:100,purchaseLimit:5,status:'已通过',submittedAt:'2026-11-04 17:34',note:'审核通过，活动已结束',effect:{exposure:10389,clicks:522,orders:44,units:47,gmv:51230}},
+   {id:'RG2114',campaignId:'CP2011',shopIdx:3,itemId:8806001,price:19.5,stock:30,purchaseLimit:3,status:'已通过',submittedAt:'2026-11-02 20:42',note:'审核通过，活动已结束',effect:{exposure:41871,clicks:1960,orders:161,units:165,gmv:3217.5}},
+   {id:'RG2115',campaignId:'CP2012',shopIdx:2,itemId:8803001,price:229,stock:100,purchaseLimit:3,status:'已通过',submittedAt:'2026-11-12 17:03',note:'审核通过，活动已结束',effect:{exposure:33011,clicks:1390,orders:85,units:91,gmv:20839}},
+   {id:'RG2116',campaignId:'CP2012',shopIdx:2,itemId:8803002,price:209,stock:80,purchaseLimit:5,status:'已通过',submittedAt:'2026-11-01 16:12',note:'审核通过，活动已结束',effect:{exposure:31506,clicks:1623,orders:107,units:112,gmv:23408}},
+   {id:'RG2117',campaignId:'CP2012',shopIdx:7,itemId:8808001,price:540,stock:80,purchaseLimit:3,status:'已通过',submittedAt:'2026-11-12 16:23',note:'审核通过，活动已结束',effect:{exposure:37631,clicks:1374,orders:58,units:61,gmv:32940}},
+   {id:'RG2118',campaignId:'CP2012',shopIdx:7,itemId:8808002,price:129,stock:50,purchaseLimit:5,status:'已通过',submittedAt:'2026-11-11 10:06',note:'审核通过，活动已结束',effect:{exposure:41166,clicks:2166,orders:107,units:111,gmv:14319}},
+   {id:'RG2119',campaignId:'CP2013',shopIdx:0,itemId:8801001,price:89.9,stock:30,purchaseLimit:2,status:'已通过',submittedAt:'2026-11-10 11:01',note:'审核通过，活动已结束',effect:{exposure:7993,clicks:442,orders:38,units:43,gmv:3865.7}},
+   {id:'RG2120',campaignId:'CP2013',shopIdx:4,itemId:8805001,price:46,stock:80,purchaseLimit:3,status:'已通过',submittedAt:'2026-11-14 15:17',note:'审核通过，活动已结束',effect:{exposure:30935,clicks:1095,orders:92,units:96,gmv:4416}},
+   {id:'RG2121',campaignId:'CP2013',shopIdx:6,itemId:8807002,price:59.9,stock:50,purchaseLimit:3,status:'已通过',submittedAt:'2026-11-12 13:07',note:'审核通过，活动已结束',effect:{exposure:37077,clicks:1592,orders:128,units:131,gmv:7846.9}},
+   {id:'RG2122',campaignId:'CP2014',shopIdx:3,itemId:8806001,price:19.5,stock:50,purchaseLimit:3,status:'已通过',submittedAt:'2026-12-10 13:56',note:'审核通过，活动已结束',effect:{exposure:16522,clicks:723,orders:62,units:62,gmv:1209.0}},
+   {id:'RG2123',campaignId:'CP2015',shopIdx:0,itemId:8801002,price:25.9,stock:80,purchaseLimit:2,status:'已通过',submittedAt:'2026-12-09 13:11',note:'审核通过，活动已结束',effect:{exposure:13031,clicks:639,orders:52,units:57,gmv:1476.3}},
+   {id:'RG2124',campaignId:'CP2015',shopIdx:6,itemId:8807001,price:83.61,stock:30,purchaseLimit:2,status:'已通过',submittedAt:'2026-12-07 13:35',note:'审核通过，活动已结束',effect:{exposure:11094,clicks:512,orders:27,units:32,gmv:2675.52}},
+   {id:'RG2125',campaignId:'CP2016',shopIdx:0,itemId:8801001,price:89.9,stock:100,purchaseLimit:5,status:'已通过',submittedAt:'2026-12-03 09:20',note:'审核通过，活动已结束',effect:{exposure:31007,clicks:1599,orders:98,units:101,gmv:9079.9}},
+   {id:'RG2126',campaignId:'CP2016',shopIdx:1,itemId:8802001,price:1090,stock:40,purchaseLimit:5,status:'已通过',submittedAt:'2026-12-12 15:21',note:'审核通过，活动已结束',effect:{exposure:26400,clicks:1046,orders:63,units:63,gmv:68670}},
+   {id:'RG2127',campaignId:'CP2016',shopIdx:2,itemId:8803002,price:209,stock:80,purchaseLimit:2,status:'已通过',submittedAt:'2026-12-09 11:15',note:'审核通过，活动已结束',effect:{exposure:6703,clicks:287,orders:13,units:17,gmv:3553}},
+   {id:'RG2128',campaignId:'CP2016',shopIdx:3,itemId:8806001,price:19.5,stock:50,purchaseLimit:2,status:'已通过',submittedAt:'2026-12-12 16:33',note:'审核通过，活动已结束',effect:{exposure:19529,clicks:699,orders:43,units:46,gmv:897.0}},
+   {id:'RG2129',campaignId:'CP2016',shopIdx:4,itemId:8805001,price:46,stock:80,purchaseLimit:5,status:'已通过',submittedAt:'2026-12-11 17:07',note:'审核通过，活动已结束',effect:{exposure:8395,clicks:386,orders:34,units:35,gmv:1610}},
+   {id:'RG2130',campaignId:'CP2016',shopIdx:7,itemId:8808001,price:540,stock:50,purchaseLimit:3,status:'已通过',submittedAt:'2026-12-14 17:15',note:'审核通过，活动已结束',effect:{exposure:31089,clicks:1076,orders:59,units:60,gmv:32400}},
+   {id:'RG2131',campaignId:'CP2017',shopIdx:0,itemId:8801001,price:89.9,stock:60,purchaseLimit:5,status:'已通过',submittedAt:'2026-12-15 16:17',note:'审核通过，待活动开始',strategyId:'ST3001'},
+   {id:'RG2132',campaignId:'CP2017',shopIdx:2,itemId:8803001,price:229,stock:60,purchaseLimit:2,status:'已通过',submittedAt:'2026-12-16 16:21',note:'审核通过，待活动开始',strategyId:'ST3001'},
+   {id:'RG2133',campaignId:'CP2017',shopIdx:6,itemId:8807001,price:83.61,stock:60,purchaseLimit:3,status:'已通过',submittedAt:'2026-12-15 12:43',note:'审核通过，待活动开始',strategyId:'ST3001'},
+   {id:'RG2134',campaignId:'CP2017',shopIdx:3,itemId:8806001,price:19.5,stock:50,purchaseLimit:2,status:'待审核',submittedAt:'2026-12-15 09:49',note:'已提交，等待平台审核'},
+   {id:'RG2135',campaignId:'CP2017',shopIdx:4,itemId:8805001,price:46,stock:50,purchaseLimit:5,status:'已撤回',submittedAt:'2026-12-16 14:49',note:'卖家主动撤回报名'},
+   {id:'RG2136',campaignId:'CP2017',shopIdx:1,itemId:8802001,price:1090,stock:30,purchaseLimit:3,status:'已放弃',submittedAt:'2026-12-16 18:53',note:'超时未确认，视为放弃'},
+   {id:'RG2137',campaignId:'CP2017',shopIdx:7,itemId:8808001,price:540,stock:40,purchaseLimit:5,status:'已拒绝',submittedAt:'2026-12-16 17:34',note:'活动价高于平台要求，审核未通过'},
+   {id:'RG2138',campaignId:'CP2017',shopIdx:0,itemId:8801002,price:25.9,stock:50,purchaseLimit:2,status:'待审核',submittedAt:'2026-12-17 12:38',note:'已提交，等待平台审核'},
+   {id:'RG2139',campaignId:'CP2019',shopIdx:4,itemId:8805001,price:46,stock:40,purchaseLimit:3,status:'已通过',submittedAt:'2026-12-17 17:34',note:'审核通过，待活动开始'},
+   {id:'RG2140',campaignId:'CP2019',shopIdx:0,itemId:8801002,price:25.9,stock:60,purchaseLimit:2,status:'已通过',submittedAt:'2026-12-16 12:23',note:'审核通过，待活动开始'},
+   {id:'RG2141',campaignId:'CP2019',shopIdx:6,itemId:8807002,price:59.9,stock:80,purchaseLimit:5,status:'待审核',submittedAt:'2026-12-17 15:08',note:'已提交，等待平台审核'},
+   {id:'RG2142',campaignId:'CP2019',shopIdx:0,itemId:8801001,price:89.9,stock:60,purchaseLimit:2,status:'需改价',submittedAt:'2026-12-16 15:11',note:'活动价需 ≤ RM80.91（原价 RM89.90 的 9 折）；请修改后重新提交'},
+   {id:'RG2143',campaignId:'CP2019',shopIdx:6,itemId:8807001,price:83.61,stock:30,purchaseLimit:2,status:'已撤回',submittedAt:'2026-12-15 09:42',note:'卖家主动撤回报名'},
+   {id:'RG2144',campaignId:'CP2020',shopIdx:2,itemId:8803001,price:229,stock:40,purchaseLimit:2,status:'已报价',submittedAt:'2026-12-17 17:31',note:'已按建议价 ฿229 报价，等待平台审核'},
+   {id:'RG2145',campaignId:'CP2020',shopIdx:2,itemId:8803002,price:209,stock:80,purchaseLimit:3,status:'已拒绝',submittedAt:'2026-12-17 09:16',note:'报价超出平台预算，未通过'},
+   {id:'RG2146',campaignId:'CP2020',shopIdx:7,itemId:8808001,price:540,stock:40,purchaseLimit:5,status:'待审核',submittedAt:'2026-12-16 12:32',note:'已提交，等待平台议价'},
+   {id:'RG2147',campaignId:'CP2020',shopIdx:7,itemId:8808002,price:129,stock:60,purchaseLimit:5,status:'已报价',submittedAt:'2026-12-16 12:10',note:'已报价 ฿129，等待平台审核'},
+   {id:'RG2148',campaignId:'CP2018',shopIdx:2,itemId:8803002,price:209,stock:60,purchaseLimit:2,status:'已确认',submittedAt:'2026-12-17 11:22',note:'已确认参加秒杀活动'},
+   {id:'RG2149',campaignId:'CP2001',shopIdx:9,itemId:8811001,price:29.5,stock:30,purchaseLimit:2,status:'待审核',submittedAt:'2026-12-16 15:20',note:'已提交，等待平台审核'},
+   {id:'RG2150',campaignId:'CP2002',shopIdx:10,itemId:8812001,price:379,stock:25,purchaseLimit:2,status:'待审核',submittedAt:'2026-12-16 15:40',note:'已提交，等待平台审核'}
+  ],
+  // 批量活动策略：固定活动集合 + 价格底线 / 库存规则 + 轮询（CNSC 卖家中心本地模拟，无公开 Open API）
+  strategies:[
+   {id:'ST3001',name:'圣诞节 + 元旦 · 马来店铺底价策略',status:'运行中',campScope:'pick',campaignIds:['CP2017','CP2019'],shopIdxs:[0,4],minDiscount:7,minMargin:10,pricingTplId:'TPL6',stockRatio:40,stockCap:80,purchaseLimit:3,interval:30,createdAt:'2026-12-16 10:00',lastRunAt:'2026-12-17 14:30',
+    rounds:[
+     {at:'2026-12-17 14:30',campaigns:2,scanned:6,submitted:0,skipped:6,skips:[{campaignId:'CP2017',shopIdx:0,itemId:8801001,reason:'已报名（已通过）'},{campaignId:'CP2017',shopIdx:0,itemId:8801002,reason:'已报名（待审核）'},{campaignId:'CP2017',shopIdx:4,itemId:8805001,reason:'已报名（已撤回）'},{campaignId:'CP2019',shopIdx:0,itemId:8801001,reason:'已报名（需改价）'},{campaignId:'CP2019',shopIdx:0,itemId:8801002,reason:'已报名（已通过）'},{campaignId:'CP2019',shopIdx:4,itemId:8805001,reason:'已报名（已通过）'}]},
+     {at:'2026-12-16 10:00',campaigns:2,scanned:6,submitted:4,skipped:2,skips:[{campaignId:'CP2017',shopIdx:0,itemId:8801001,reason:'已报名（已通过）'},{campaignId:'CP2017',shopIdx:4,itemId:8805001,reason:'已报名（已撤回）'}]}
+    ]},
+   {id:'ST3002',name:'泰国站秒杀确认 · 高底线保护',status:'已暂停',campScope:'pick',campaignIds:['CP2018','CP2020'],shopIdxs:[2,7],minDiscount:9.5,minMargin:15,pricingTplId:'TPL6',stockRatio:50,stockCap:60,purchaseLimit:2,interval:60,createdAt:'2026-12-16 16:20',lastRunAt:'2026-12-17 11:00',
+    rounds:[
+     {at:'2026-12-17 11:00',campaigns:2,scanned:3,submitted:0,skipped:3,skips:[{campaignId:'CP2018',shopIdx:2,itemId:8803002,reason:'已报名（已确认）'},{campaignId:'CP2020',shopIdx:2,itemId:8803001,reason:'底线冲突：平台价 ฿229 低于策略底价 ฿274.55'},{campaignId:'CP2020',shopIdx:7,itemId:8808001,reason:'商品不在该活动定向范围内'}]}
+    ]},
+   {id:'ST3003',name:'全量活动 · 东南亚通用底价兜底',status:'运行中',campScope:'all',campaignIds:[],shopIdxs:[0,1,2,4],minDiscount:6.5,minMargin:12,pricingTplId:'TPL6',stockRatio:30,stockCap:60,purchaseLimit:2,interval:60,createdAt:'2026-12-17 09:10',lastRunAt:'2026-12-17 14:00',
+    rounds:[
+     {at:'2026-12-17 14:00',campaigns:8,scanned:36,submitted:1,skipped:35,skips:[{campaignId:'CP2019',shopIdx:0,itemId:8801001,reason:'已报名（需改价）'},{campaignId:'CP2017',shopIdx:4,itemId:8805001,reason:'已报名（已撤回）'},{campaignId:'CP2016',shopIdx:1,itemId:8802001,reason:'活动不在报名期（已结束）'}]},
+     {at:'2026-12-17 13:00',campaigns:8,scanned:36,submitted:2,skipped:34,skips:[{campaignId:'CP2019',shopIdx:0,itemId:8801001,reason:'已报名（需改价）'}]}
+    ]},
+   {id:'ST3004',name:'菲律宾 + 越南 · 全活动自动报名',status:'运行中',campScope:'all',campaignIds:[],shopIdxs:[1,5,6],minDiscount:7.5,minMargin:18,pricingTplId:'TPL6',stockRatio:35,stockCap:50,purchaseLimit:3,interval:30,createdAt:'2026-12-17 10:05',lastRunAt:'2026-12-17 14:30',
+    rounds:[
+     {at:'2026-12-17 14:30',campaigns:9,scanned:18,submitted:2,skipped:16,skips:[{campaignId:'CP2012',shopIdx:1,itemId:8802001,reason:'已报名（待审核）'},{campaignId:'CP2018',shopIdx:5,itemId:8809001,reason:'底线冲突：平台价 ฿209 低于最终底价 ฿301.89'},{campaignId:'CP2014',shopIdx:6,itemId:8807001,reason:'库存不足：可给 0 < 平台要求 5'}]},
+     {at:'2026-12-17 14:00',campaigns:9,scanned:18,submitted:1,skipped:17,skips:[{campaignId:'CP2012',shopIdx:1,itemId:8802001,reason:'已报名（待审核）'}]}
+    ]},
+   {id:'ST3005',name:'新加坡站点 · 全店保毛利',status:'已暂停',campScope:'all',campaignIds:[],shopIdxs:[3],minDiscount:8.5,minMargin:22,stockRatio:25,stockCap:40,purchaseLimit:2,interval:60,createdAt:'2026-12-17 10:40',lastRunAt:'2026-12-17 12:00',
+    rounds:[
+     {at:'2026-12-17 12:00',campaigns:7,scanned:21,submitted:0,skipped:21,skips:[{campaignId:'CP2011',shopIdx:3,itemId:8806001,reason:'已报名（已通过）'},{campaignId:'CP2017',shopIdx:3,itemId:8806001,reason:'底线冲突：平台上限 S$32.91 < 最终底价 S$35.90'},{campaignId:'CP2020',shopIdx:3,itemId:8806001,reason:'商品不在该活动定向范围内'}]}
+    ]},
+   {id:'ST3006',name:'马来双店 · 秒杀确认专用',status:'已暂停',campScope:'pick',campaignIds:['CP2018','CP2019'],shopIdxs:[0,4,6],minDiscount:9,minMargin:14,stockRatio:45,stockCap:70,purchaseLimit:3,interval:30,createdAt:'2026-12-17 11:00',lastRunAt:'2026-12-17 11:30',
+    rounds:[
+     {at:'2026-12-17 11:30',campaigns:2,scanned:4,submitted:0,skipped:4,skips:[{campaignId:'CP2018',shopIdx:0,itemId:8801001,reason:'已报名（待审核）'},{campaignId:'CP2019',shopIdx:4,itemId:8805001,reason:'已报名（已通过）'}]}
+    ]},
+   {id:'ST3007',name:'全店铺 · 年末冲量激进版',status:'运行中',campScope:'all',campaignIds:[],shopIdxs:[0,1,2,3,4,5,6,7],minDiscount:6,minMargin:8,pricingTplId:'TPL6',stockRatio:60,stockCap:120,purchaseLimit:5,interval:180,createdAt:'2026-12-17 11:15',lastRunAt:'2026-12-17 13:00',
+    rounds:[
+     {at:'2026-12-17 13:00',campaigns:10,scanned:50,submitted:3,skipped:47,skips:[{campaignId:'CP2017',shopIdx:0,itemId:8801001,reason:'已报名（已通过）'},{campaignId:'CP2019',shopIdx:2,itemId:8803001,reason:'已报名（需改价）'},{campaignId:'CP2020',shopIdx:2,itemId:8803001,reason:'底线冲突：平台价 ฿229 低于最终底价 ฿305.33'}]}
+    ]},
+   {id:'ST3008',name:'大促返场 · 议价自动报价',status:'运行中',campScope:'pick',campaignIds:['CP2020'],shopIdxs:[2,7],minDiscount:9.2,minMargin:20,pricingTplId:'TPL7',stockRatio:40,stockCap:60,purchaseLimit:2,interval:30,createdAt:'2026-12-17 11:50',lastRunAt:'2026-12-17 14:30',
+    rounds:[
+     {at:'2026-12-17 14:30',campaigns:1,scanned:2,submitted:0,skipped:2,skips:[{campaignId:'CP2020',shopIdx:2,itemId:8803001,reason:'底线冲突：平台价 ฿229 低于最终底价 ฿274.55'},{campaignId:'CP2020',shopIdx:7,itemId:8808001,reason:'商品不在该活动定向范围内'}]}
+    ]},
+   {id:'ST3009',name:'越南 + 泰国 · 全量活动测试策略',status:'已暂停',campScope:'all',campaignIds:[],shopIdxs:[5,7],minDiscount:7,minMargin:10,stockRatio:30,stockCap:50,purchaseLimit:2,interval:60,createdAt:'2026-12-17 12:10',lastRunAt:'',
+    rounds:[]},
+   {id:'ST3010',name:'全站点 · 低毛利清仓活动',status:'已暂停',campScope:'all',campaignIds:[],shopIdxs:[1,3,5],minDiscount:5,minMargin:5,stockRatio:80,stockCap:150,purchaseLimit:5,interval:180,createdAt:'2026-12-17 13:20',lastRunAt:'2026-12-17 13:25',
+    rounds:[
+     {at:'2026-12-17 13:25',campaigns:8,scanned:24,submitted:0,skipped:24,skips:[{campaignId:'CP2018',shopIdx:5,itemId:8809001,reason:'库存不足：可给 24 < 平台要求 30'}]}
+    ]},
+   {id:'ST3011',name:'指定 SKU · 耳机清仓秒杀',status:'已完成',campScope:'pick',campaignIds:['CP2018'],shopIdxs:[0,1],itemIds:[8801001,8802001],minDiscount:8,minMargin:10,pricingTplId:'TPL6',stockRatio:50,stockCap:60,purchaseLimit:2,interval:30,createdAt:'2026-12-15 09:30',lastRunAt:'2026-12-16 18:00',
+    rounds:[
+     {at:'2026-12-16 18:00',campaigns:1,scanned:2,submitted:0,skipped:2,skips:[{campaignId:'CP2018',shopIdx:0,itemId:8801001,reason:'已报名（已通过）'},{campaignId:'CP2018',shopIdx:1,itemId:8802001,reason:'活动不在报名期（已结束）'}]},
+     {at:'2026-12-16 17:30',campaigns:1,scanned:2,submitted:2,skipped:0,skips:[]}
+    ]},
+   {id:'ST3012',name:'指定 SKU · 键盘 + 台灯议价',status:'已完成',campScope:'pick',campaignIds:['CP2020'],shopIdxs:[4,2],itemIds:[8805001,8803001],minDiscount:9,minMargin:12,pricingTplId:'TPL6',stockRatio:40,stockCap:50,purchaseLimit:2,interval:60,createdAt:'2026-12-15 14:10',lastRunAt:'2026-12-16 20:00',
+    rounds:[
+     {at:'2026-12-16 20:00',campaigns:1,scanned:2,submitted:0,skipped:2,skips:[{campaignId:'CP2020',shopIdx:2,itemId:8803001,reason:'已报名（已报价）'},{campaignId:'CP2020',shopIdx:4,itemId:8805001,reason:'平台价 RM24.90 低于最终底价 RM27.16'}]},
+     {at:'2026-12-16 19:00',campaigns:1,scanned:2,submitted:1,skipped:1,skips:[{campaignId:'CP2020',shopIdx:4,itemId:8805001,reason:'平台价 RM24.90 低于最终底价 RM27.16'}]}
+    ]},
+   {id:'ST3013',name:'指定 SKU · 马来三店爆款组合报名',status:'运行中',campScope:'all',campaignIds:[],shopIdxs:[0,1,6],itemIds:[8801001,8802001,8807001],minDiscount:7.2,minMargin:12,pricingTplId:'TPL6',stockRatio:35,stockCap:70,purchaseLimit:3,interval:45,createdAt:'2026-12-17 12:40',lastRunAt:'2026-12-17 14:45',
+    rounds:[
+     {at:'2026-12-17 14:45',campaigns:9,scanned:9,submitted:1,skipped:8,skips:[{campaignId:'CP2017',shopIdx:0,itemId:8801001,reason:'已报名（已通过）'},{campaignId:'CP2019',shopIdx:0,itemId:8801001,reason:'已报名（需改价）'},{campaignId:'CP2018',shopIdx:1,itemId:8802001,reason:'底线冲突：平台价 ฿169 低于最终底价 ฿178.42'}]},
+     {at:'2026-12-17 14:00',campaigns:9,scanned:9,submitted:0,skipped:9,skips:[{campaignId:'CP2017',shopIdx:0,itemId:8801001,reason:'已报名（已通过）'}]}
+    ]},
+   {id:'ST3014',name:'指定 SKU · 新加坡耳机秒杀确认',status:'已暂停',campScope:'pick',campaignIds:['CP2018'],shopIdxs:[3],itemIds:[8806004,8806005],minDiscount:8.5,minMargin:10,pricingTplId:'TPL7',stockRatio:50,stockCap:40,purchaseLimit:2,interval:60,createdAt:'2026-12-17 15:10',lastRunAt:'',
+    rounds:[]}
+  ],
+  // 全球商品折扣（merchant 级 · CNSC 卖家中心本地模拟；Open Platform 公开接口口径待核对，不调用真实接口）
+  globalDiscounts:[
+   {id:'GD5001',owner:'蓝鲸跨境',merchantId:'M1001',name:'年终大促 · 全球商品 85 折',startAt:'2026-12-15 00:00',endAt:'2026-12-31 23:59',discountPercentage:15,items:['G1001','G1002','G1004'],createdAt:'2026-12-14 18:00',ended:false},
+   {id:'GD5002',owner:'木棉贸易',merchantId:'M1002',name:'暖冬家居 · 全球商品 9 折',startAt:'2026-12-18 00:00',endAt:'2026-12-28 23:59',discountPercentage:10,items:['G1003','G1005','G1006'],createdAt:'2026-12-16 11:20',ended:false},
+   {id:'GD5003',owner:'蓝鲸跨境',merchantId:'M1001',name:'双旦预热 · 全球商品 9 折',startAt:'2026-12-20 00:00',endAt:'2026-12-30 23:59',discountPercentage:10,items:['G1007'],createdAt:'2026-12-17 09:00',ended:false}
   ]
  }
 }
@@ -606,9 +902,14 @@ function seedAds(){
    {shop:0,opened:true,status:'正常',paid:1280.00,free:200.00,autoTopUp:true,campaignSurge:false,atuSalesRate:0},
    {shop:1,opened:true,status:'余额不足',paid:8.00,free:4.00,autoTopUp:false,campaignSurge:false,atuSalesRate:0},
    {shop:2,opened:true,status:'正常',paid:620.00,free:150.00,autoTopUp:true,campaignSurge:true,atuSalesRate:5},
-   {shop:3,opened:true,status:'正常',paid:430.00,free:60.00,autoTopUp:false,campaignSurge:true,atuSalesRate:0},
-   {shop:4,opened:true,status:'正常',paid:260.00,free:0.00,autoTopUp:false,campaignSurge:false,atuSalesRate:0},
-   {shop:5,opened:true,status:'正常',paid:90.00,free:20.00,autoTopUp:false,campaignSurge:false,atuSalesRate:0}
+   {shop:3,opened:true,status:'正常',paid:430.00,free:60.00,autoTopUp:true,campaignSurge:true,atuSalesRate:0},
+   {shop:4,opened:true,status:'正常',paid:260.00,free:0.00,autoTopUp:false,campaignSurge:false,atuSalesRate:3},
+   {shop:5,opened:true,status:'正常',paid:90.00,free:20.00,autoTopUp:false,campaignSurge:false,atuSalesRate:0},
+   {shop:6,opened:true,status:'正常',paid:60.00,free:10.00,autoTopUp:false,campaignSurge:false,atuSalesRate:0},
+   {shop:7,opened:true,status:'正常',paid:40.00,free:0.00,autoTopUp:false,campaignSurge:false,atuSalesRate:0},
+   {shop:8,opened:false,status:'未开通',paid:0,free:0,autoTopUp:false,campaignSurge:false,atuSalesRate:0},
+   {shop:9,opened:true,status:'正常',paid:120.00,free:20.00,autoTopUp:true,campaignSurge:false,atuSalesRate:0},
+   {shop:10,opened:true,status:'正常',paid:80.00,free:10.00,autoTopUp:false,campaignSurge:false,atuSalesRate:0}
   ],
   campaigns:[
    {id:'AD1001',shop:0,type:'item_gmv_max',name:'降噪耳机 · 全站推广',status:'投放中',items:[8801001],bidding:'custom_roas',roasTarget:4.5,dailyBudget:180,startAt:'2026-11-20',endAt:'',placements:['all'],learning:false,perf:{impressions:186000,clicks:4650,spend:1860,gmv:8184,orders:62},createdAt:'2026-11-20 10:05',updatedAt:'2026-12-15 09:10',createdBy:'u1',api:'create_manual_product_ads'},
@@ -620,7 +921,10 @@ function seedAds(){
      {kw:'wireless earbuds',match:'broad',bid:0.85,suggest:1.0,quality:8,volume:12000,active:true},
      {kw:'noise cancelling headphones',match:'exact',bid:1.30,suggest:1.50,quality:7,volume:5400,active:true},
      {kw:'earphone',match:'broad',bid:0.60,suggest:0.75,quality:6,volume:22000,active:true},
-     {kw:'bluetooth headset',match:'broad',bid:0.70,suggest:0.80,quality:7,volume:9800,active:false}
+     {kw:'bluetooth headset',match:'broad',bid:0.70,suggest:0.80,quality:7,volume:9800,active:false},
+     {kw:'anc earbuds',match:'exact',bid:1.12,suggest:1.25,quality:7,volume:3600,active:true},
+     {kw:'in-ear headphones',match:'broad',bid:0.66,suggest:0.72,quality:6,volume:15000,active:true},
+     {kw:'sports earbuds',match:'broad',bid:0.72,suggest:0.90,quality:7,volume:8800,active:true}
     ],learning:false,perf:{impressions:52000,clicks:1300,spend:520,gmv:1612,orders:14},createdAt:'2026-12-01 09:00',updatedAt:'2026-12-15 14:00',createdBy:'u1',api:'create_manual_product_ads'},
    {id:'AD1007',shop:0,type:'manual_product',name:'蓝牙音箱 · 关联位广告',status:'已暂停',items:[8801002],bidding:'manual',roasTarget:0,dailyBudget:30,startAt:'2026-12-05',endAt:'',placements:['discovery'],enhancedBid:false,keywords:[],learning:false,perf:{impressions:12000,clicks:300,spend:120,gmv:260,orders:2},createdAt:'2026-12-05 10:30',updatedAt:'2026-12-12 18:00',createdBy:'u1',api:'create_manual_product_ads'},
    {id:'AD1008',shop:2,type:'new_product',name:'台灯新品 · 新商品广告',status:'投放中',items:[8803001],bidding:'auto_roas',dailyBudget:80,startAt:'2026-12-05',endAt:'',learning:true,perf:{impressions:20000,clicks:560,spend:210,gmv:688,orders:8},createdAt:'2026-12-05 09:00',updatedAt:'2026-12-15 09:00',createdBy:'u2'},
@@ -629,39 +933,165 @@ function seedAds(){
    {id:'AD1011',shop:0,type:'brand_ads',name:'年终品牌展示 · 首页 Banner',status:'已结束',items:[],bidding:'cpm',dailyBudget:0,startAt:'2026-12-01',endAt:'2026-12-07',perf:{impressions:410000,clicks:4100,spend:900,gmv:2450,orders:21},createdAt:'2026-11-20 10:00',updatedAt:'2026-12-08 09:00',createdBy:'u1'},
    {id:'AD1012',shop:1,type:'meta_ads',name:'Meta 站外 · 年终礼遇',status:'投放中',items:[8802001],bidding:'cpm',dailyBudget:45,startAt:'2026-12-08',endAt:'2026-12-31',perf:{impressions:150000,clicks:2100,spend:260,gmv:610,orders:6},createdAt:'2026-12-07 15:00',updatedAt:'2026-12-15 09:00',createdBy:'u2'},
    {id:'AD1013',shop:4,type:'item_gmv_max',name:'折叠键盘 · 全站推广',status:'投放中',items:[8805001],bidding:'auto_roas',roasTarget:0,dailyBudget:50,startAt:'2026-12-03',endAt:'',placements:['all'],learning:false,perf:{impressions:38000,clicks:950,spend:260,gmv:884,orders:11},createdAt:'2026-12-03 10:00',updatedAt:'2026-12-15 09:00',createdBy:'u1',api:'create_manual_product_ads'},
-   {id:'AD1014',shop:5,type:'item_gmv_max',name:'通勤背包 · 全站推广',status:'学习期',items:[8809001],bidding:'custom_roas',roasTarget:4.0,dailyBudget:25,startAt:'2026-12-16',endAt:'',placements:['all'],learning:true,perf:{impressions:0,clicks:0,spend:0,gmv:0,orders:0},createdAt:'2026-12-16 09:20',updatedAt:'2026-12-16 09:20',createdBy:'u2',api:'create_manual_product_ads'}
+   {id:'AD1014',shop:5,type:'item_gmv_max',name:'通勤背包 · 全站推广',status:'投放中',items:[8809001],bidding:'custom_roas',roasTarget:4.0,dailyBudget:25,startAt:'2026-12-08',endAt:'',placements:['all'],learning:false,perf:{impressions:26000,clicks:520,spend:96,gmv:318,orders:4},createdAt:'2026-12-08 09:20',updatedAt:'2026-12-15 09:20',createdBy:'u2',api:'create_manual_product_ads'},
+   // 2026-12-17 场景补齐：新店铺的广告计划（SIP 附属店 · 投放中；3PF 非 PFF 店 · 学习期；待授权店铺 shop 8 广告未开通、不建计划）
+   {id:'AD1015',shop:6,type:'item_gmv_max',name:'SIP 附属店 · 降噪耳机全站推广',status:'投放中',items:[8807001],bidding:'custom_roas',roasTarget:4.0,dailyBudget:30,startAt:'2026-12-12',endAt:'',placements:['all'],learning:false,perf:{impressions:21000,clicks:520,spend:82,gmv:254,orders:3},createdAt:'2026-12-12 10:10',updatedAt:'2026-12-15 09:10',createdBy:'u2',api:'create_manual_product_ads'},
+   {id:'AD1016',shop:7,type:'item_gmv_max',name:'蓝牙音箱 · 全站推广（本地仓款）',status:'学习期',items:[8808001],bidding:'auto_roas',roasTarget:0,dailyBudget:45,startAt:'2026-12-15',endAt:'',placements:['all'],learning:true,perf:{impressions:12000,clicks:290,spend:54,gmv:136,orders:2},createdAt:'2026-12-15 09:30',updatedAt:'2026-12-15 09:30',createdBy:'u2',api:'create_manual_product_ads'},
+   // 2026-12-18 演示数据补齐：9 种广告类型全覆盖（含 google_ads / 品牌 / 直播 / 站外 / 新商品 / 店铺广告），4 种状态 + 8 家店铺各有 2 个及以上计划
+   {id:'AD1017',shop:0,type:'manual_product',name:'充电宝 · 手动关键词广告',status:'投放中',items:[8801003],bidding:'manual',roasTarget:0,dailyBudget:45,startAt:'2026-12-06',endAt:'',placements:['search'],enhancedBid:false,keywords:[
+     {kw:'power bank',match:'broad',bid:0.62,suggest:0.70,quality:7,volume:18000,active:true},
+     {kw:'magnetic power bank',match:'exact',bid:1.05,suggest:1.10,quality:8,volume:4200,active:true},
+     {kw:'wireless charger',match:'broad',bid:0.48,suggest:0.60,quality:6,volume:26000,active:true},
+     {kw:'portable charger 10000mah',match:'broad',bid:0.58,suggest:0.65,quality:6,volume:3300,active:false},
+     {kw:'10000mah power bank',match:'exact',bid:0.92,suggest:0.95,quality:7,volume:5200,active:true},
+     {kw:'magsafe battery pack',match:'broad',bid:0.85,suggest:1.00,quality:6,volume:2800,active:true}
+    ],learning:false,perf:{impressions:24000,clicks:610,spend:196,gmv:742,orders:9},createdAt:'2026-12-06 11:20',updatedAt:'2026-12-15 09:40',createdBy:'u1',api:'create_manual_product_ads'},
+   {id:'AD1018',shop:0,type:'google_ads',name:'Google Shopping · 年终数码专场',status:'投放中',items:[8801003],bidding:'cpm',dailyBudget:60,startAt:'2026-12-10',endAt:'2026-12-31',perf:{impressions:82000,clicks:1230,spend:310,gmv:806,orders:8},createdAt:'2026-12-09 16:30',updatedAt:'2026-12-15 09:00',createdBy:'u1'},
+   {id:'AD1019',shop:1,type:'shop_gmv_max',name:'橙光优选店 · 店铺全站推广',status:'已暂停',items:[],productMode:'auto',bidding:'custom_roas',roasTarget:3.5,dailyBudget:60,startAt:'2026-12-04',endAt:'',placements:['all'],learning:false,perf:{impressions:68000,clicks:1520,spend:430,gmv:1180,orders:15},createdAt:'2026-12-04 09:10',updatedAt:'2026-12-14 09:00',createdBy:'u2',api:'create_gms_product_campaign',note:'广告余额不足，投放已受限'},
+   {id:'AD1020',shop:10,type:'new_product',name:'木棉优选·菲律宾店 · 柔光阅读台灯新商品广告',status:'学习期',items:[8812001],bidding:'auto_roas',dailyBudget:35,startAt:'2026-12-14',endAt:'',learning:true,perf:{impressions:16000,clicks:360,spend:88,gmv:214,orders:2},createdAt:'2026-12-14 10:25',updatedAt:'2026-12-15 09:20',createdBy:'u2'},
+   {id:'AD1021',shop:2,type:'item_gmv_max',name:'纯棉T恤 · 全站推广',status:'投放中',items:[8803002],bidding:'custom_roas',roasTarget:4.5,dailyBudget:70,startAt:'2026-11-28',endAt:'',placements:['all'],learning:false,perf:{impressions:146000,clicks:4300,spend:760,gmv:2300,orders:140},createdAt:'2026-11-28 10:20',updatedAt:'2026-12-15 09:30',createdBy:'u2',api:'create_manual_product_ads'},
+   {id:'AD1022',shop:2,type:'google_ads',name:'Google Shopping · 台灯品类词',status:'已结束',items:[8803001],bidding:'cpm',dailyBudget:40,startAt:'2026-11-24',endAt:'2026-12-04',perf:{impressions:54000,clicks:640,spend:120,gmv:236,orders:3},createdAt:'2026-11-23 15:00',updatedAt:'2026-12-05 09:00',createdBy:'u2'},
+   {id:'AD1023',shop:2,type:'shop_ads',name:'暮光生活馆 · 店铺广告',status:'已暂停',items:[],bidding:'auto_roas',dailyBudget:45,startAt:'2026-11-30',endAt:'',perf:{impressions:42000,clicks:760,spend:170,gmv:420,orders:4},createdAt:'2026-11-29 11:30',updatedAt:'2026-12-10 10:00',createdBy:'u3',note:'大促前临时暂停，预算让给全站推广'},
+   {id:'AD1024',shop:3,type:'item_gmv_max',name:'复古数码相机 · 全站推广',status:'已暂停',items:[8806002],bidding:'auto_roas',roasTarget:0,dailyBudget:55,startAt:'2026-12-01',endAt:'',placements:['all'],learning:false,perf:{impressions:30000,clicks:690,spend:150,gmv:390,orders:4},createdAt:'2026-12-01 09:40',updatedAt:'2026-12-14 17:40',createdBy:'u2',api:'create_manual_product_ads',note:'ROAS 偏低，暂停观察'},
+   {id:'AD1025',shop:3,type:'shop_gmv_max',name:'岛屿数码店 · 店铺全站推广',status:'已结束',items:[8806004,8806005,8806006],productMode:'manual',bidding:'custom_roas',roasTarget:4.2,dailyBudget:100,startAt:'2026-11-18',endAt:'2026-12-08',placements:['all'],learning:false,perf:{impressions:120000,clicks:2900,spend:980,gmv:3520,orders:44},createdAt:'2026-11-17 16:00',updatedAt:'2026-12-09 09:00',createdBy:'u2',api:'create_gms_product_campaign'},
+   {id:'AD1026',shop:3,type:'live_ads',name:'充电器直播专场 · 直播广告',status:'投放中',items:[8806003],bidding:'cpm',dailyBudget:50,startAt:'2026-12-12',endAt:'',perf:{impressions:36000,clicks:720,spend:110,gmv:286,orders:5},createdAt:'2026-12-11 17:00',updatedAt:'2026-12-15 09:00',createdBy:'u3'},
+   {id:'AD1027',shop:3,type:'google_ads',name:'Google Shopping · SG 年终冲刺',status:'投放中',items:[8806007],bidding:'cpm',dailyBudget:30,startAt:'2026-12-08',endAt:'2026-12-31',perf:{impressions:44000,clicks:520,spend:96,gmv:218,orders:2},createdAt:'2026-12-07 14:20',updatedAt:'2026-12-15 09:00',createdBy:'u2'},
+   {id:'AD1028',shop:4,type:'shop_gmv_max',name:'蓝鲸配件专营店 · 店铺全站推广',status:'投放中',items:[],productMode:'auto',bidding:'custom_roas',roasTarget:3.6,dailyBudget:90,startAt:'2026-12-01',endAt:'',placements:['all'],learning:false,perf:{impressions:104000,clicks:2480,spend:2600,gmv:8580,orders:96},createdAt:'2026-12-01 10:30',updatedAt:'2026-12-15 10:10',createdBy:'u1',api:'create_gms_product_campaign'},
+   {id:'AD1029',shop:4,type:'new_product',name:'折叠键盘新品 · 新商品广告',status:'学习期',items:[8805001],bidding:'auto_roas',dailyBudget:30,startAt:'2026-12-13',endAt:'',learning:true,perf:{impressions:14000,clicks:320,spend:62,gmv:168,orders:2},createdAt:'2026-12-13 10:00',updatedAt:'2026-12-15 09:00',createdBy:'u2'},
+   {id:'AD1030',shop:5,type:'item_gmv_max',name:'磁吸充电宝 · 全站推广',status:'已暂停',items:[8809002],bidding:'auto_roas',roasTarget:0,dailyBudget:30,startAt:'2026-12-02',endAt:'',placements:['all'],learning:false,perf:{impressions:18000,clicks:380,spend:70,gmv:168,orders:2},createdAt:'2026-12-02 10:00',updatedAt:'2026-12-13 09:00',createdBy:'u2',api:'create_manual_product_ads',note:'本地仓库存不足，暂停投放'},
+   {id:'AD1031',shop:5,type:'shop_gmv_max',name:'木棉家居店 · 店铺全站推广',status:'投放中',items:[8809003,8809004],productMode:'manual',bidding:'custom_roas',roasTarget:3.9,dailyBudget:45,startAt:'2026-12-05',endAt:'',placements:['all'],learning:false,perf:{impressions:46000,clicks:1050,spend:340,gmv:1156,orders:14},createdAt:'2026-12-05 09:30',updatedAt:'2026-12-15 09:00',createdBy:'u2',api:'create_gms_product_campaign'},
+   {id:'AD1032',shop:6,type:'new_product',name:'SIP 附属店 · 键盘新品广告',status:'学习期',items:[8807002],bidding:'auto_roas',dailyBudget:20,startAt:'2026-12-14',endAt:'',learning:true,perf:{impressions:8000,clicks:150,spend:22,gmv:48,orders:1},createdAt:'2026-12-14 10:00',updatedAt:'2026-12-15 09:00',createdBy:'u2'},
+   {id:'AD1033',shop:7,type:'new_product',name:'澄海家居店 · 手表新品广告',status:'投放中',items:[8808002],bidding:'auto_roas',dailyBudget:25,startAt:'2026-12-11',endAt:'',learning:false,perf:{impressions:20000,clicks:420,spend:66,gmv:158,orders:2},createdAt:'2026-12-11 09:00',updatedAt:'2026-12-15 09:00',createdBy:'u2'},
+   // 2026-12-18 木棉贸易新增跨境店（木棉优选·马来店 9 / 菲律宾店 10）的广告计划
+   {id:'AD1034',shop:9,type:'item_gmv_max',name:'柔光阅读台灯 · 全站推广（马来）',status:'投放中',items:[8811001],bidding:'custom_roas',roasTarget:4.2,dailyBudget:40,startAt:'2026-12-10',endAt:'',placements:['all'],learning:false,perf:{impressions:32000,clicks:820,spend:128,gmv:512,orders:7},createdAt:'2026-12-10 10:00',updatedAt:'2026-12-15 09:00',createdBy:'u2',api:'create_manual_product_ads'},
+   {id:'AD1035',shop:9,type:'manual_product',name:'纯棉T恤 · 手动关键词广告',status:'学习期',items:[8811002],bidding:'manual',roasTarget:0,dailyBudget:20,startAt:'2026-12-15',endAt:'',placements:['search'],enhancedBid:false,keywords:[
+     {kw:'cotton t-shirt women',match:'broad',bid:0.35,suggest:0.45,quality:7,volume:9000,active:true},
+     {kw:'plain tee',match:'broad',bid:0.28,suggest:0.35,quality:6,volume:14000,active:true},
+     {kw:'white t shirt',match:'exact',bid:0.42,suggest:0.50,quality:6,volume:5200,active:true}
+    ],learning:true,perf:{impressions:8000,clicks:180,spend:24,gmv:60,orders:2},createdAt:'2026-12-15 11:30',updatedAt:'2026-12-15 11:30',createdBy:'u2',api:'create_manual_product_ads'},
+   {id:'AD1036',shop:10,type:'item_gmv_max',name:'纯棉T恤 · 全站推广（菲律宾）',status:'投放中',items:[8812002],bidding:'custom_roas',roasTarget:4.0,dailyBudget:30,startAt:'2026-12-11',endAt:'',placements:['all'],learning:false,perf:{impressions:24000,clicks:600,spend:96,gmv:336,orders:5},createdAt:'2026-12-11 10:00',updatedAt:'2026-12-15 09:00',createdBy:'u2',api:'create_manual_product_ads'}
   ],
   enrollments:[
    {id:'EN1001',actId:'ACT1002',shop:0,status:'进行中',joinedAt:'2026-12-01 10:00',settings:{}},
    {id:'EN1002',actId:'ACT1002',shop:2,status:'进行中',joinedAt:'2026-12-01 11:20',settings:{}},
-   {id:'EN1003',actId:'ACT1004',shop:0,status:'已报名',joinedAt:'2026-12-10 09:30',settings:{}}
+   {id:'EN1003',actId:'ACT1004',shop:0,status:'已报名',joinedAt:'2026-12-10 09:30',settings:{}},
+   {id:'EN1004',actId:'ACT1001',shop:2,status:'已报名',joinedAt:'2026-12-13 15:10',settings:{atuRate:5,budget:150,roasTarget:3.8,keep:true}},
+   {id:'EN1005',actId:'ACT1001',shop:4,status:'已报名',joinedAt:'2026-12-14 10:20',settings:{atuRate:3,budget:90,roasTarget:3.6,keep:true}},
+   {id:'EN1006',actId:'ACT1002',shop:1,status:'进行中',joinedAt:'2026-12-02 09:40',settings:{}},
+   {id:'EN1007',actId:'ACT1002',shop:3,status:'进行中',joinedAt:'2026-12-02 14:05',settings:{}},
+   {id:'EN1008',actId:'ACT1004',shop:2,status:'已报名',joinedAt:'2026-12-11 09:15',settings:{}},
+   {id:'EN1009',actId:'ACT1005',shop:3,status:'已报名',joinedAt:'2026-12-15 11:00',settings:{}},
+   {id:'EN1010',actId:'ACT1005',shop:5,status:'已报名',joinedAt:'2026-12-16 10:30',settings:{}}
   ],
   ledger:[
+   {time:'2026-12-16 08:30',shop:9,type:'广告消耗',amount:-4.20,balance:115.80,note:'12/15 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-16 08:30',shop:10,type:'广告消耗',amount:-3.10,balance:76.90,note:'12/15 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-14 09:30',shop:9,type:'充值',amount:120.00,balance:120.00,note:'卖家中心 Ads Wallet 充值（银行转账）'},
+   {time:'2026-12-14 09:40',shop:10,type:'充值',amount:80.00,balance:80.00,note:'卖家中心 Ads Wallet 充值（ShopeePay）'},
+   {time:'2026-12-16 08:30',shop:7,type:'广告消耗',amount:-3.20,balance:40.00,note:'12/15 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-16 08:30',shop:6,type:'广告消耗',amount:-4.60,balance:70.00,note:'12/15 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-16 08:30',shop:5,type:'广告消耗',amount:-11.20,balance:110.00,note:'12/15 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-16 08:30',shop:4,type:'广告消耗',amount:-23.40,balance:260.00,note:'12/15 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-16 08:30',shop:2,type:'广告消耗',amount:-61.80,balance:770.00,note:'12/15 广告消耗扣款（按日扣费，付费余额优先）'},
    {time:'2026-12-16 08:30',shop:0,type:'广告消耗',amount:-62.40,balance:1480.00,note:'12/15 广告消耗扣款（按日扣费，付费余额优先）'},
-   {time:'2026-12-15 10:00',shop:0,type:'ROAS 保障返款',amount:40.00,balance:1542.40,note:'1:1 免费广告金 · AD1002 周返款（180 天有效）'},
-   {time:'2026-12-14 09:10',shop:2,type:'任务奖励',amount:80.00,balance:770.00,note:'Shopee Ads Mission 达标奖励'},
-   {time:'2026-12-13 14:20',shop:0,type:'充值',amount:500.00,balance:1502.40,note:'卖家中心 Ads Wallet 充值（ShopeePay）'},
-   {time:'2026-12-12 08:30',shop:2,type:'广告消耗',amount:-55.60,balance:690.00,note:'12/11 广告消耗扣款'},
-   {time:'2026-12-11 11:00',shop:2,type:'赠送广告金',amount:100.00,balance:745.60,note:'大促激励广告金（180 天有效）'},
-   {time:'2026-12-10 08:30',shop:3,type:'广告消耗',amount:-28.40,balance:490.00,note:'12/09 广告消耗扣款'},
-   {time:'2026-12-09 00:05',shop:1,type:'广告金过期',amount:-12.00,balance:12.00,note:'免费广告金到期失效'},
-   {time:'2026-12-08 16:00',shop:4,type:'充值',amount:300.00,balance:260.00,note:'卖家中心 Ads Wallet 充值（银行转账）'},
-   {time:'2026-12-07 08:30',shop:4,type:'广告消耗',amount:-19.20,balance:-40.00,note:'12/06 广告消耗扣款'},
-   {time:'2026-12-05 09:40',shop:1,type:'充值',amount:100.00,balance:24.00,note:'卖家中心 Ads Wallet 充值（卖家余额）'},
-   {time:'2026-12-03 08:30',shop:5,type:'广告消耗',amount:-9.60,balance:110.00,note:'12/02 广告消耗扣款'},
-   {time:'2026-12-01 09:00',shop:2,type:'充值',amount:500.00,balance:600.00,note:'卖家中心 Ads Wallet 充值（ShopeePay）'}
+   {time:'2026-12-15 08:30',shop:7,type:'广告消耗',amount:-2.60,balance:43.20,note:'12/14 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-15 08:30',shop:6,type:'广告消耗',amount:-4.20,balance:74.60,note:'12/14 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-15 08:30',shop:4,type:'广告消耗',amount:-22.60,balance:283.40,note:'12/14 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-15 08:30',shop:3,type:'广告消耗',amount:-30.20,balance:490.00,note:'12/14 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-15 08:30',shop:2,type:'广告消耗',amount:-58.20,balance:831.80,note:'12/14 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-15 08:30',shop:1,type:'广告消耗',amount:-13.80,balance:12.00,note:'12/14 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-15 08:30',shop:0,type:'广告消耗',amount:-58.60,balance:1542.40,note:'12/14 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-14 10:00',shop:0,type:'ROAS 保障返款',amount:40.00,balance:1601.00,note:'1:1 免费广告金 · AD1002 周返款（180 天有效）'},
+   {time:'2026-12-14 09:10',shop:2,type:'任务奖励',amount:80.00,balance:890.00,note:'Shopee Ads Mission 达标奖励'},
+   {time:'2026-12-14 09:00',shop:7,type:'充值',amount:40.00,balance:45.80,note:'卖家中心 Ads Wallet 充值（卖家余额）'},
+   {time:'2026-12-14 08:30',shop:6,type:'广告消耗',amount:-3.80,balance:78.80,note:'12/13 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-14 08:30',shop:5,type:'广告消耗',amount:-10.60,balance:121.20,note:'12/13 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-14 08:30',shop:3,type:'广告消耗',amount:-29.80,balance:520.20,note:'12/13 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-13 08:30',shop:4,type:'广告消耗',amount:-21.80,balance:306.00,note:'12/12 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-13 08:30',shop:1,type:'广告消耗',amount:-14.60,balance:25.80,note:'12/12 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-13 08:30',shop:0,type:'广告消耗',amount:-55.30,balance:1561.00,note:'12/12 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-12 15:00',shop:0,type:'充值',amount:400.00,balance:1616.30,note:'卖家中心 Ads Wallet 充值（银行转账）'},
+   {time:'2026-12-12 10:00',shop:6,type:'充值',amount:80.00,balance:82.60,note:'卖家中心 Ads Wallet 充值（ShopeePay）'},
+   {time:'2026-12-12 08:30',shop:3,type:'广告消耗',amount:-27.60,balance:550.00,note:'12/11 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-12 08:30',shop:2,type:'广告消耗',amount:-55.60,balance:810.00,note:'12/11 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-11 11:00',shop:2,type:'赠送广告金',amount:100.00,balance:865.60,note:'大促激励广告金（180 天有效）'},
+   {time:'2026-12-11 08:30',shop:5,type:'广告消耗',amount:-9.80,balance:131.80,note:'12/10 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-11 08:30',shop:4,type:'广告消耗',amount:-20.40,balance:327.80,note:'12/10 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-11 08:30',shop:1,type:'广告消耗',amount:-16.20,balance:40.40,note:'12/10 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-11 08:30',shop:0,type:'广告消耗',amount:-52.80,balance:1216.30,note:'12/10 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-10 08:30',shop:3,type:'广告消耗',amount:-28.40,balance:577.60,note:'12/09 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-10 00:05',shop:4,type:'广告金过期',amount:-8.00,balance:348.20,note:'免费广告金到期失效'},
+   {time:'2026-12-09 10:00',shop:0,type:'任务奖励',amount:80.00,balance:1269.10,note:'Shopee Ads Mission 达标奖励'},
+   {time:'2026-12-09 08:30',shop:4,type:'广告消耗',amount:-19.20,balance:356.20,note:'12/08 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-09 08:30',shop:2,type:'广告消耗',amount:-48.90,balance:765.60,note:'12/08 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-09 08:30',shop:1,type:'广告消耗',amount:-17.80,balance:56.60,note:'12/08 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-08 08:30',shop:5,type:'广告消耗',amount:-10.20,balance:141.60,note:'12/07 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-08 08:30',shop:3,type:'广告消耗',amount:-26.20,balance:606.00,note:'12/07 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-08 00:05',shop:1,type:'广告金过期',amount:-12.00,balance:74.40,note:'免费广告金到期失效'},
+   {time:'2026-12-07 08:30',shop:4,type:'广告消耗',amount:-18.60,balance:375.40,note:'12/06 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-07 08:30',shop:2,type:'广告消耗',amount:-44.60,balance:814.50,note:'12/06 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-07 08:30',shop:0,type:'广告消耗',amount:-47.20,balance:1189.10,note:'12/06 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-06 08:30',shop:3,type:'广告消耗',amount:-24.60,balance:632.20,note:'12/05 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-06 08:30',shop:1,type:'广告消耗',amount:-19.20,balance:86.40,note:'12/05 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-05 11:00',shop:2,type:'赠送广告金',amount:100.00,balance:859.10,note:'年终大促激励广告金（180 天有效）'},
+   {time:'2026-12-05 09:10',shop:0,type:'赠送广告金',amount:100.00,balance:1236.30,note:'年终大促激励广告金（180 天有效）'},
+   {time:'2026-12-05 09:00',shop:4,type:'充值',amount:300.00,balance:394.00,note:'卖家中心 Ads Wallet 充值（银行转账）'},
+   {time:'2026-12-05 08:30',shop:5,type:'广告消耗',amount:-9.60,balance:151.80,note:'12/04 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-04 08:30',shop:3,type:'广告消耗',amount:-22.40,balance:656.80,note:'12/03 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-04 08:30',shop:1,type:'广告消耗',amount:-18.40,balance:105.60,note:'12/03 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-03 09:00',shop:5,type:'充值',amount:100.00,balance:161.40,note:'卖家中心 Ads Wallet 充值（ShopeePay）'},
+   {time:'2026-12-03 08:30',shop:2,type:'广告消耗',amount:-46.20,balance:759.10,note:'12/02 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-03 08:30',shop:0,type:'广告消耗',amount:-41.50,balance:1136.30,note:'12/02 广告消耗扣款（按日扣费，付费余额优先）'},
+   {time:'2026-12-02 10:00',shop:3,type:'充值',amount:300.00,balance:679.20,note:'卖家中心 Ads Wallet 充值（ShopeePay）'},
+   {time:'2026-12-02 10:00',shop:1,type:'充值',amount:100.00,balance:124.00,note:'卖家中心 Ads Wallet 充值（卖家余额）'},
+   {time:'2026-12-01 09:00',shop:2,type:'充值',amount:500.00,balance:805.30,note:'卖家中心 Ads Wallet 充值（ShopeePay）'},
+   {time:'2026-12-01 09:00',shop:0,type:'充值',amount:300.00,balance:1177.80,note:'卖家中心 Ads Wallet 充值（ShopeePay）'},
+
   ]
  }
 }
 
-const defaultDb=()=>({library:[0,1,3],box:[1,3],disabled:[],drafts:seedDrafts(),shopItems:seedShopItems(),publishTasks:seedPublishTasks(),templates:seedTemplates(),sizeCharts:seedSizeCharts(),scSync:{},log:seedLog(),steps:{},tasks:[],marketing:seedMarketing(),ads:seedAds(),seq:{task:2000,item:8820000,model:7120000,global:2000,draft:2000,tpl:100,ad:1100,en:1100}})
-const state={days:14,metric:'sales',owner:'',market:'',shop:'',open:'经营中心',tab:'',query:'',q:'',fSite:'',fShop:'',fState:'',fCat:'',fSrc:'',fOwner:'',fTgt:'',fGlobal:'',fPlatform:'',fAssignee:'',fSort:'',fDir:'',page:1,user:'u1',pendingTab:'',fTplShop:'',fTplState:'',mSt:'',mShop:'',adType:'',adStatus:'',adDim:'店铺',adQ:'',adLedger:''}
-function scoped(){return stores.filter(s=>(!state.owner||state.owner===s.owner)&&(!state.market||state.market===s.market)&&(!state.shop||state.shop===s.name))}
-const storageKey='tengo.shopee.v16'
+// —— 财务模块种子：只持久化「已核销记录」与「报表生成任务」，订单级收入 / 拨款单 / 钱包流水由 dayData() 同源派生（见 finance.js） ——
+function seedFinance(){return {recon:{},statements:[],seq:{st:1000}}}
+const defaultDb=()=>({library:[0,1,3],box:[1,3],disabled:[8],drafts:seedDrafts(),shopItems:seedShopItems(),publishTasks:seedPublishTasks(),templates:seedTemplates(),sizeCharts:seedSizeCharts(),scSync:{},log:seedLog(),steps:{},tasks:[],marketing:seedMarketing(),ads:seedAds(),finance:seedFinance(),seq:{task:2000,item:8820000,model:7120000,global:2000,draft:2000,tpl:100,ad:1100,en:1100}})
+const state={days:14,metric:'sales',owner:'',market:'',shop:'',open:'经营中心',tab:'',query:'',q:'',fSite:'',fShop:'',fState:'',fCat:'',fSrc:'',fOwner:'',fTgt:'',fGlobal:'',fPlatform:'',fAssignee:'',fSort:'',fDir:'',page:1,user:'u1',pendingTab:'',fTplShop:'',fTplState:'',mSt:'',mShop:'',mQ:'',cType:'',cSite:'',cSt:'',rSt:'',eTool:'',eShop:'',eSt:'',efCamp:'',efShop:'',efSt:'',mkPg:{},adType:'',adStatus:'',adDim:'店铺',adQ:'',adLedger:'',adMetric:'gmv',adHour:'spend',adShopView:'',adOpt:'',adSort:'',adPageSize:10,adPg:{},finSt:'',finQ:'',finPage:1,finWt:'',finWtPage:1,finReconSt:''}
+// Shopee 模块统一数据范围：已授权店铺（db.disabled = 未完成授权，不进入筛选 / 统计 / 列表，只用于公共/平台店铺授权）
+function scoped(){const off=db.disabled||[];return stores.filter(s=>!off.includes(s.i)&&(!state.owner||state.owner===s.owner)&&(!state.market||state.market===s.market)&&(!state.shop||state.shop===s.name))}
+const storageKey='tengo.shopee.v17'
 try{const _u=localStorage.getItem('tengo.user');if(_u&&members.some(m=>m.id===_u))state.user=_u}catch(_){}
 let db={...defaultDb(),...JSON.parse(localStorage.getItem(storageKey)||'{}')}
-// 兼容旧版本地数据：补齐模板与尺码表字段。
-;(db.templates||[]).forEach(t=>{t.type=t.type||'product';t.status=t.status||'active';t.version=t.version||1;if(!t.scope)t.scope={categoryId:t.categoryId??null,categoryName:t.categoryName||'不限类目',shopIdxs:[]}})
+// 兼容旧版本地数据：12-17 新增的 3 家店铺（SIP 附属店 / 3PF 非 PFF / 待授权店）补在售商品与待授权状态（老缓存里没有这些店铺商品）
+if(!Array.isArray(db.shopItems))db.shopItems=[]
+if(!db.shopItems.some(si=>si.itemId===8807001)){
+ seedShopItems().filter(si=>si.itemId>=8807001&&si.itemId<8820000).forEach(si=>{if(!db.shopItems.some(x=>x.itemId===si.itemId))db.shopItems.push(si)})
+ db.disabled=Array.isArray(db.disabled)?db.disabled:[]
+ if(!db.disabled.includes(8))db.disabled.push(8)
+}
+// 兼容旧版本地数据：两条 12-17 补充的在线商品按名称补上 sourceProduct（商品经营维度与在线商品打通的映射键）。
+;(db.shopItems||[]).forEach(si=>{if(si.sourceProduct==null){const pi=products.findIndex(p=>p.name===si.name);if(pi>=0)si.sourceProduct=pi}})
+// 兼容旧版本地数据：补齐模板与尺码表字段；商品模板补引用槽（schema 2）；店铺商品库存统一到 locStocks（旧 sellerStock 迁到绑定仓）
+;(()=>{const seed=seedTemplates();(db.templates||[]).forEach(t=>{const was2=t.schema===2;t.type=t.type||'product';t.status=t.status||'active';t.version=t.version||1;if(!t.scope)t.scope={categoryId:t.categoryId??null,categoryName:t.categoryName||'不限类目',shopIdxs:[]}
+ if(t.type==='product'){t.logisticsTplId=t.logisticsTplId??null;t.pricingTplId=t.pricingTplId??null;t.sizeChartRef=t.sizeChartRef??null
+  // 旧缓存（schema 1）没有引用槽：按 id 从种子恢复引用关系与 SKU 默认成本；用户自建模板只补空槽
+  const sd=seed.find(s=>s.id===t.id&&s.type==='product')
+  if(!was2&&sd){if(!t.title&&sd.title)t.title=sd.title;if(!t.description&&sd.description)t.description=sd.description;if(t.logisticsTplId==null)t.logisticsTplId=sd.logisticsTplId||null;if(t.pricingTplId==null)t.pricingTplId=sd.pricingTplId||null;if(t.sizeChartRef==null)t.sizeChartRef=sd.sizeChartRef?JSON.parse(JSON.stringify(sd.sizeChartRef)):null;if(Array.isArray(t.models)&&Array.isArray(sd.models))t.models.forEach(m=>{const sm=sd.models.find(x=>(x.sku&&x.sku===m.sku)||(x.label&&x.label===m.label));if(sm&&sm.cost&&!m.cost)m.cost=sm.cost})}
+  if(Array.isArray(t.models))t.models.forEach(m=>{if(m.cost==null)m.cost=0})}
+ t.schema=2})})()
+;(db.shopItems||[]).forEach(si=>{const st=stores[si.shopIdx];if(!st)return;const locs=(st.locations&&st.locations.length)?st.locations:['CNZ']
+ ;(si.models||[]).forEach(m=>{
+  if(m.sellerStock!=null){if(!m.locStocks||!Object.keys(m.locStocks).length)m.locStocks={[locs[0]]:+m.sellerStock||0};delete m.sellerStock}
+  if(!m.locStocks||!Object.keys(m.locStocks).length)m.locStocks={[locs[0]]:Math.max(0,(+m.stock||0)-(+m.shopeeStock||0))}
+  m.stock=Object.values(m.locStocks).reduce((a,v)=>a+(+v||0),0)+(+m.shopeeStock||0)
+ })})
+// 发布任务补错误码 / 提交次数（旧任务从失败原因括号里提取错误码）
+// 发布任务补发布人 / 提交次数 / 错误码；旧失败原因里夹带的错误码拆到 errorCode、原因改为人话；缺的种子任务按 id 补入
+;(db.publishTasks||[]).forEach(t=>{t.operator=t.operator||'u1';if(t.attempt==null)t.attempt=1;if(t.errorCode==null){const mm=/[（(]([A-Z][A-Z0-9_]{3,})[）)]/.exec(t.failReason||'');t.errorCode=mm?mm[1]:''}
+ if(t.failReason){t.failReason=t.failReason.replace(/\s*[（(][A-Z][A-Z0-9_]{3,}[）)]\s*/g,'').trim()}
+ if(t.errorCode==='CREATE_PUBLISH_TASK_FAILED'&&/系统繁忙/.test(t.failReason||''))t.failReason='平台系统繁忙，这次发布请求没有被受理'
+ if(t.status==='待核实'&&/待确认|轮询超时/.test(t.failReason||'')){t.failReason='平台还没返回发布结果（查询超时）';t.errorCode=t.errorCode||'RESULT_UNKNOWN'}
+ if(t.status==='失败'&&/必填属性缺失：品牌/.test(t.failReason||''))t.failReason='商品资料缺少必填的品牌，平台拒绝了发布'
+})
+{const has=new Set((db.publishTasks||[]).map(t=>t.taskId));seedPublishTasks().forEach(t=>{if(!has.has(t.taskId))db.publishTasks.push(JSON.parse(JSON.stringify(t)))})}
 if(!Array.isArray(db.sizeCharts))db.sizeCharts=seedSizeCharts()
 if(!db.scSync)db.scSync={}
 if(!db.seq)db.seq={task:2000,item:8820000,model:7120000,global:2000,draft:2000,tpl:100}
@@ -670,4 +1100,44 @@ if(!db.marketing||!Array.isArray(db.marketing.campaigns))db.marketing=seedMarket
 if(!db.ads||!Array.isArray(db.ads.campaigns))db.ads=seedAds()
 if(!db.seq.ad)db.seq.ad=1100
 if(!db.seq.en)db.seq.en=1100
+// 兼容旧缓存：12-18 广告演示数据补齐（新增计划 / 报名 / 流水 / 预置广告操作记录）按 id 去重补入，旧版 15 条流水换成新版连续余额流水
+if(db.ads&&Array.isArray(db.ads.campaigns)){
+ const _sa=seedAds(),_cIds=new Set(db.ads.campaigns.map(c=>c.id))
+ _sa.campaigns.forEach(c=>{if(!_cIds.has(c.id))db.ads.campaigns.push(JSON.parse(JSON.stringify(c)))})
+ db.ads.enrollments=Array.isArray(db.ads.enrollments)?db.ads.enrollments:[]
+ const _eIds=new Set(db.ads.enrollments.map(e=>e.id))
+ _sa.enrollments.forEach(e=>{if(!_eIds.has(e.id))db.ads.enrollments.push(JSON.parse(JSON.stringify(e)))})
+ if(!Array.isArray(db.ads.ledger)||db.ads.ledger.length<=15)db.ads.ledger=JSON.parse(JSON.stringify(_sa.ledger))
+ ;(db.ads.accounts||[]).forEach(a=>{if(a.shop===4&&!a.atuSalesRate)a.atuSalesRate=3})
+}
+// 兼容旧缓存：12-18 木棉贸易新增跨境店（木棉优选·马来店 9 / 菲律宾店 10）——移除误挂到蓝鲸跨境橙光优选店的 8802002，补入新店商品与发布结果，并修正 G1003 的 PH 目标归属
+{
+ if(Array.isArray(db.shopItems)){
+  const _old=db.shopItems.findIndex(si=>si.itemId===8802002);if(_old>=0)db.shopItems.splice(_old,1)
+  seedShopItems().filter(si=>si.itemId>=8811001&&si.itemId<=8812002).forEach(si=>{if(!db.shopItems.some(x=>x.itemId===si.itemId))db.shopItems.push(JSON.parse(JSON.stringify(si)))})
+ }
+ const _sd=seedDrafts(),_sD1003=_sd.find(d=>d.id==='D1003'),_sD1012=_sd.find(d=>d.id==='D1012')
+ ;(db.drafts||[]).forEach(d=>{
+  if(d.id==='D1003'&&_sD1003)d.targets=JSON.parse(JSON.stringify(_sD1003.targets))
+  if(d.id==='D1012'&&_sD1012)d.targets=JSON.parse(JSON.stringify(_sD1012.targets))
+ })
+ const _pt=(db.publishTasks||[]).find(t=>t.taskId==='PT1011');if(_pt){_pt.shopIdx=10;_pt.itemId=8812001;_pt.shopRegion='PH'}
+ if(db.ads&&Array.isArray(db.ads.campaigns)){const _ad=db.ads.campaigns.find(c=>c.id==='AD1020');if(_ad&&_ad.shop===1){_ad.shop=10;_ad.items=[8812001];_ad.name='木棉优选·菲律宾店 · 柔光阅读台灯新商品广告';_ad.status='学习期';_ad.learning=true;_ad.startAt='2026-12-14';_ad.createdAt='2026-12-14 10:25';_ad.updatedAt='2026-12-15 09:20';delete _ad.note}}
+ if(db.ads&&Array.isArray(db.ads.accounts)){const _sa=seedAds();_sa.accounts.forEach(a=>{if(!db.ads.accounts.some(x=>x.shop===a.shop))db.ads.accounts.push(JSON.parse(JSON.stringify(a)))})}
+}
+if(Array.isArray(db.log)){const _lg=new Set(db.log.map(t=>t.time+'|'+t.shop+'|'+t.name));seedLog().forEach(t=>{if(/广告/.test(t.name)&&!_lg.has(t.time+'|'+t.shop+'|'+t.name))db.log.push(JSON.parse(JSON.stringify(t)))})}
+if(!db.finance||typeof db.finance!=='object')db.finance=seedFinance()
+if(!db.finance.recon)db.finance.recon={}
+if(!Array.isArray(db.finance.statements))db.finance.statements=[]
+if(!db.finance.seq)db.finance.seq={st:1000}
+// 兼容旧版本地数据：12-17 第二批为新店铺补的广告计划 / 钱包流水 / 营销活动（按 id 去重合并），并抬高营销序号避免新建时撞号
+{
+ const addById=(arr,seed)=>{if(!Array.isArray(arr))return seed.slice();const has=new Set(arr.map(x=>x.id));seed.forEach(x=>{if(!has.has(x.id))arr.push(x)});return arr}
+ const sa=seedAds(),sm=seedMarketing()
+ if(db.ads&&Array.isArray(db.ads.campaigns))db.ads.campaigns=addById(db.ads.campaigns,sa.campaigns)
+ if(db.ads&&Array.isArray(db.ads.ledger)){const k=x=>x.time+'|'+x.shop+'|'+x.type;const has=new Set(db.ads.ledger.map(k));sa.ledger.forEach(x=>{if(!has.has(k(x)))db.ads.ledger.push(x)})}
+ if(db.marketing){Object.keys(sm).forEach(f=>{if(f!=='seq'&&Array.isArray(sm[f]))db.marketing[f]=addById(db.marketing[f],sm[f])})
+  if(Array.isArray(db.marketing.strategies))db.marketing.strategies.forEach(x=>{if(x.pricingTplId===undefined){const sd=sm.strategies.find(y=>y.id===x.id);x.pricingTplId=sd&&sd.pricingTplId||''}})
+  if(db.marketing.seq)Object.keys(sm.seq).forEach(k=>{db.marketing.seq[k]=Math.max(db.marketing.seq[k]||0,sm.seq[k])})}
+}
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(db))}catch(_){try{if(typeof notify==='function')notify('本地存储空间不足，本次改动仅保留在当前页面，请导出或清理浏览器本地数据')}catch(__){}}}

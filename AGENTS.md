@@ -1,0 +1,65 @@
+# 项目规则（AGENTS.md）· Tengo · Shopee 工作台 Demo
+
+> 本文件是本项目所有开发的硬性规则（人类与 AI 助手都必须遵守）。规则只有一处来源：**只改 AGENTS.md**。
+
+## 0. 项目定位
+
+- Tengo · Shopee 跨店运营工作台 —— **Shopee Open Platform 官方 API 口径 + Tengo 自研功能**（多店统一操作、经营看板与分析、经营诊断、财务对账、内容运营、AI 辅助）的纯静态 HTML / JS 交互原型，用于给商家与合作方演示产品形态与业务口径。
+- 浏览器直接打开 `index.html` 即可运行：**无构建、无 npm 依赖、无外部请求**；数据为本地虚构示例，存 `localStorage['tengo.shopee.v17']`（操作人 `tengo.user`），演示基准日 2026-12-16。
+- Demo 很重要：它代表 Tengo 对 Shopee 业务的理解，宁可少一个模块，不要多一个错误口径或假接口。质量按正式产品对待。
+
+当前数据快照（改动数据种子时同步更新这里）：11 家店铺（已升级 CNSC ×6（含 1 家 PFF-3PF 泰国暮光生活馆 1 店 2 仓；木棉贸易另有马来「木棉优选·马来店」/ 菲律宾「木棉优选·菲律宾店」两家已升级单仓店）、未升级 3PF 非 PFF ×1、SIP 主店 ×1 / 附属店 ×1、本土店 ×1、未升级待授权 ×1）；**Shopee 模块（`scoped()`）统一只含 10 家已授权店铺，待授权店不进入任何统计 / 筛选 / 列表，仅在「公共/平台店铺」显示并可模拟授权**· 13 款选品商品 · 28 条在售店铺商品 · 36 条广告计划（9 种类型全覆盖 · 10 家已授权店铺各 ≥2 个 · 投放中 20 / 学习期 6 / 已暂停 6 / 已结束 4）· 20 个平台活动 · 51 条平台活动报名 · 14 条批量策略（ST3001–ST3014：含 4 条指定 SKU 限定商品；运行中 6 / 已暂停 6 / 已完成 2，seq.st=3120）· 62 条广告账户流水 · 56 条店铺营销活动（折扣 7 / 秒杀 7 / 套装 7 / 加购 7 / 优惠券 8 / 关注礼 6 / 精选 6 / 店铺分类 8）· 3 个角色（u1 管理员 / u2 运营 / u3 只读）· 43 个路由。
+
+商品管理数据口径（第 6 轮）：模板 7 份 = 商品模板 3（`TPL1` 引用物流 `TPL4` + 定价 `TPL6`；`TPL2` 引用 `TPL5` + `TPL7` + 平台尺码表 `SC1002`；`TPL3` 含颜色规格 + `TPL4` + `TPL6`，`schema:2`）+ 物流 2 + 定价 2，商品模板只存引用槽（`logisticsTplId` / `pricingTplId` / `sizeChartRef`）不存副本；店铺商品库存统一 `locStocks:{仓:数量}` + `shopeeStock`（无 `sellerStock`，`stock = ΣlocStocks + shopeeStock`）；草稿 / 模板 SKU 行含 `cost` 采购成本（CNY）；发布任务 12 条含 `operator` 发布人、`attempt` 提交次数、`errorCode` 错误码（`failReason` 只存用户看得懂的原因，错误码仅存 `errorCode`，不进原因文案；`PT1012` 为第 1 步创建全球商品失败的样本，`PT1006`/`PT1010` 为第 2 步失败且 `global_item_id` 已保留的样本）。
+
+文件分工：`index.html`（入口 + 资源版本号）· `data.js`（种子数据、店铺/商品、`dayData`/`report`/`scoped`、旧缓存兼容）· `dashboard.js`（经营看板）· `operations.js`（经营分析/诊断/待办/流量）· `business.js`（商品：采集箱 / 在线商品 / 发布记录 / 模板管理）· `marketing.js`（活动营销）· `ads.js`（广告投放）· `studio.js` + `studio-art.js`（内容运营）· `orders.js` + `order-desk.js`（订单）· `finance.js`（财务）· `affiliate.js`（联盟营销）· `workspace.js`（公共工作台/工作空间/模型接入）· `app.js`（路由、侧栏、事件、**角色权限拦截**）· `README.md`（功能说明 + 每轮变更记录）。
+
+## 1. 工作区必须干净整洁
+
+1. **项目目录只放源码与文档**：`*.js`、`*.css`、`index.html`、`README.md`、`Lucide-LICENSE.txt`、`AGENTS.md`、`CLAUDE.md`、`.git/`。除此之外不应出现任何新文件或子目录。
+2. **一切临时文件放 `/tmp`**：探针 HTML、回归脚本、项目副本、Chrome profile 统一放 `/tmp/tengo-review/`（或 `/tmp/tengo-*`），任务收尾必须 `rm -rf` 删除，不留在项目内，也不留在用户目录。
+3. **禁止在项目里遗留**：`qa/` 目录、测试/探针脚本、审计报告、截图（`*.png/jpg`）、日志、备份（`*.bak`、`*~`、`copy`）、导出 CSV、`node_modules`、`.DS_Store`、spike/临时草稿。验证用的页面一定是 `/tmp` 里的副本，不是项目本身。
+4. 改文件用精准替换（Edit），不要在项目里反复生成整份副本。
+5. 不删除、不移动用户自己的文件；`git status` 里未跟踪的业务源码模块（`ads.js` 等）是正式源码，不是垃圾。
+6. **收尾自检**：`ls -la` + `git status --short` 确认没有多余文件、没有临时目录残留，再回复用户。
+
+## 2. 代码干净、可维护、符合开发规范
+
+1. **技术形态**：纯原生 ES 全局脚本，按 `index.html` 顺序加载；无 `import/export`、无框架、无构建步骤。新增文件必须加到 `index.html` 并在 README 文件分工里登记。
+2. **版本号必 bump**：改动任何 css/js 后，`index.html` 里该文件的 `?v=YYYYMMDD-N` 必须递增（只 bump 改动的文件），防止浏览器缓存旧脚本。
+3. **每次修改都要自检**：`node --check <改动的 js>`；用无头 Chrome 对 `/tmp` 副本跑回归探针（见第 3.6 条），通过后再算完成。
+4. **复用现有设施，不另起炉灶**：`esc()`（所有拼进 HTML 的数据必须转义）、`fmtCur` / `money` / `pct` / `date` / `number`、`$()`、`notify()`、`modal()`、`save()`、`log()`、`link()` / `btn()` / `opButton()` / `adBtn()` 等；按钮、卡片、表格、筛选条沿用现有 class 与组件函数。
+5. **命名与风格跟随邻代码**：camelCase 函数、UPPER_SNAKE 常量、数据字段用短名（`shopIdx`、`itemId`、`status`）；函数短小、单一职责，不复制粘贴出第二份同样的逻辑。
+6. **不留脏东西**：不提交调试 `console.log`、注释掉的死代码、未使用的变量/函数、`TODO` 占位；注释只写"为什么"，不复述代码。
+7. **数据只有一份来源**：派生数据一律由同源函数计算（`dayData()`、`report()`、`adDailyAgg()` / `adShopDay()`、`shopPipeline()`、`eligibleTargets()`、`draftErrors()`、`diagnostics()` 等），不硬编码另一套数字；金额保留 2 位小数并做 0 分母保护，空值显示 `—`，不出现 `NaN` / `undefined` / `Infinity`。
+8. **角色权限必须同步**：新增任何按钮/操作，都要确认在 `app.js` 的角色拦截规则里归属正确（只读白名单 `RO_ACTS` / `RO_OPS` / `RO_AMS`，写操作关键词 `MUT_TEXT`；运营禁用项 `OPS_MUT` / `OPS_MUT_TXT` 及授权、`wsReset` 等）；若影响权限矩阵 `ROLE_MATRIX` 一起更新。
+9. **旧缓存兼容**：改动种子数据或数据结构，必须在 `data.js` 的旧缓存兼容块里按 id 去重合并 / 补字段 / 抬高序号（避免新建撞号），保证老的 `tengo.shopee.v17` 不清缓存也正常；只有破坏性结构变更才允许 bump 存储键。
+10. **文档同步**：每轮改动在 `README.md` 追加「第 N 轮（YYYY-MM-DD）」小节，写清改了什么、关键数值、回归结果；功能描述若失效（如旧口径"6 家店铺""`shop_id_list`"）一起修正。
+
+## 3. 场景与问题考虑要全面（Shopee API + 自研功能）
+
+1. **API 口径以 Shopee Open Platform 官方为准**，字段、接口名、层级、限制不猜不编；不确定就写明"待核对"，不要写进 Demo 当事实。
+   - **merchant 级 ≠ shop 级**：`global_product.*`（`add_global_item`、`create_publish_task`、`get_publish_task_result`、`get_publishable_shop`、`get_published_list`）是 merchant 级；`product.*`（`add_item` / `update_item` / `update_stock` 等）是 shop 级。
+   - `create_publish_task` 是**单店一次**：请求 `global_item_id` + `shop_id` + `shop_region`，返回 `publish_task_id`，再 `get_publish_task_result` 轮询到各店 `item_id`。多店勾选是 Tengo 一键发起、后端按店拆子任务；**不是**接口参数 `shop_id_list`。
+   - 同站点限 1 家店铺（除非另建一份全球商品）；`get_publishable_shop` 不返回 SIP 附属店，SIP 主店发布成功后平台自动同步附属店。
+   - 营销（shop 级 Open API）、广告 `v2.ads.*`、联盟 AMS、财务（`get_escrow_detail` / `get_payout_detail` / `get_wallet_transaction_list`）等按各自官方文档口径建模；只在卖家中心有、Open API 未开放的入口要明确标注。
+2. **店铺形态一个都不能漏**：已升级 CNSC（global 链路，merchant + shop 双令牌）· 未升级 CNSC（product 链路）· SIP 主店 / 附属店（`sip`、`sipMain`）· 本土店 · 3PF 与 PFF-3PF（`fulfill: 'Pure - 3PF Shop'` / `'PFF - 3PF Shop'`，库存分卖家库存 + 本地仓）· 待授权（`db.disabled`，不进入 `scoped()` 数据范围，不可发、不可投、不可报名，只在公共/平台店铺显示授权入口）。顶部「主体 / 市场 / 店铺」范围切换后每个页面都要给出合理结果。
+3. **异步与失败要分清**：成功 / 失败 / 超时 / 待核实（RESULT_UNKNOWN）是四种状态；超时先"重新查询结果"，确认失败才"重新发布"，不重跑已成功的店；发布/重试都按店拆到「发布任务」与「发布记录」，每店一条记录。
+4. **跨模块口径一致**：看板广告花费 = 广告投放模块（同源 `adDailyAgg`）；看板成交 / 订单 / 退款 / 利润与订单中心、财务同源；金额叫「订单结算金额（含待结算）」，不要写成「预计结算总额」。新增数据后要验等式两边严格相等。
+5. **样本覆盖要成套**：新增店铺 / 商品 / 活动时，要同时补齐：在售店铺商品、额度、广告账户与广告计划、店铺营销（折扣 / 秒杀 / 优惠券 / 套装 / 加购 / 关注礼 / 精选 / 店铺分类）、平台活动报名、诊断与待办种子、内容运营行、权限与筛选可见性。待授权店保留"未开通 / 禁用"作为对照，不硬塞数据。
+6. **每次改动必须回归**（探针在 `/tmp/tengo-review`，结束删除）：
+   - 3 个角色（u1 管理员 / u2 运营 / u3 只读）× 全部路由渲染，`#page` innerHTML 不出现 `NaN` / `undefined` / `Infinity`，不抛异常；
+   - 管理员逐页点击 `button[data-act]` / `data-op` / `data-studio` / `data-ams` 与弹窗按钮，0 异常（注意避开 `wsResetDo`，会刷新页面）；
+   - 关键等式：看板广告花费 = 广告投放模块（14 天合计）；
+   - 模拟旧缓存加载（去掉新种子 / 只留 6 店数据）不报错、自动补齐；
+   - 新改动的角色拦截口径实测（只读 / 运营被拦，管理员通过）。
+
+## 4. 交付前自检清单
+
+- [ ] `node --check` 所有改动的 JS 通过
+- [ ] 无头 Chrome 回归通过（3 角色 × 全路由 0 异常、点击 0 异常、关键等式相等）
+- [ ] `index.html` 中改动文件的 `?v=` 已 bump
+- [ ] 旧缓存兼容已处理（如果改了数据 / 结构 / 种子）
+- [ ] 角色权限拦截已核对（如果新增了操作）
+- [ ] `README.md` 已追加本轮记录
+- [ ] 项目目录 `ls -la` 只有源码与文档，`git status --short` 只有预期改动，`/tmp/tengo-*` 已清理
