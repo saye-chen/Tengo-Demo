@@ -3078,7 +3078,7 @@ dialog .adPolSearch button{height:32px;padding:0 12px;margin:0;font-size:12.5px;
 .adPolTbl td:nth-child(2){white-space:nowrap}
 .adPolTbl td:nth-child(3){white-space:nowrap}
 .adPolTbl td:nth-child(4){min-width:210px}
-.adPolTbl td:nth-child(5){min-width:132px;color:#4b5470;white-space:nowrap}
+.adPolTbl td:nth-child(5){min-width:136px;color:#4b5470;white-space:normal;line-height:1.55}
 .adPolTbl td:nth-child(6){min-width:118px;white-space:nowrap;color:#4b5470;font-variant-numeric:tabular-nums}
 .adPolCell{display:flex;gap:5px;line-height:1.5}
 .adPolCell small{flex:0 0 28px;color:#8a92a8;font-size:11.5px;padding-top:1px}
@@ -3122,3 +3122,12 @@ dialog .adPolExSum b{color:#2c3650;font-size:13px}
 .adPolExStat small{display:block;font-size:11px;color:#8a93a8}
 .adPolExItem .adPolRowOps{flex:0 0 auto;min-width:0;flex-wrap:nowrap}
 @media (max-width:1100px){.adScopeHint{display:none}.adPolExItem{flex-wrap:wrap}}
+
+/* v4.2 策略适用范围：商品维度选择器 */
+dialog .adPolItemBar{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
+dialog .adPolItemBar input{height:30px!important;width:240px!important;margin:0!important;padding:0 10px!important;border:1px solid #e2e5f0!important;border-radius:8px!important;font-size:12px;background:#fff;box-sizing:border-box}
+dialog .adPolItemBar input:focus{outline:none;border-color:#8f84f2!important;box-shadow:0 0 0 3px #5b4bdb1a}
+.adPolItemSum{font-size:11.5px;color:#5341d4;font-weight:600;white-space:nowrap}
+.adPolItems{max-height:118px;overflow:auto;padding:6px 8px;border:1px solid #e6e9f2;border-radius:10px;background:#fafbfe;gap:4px 14px;align-content:flex-start}
+.adPolItems label.chk{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px}
+.adPolItems label.chk i{font-style:normal;color:#98a0b3;font-size:11px}
