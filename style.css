@@ -3097,3 +3097,28 @@ dialog .adPolSearch button{height:32px;padding:0 12px;margin:0;font-size:12.5px;
 .adPolEmpty p{margin:0 auto 10px;max-width:520px;font-size:12.5px;line-height:1.6}
 .adPolEmpty button{height:30px;padding:0 14px;border-radius:9px;border:1px solid #dcd6ff;background:#f5f3ff;color:#4a3dd0;font-size:12.5px;cursor:pointer}
 @media (max-width:1100px){.adPolKpis{grid-template-columns:repeat(3,1fr)}}
+
+/* v4.1 数据范围条内的策略入口 + 按策略执行弹窗 */
+.adScopeActs{display:inline-flex;align-items:center;gap:6px;margin-left:2px}
+.adScopeBtn{height:34px;padding:0 12px;border-radius:10px;border:1px solid #d9dcf0;background:#fff;color:#3b3a6e;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;transition:all .15s}
+.adScopeBtn:hover{border-color:#a79cf6;color:#4a3fd0;background:#f7f5ff}
+.adScopeBtn.pri{background:linear-gradient(135deg,#6a5cf0,#5341d4);border-color:transparent;color:#fff;box-shadow:0 4px 10px #5b4bdb30}
+.adScopeBtn.pri:hover{filter:brightness(1.06);color:#fff;background:linear-gradient(135deg,#6a5cf0,#5341d4)}
+.adScopeBtn.pri.on{box-shadow:0 0 0 3px #b9b1fa66,0 4px 10px #5b4bdb30}
+dialog .adPolExSum{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0 8px;font-size:12.5px;color:#4b5470}
+dialog .adPolExSum b{color:#2c3650;font-size:13px}
+.adPolExList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.adPolExItem{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #e4e7f1;border-radius:12px;background:#fff}
+.adPolExItem.off{background:#fafbfe;opacity:.72}
+.adPolExMain{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.adPolExMain b{font-size:13px;color:#222b45}
+.adPolExMain small{flex:0 0 100%;font-size:11.5px;color:#7a8299;line-height:1.6}
+.adPolExTag{font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;background:#e7f6ee;color:#1c8a52;white-space:nowrap}
+.adPolExTag.gray{background:#eef0f6;color:#7a8299}
+.adPolExTag.mode{background:#efedff;color:#5341d4}
+.adPolExStat{flex:0 0 auto;text-align:right;line-height:1.35;white-space:nowrap}
+.adPolExStat .hit{font-size:13px;color:#5341d4}
+.adPolExStat .none{font-size:13px;color:#98a0b3}
+.adPolExStat small{display:block;font-size:11px;color:#8a93a8}
+.adPolExItem .adPolRowOps{flex:0 0 auto;min-width:0;flex-wrap:nowrap}
+@media (max-width:1100px){.adScopeHint{display:none}.adPolExItem{flex-wrap:wrap}}
