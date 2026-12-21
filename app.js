@@ -48,6 +48,7 @@ function render(){
  <button class="search" data-action="search" aria-label="搜索菜单">${icon('Search',16)}<span>搜索菜单　⌘ K</span></button><small class="demo">演示数据</small>`
 
  $('#page').innerHTML=content(current)
+ document.body.classList.toggle('ovBig',!!state.ovBig&&current.id==='公共/全球概览')
  const pkChat=document.getElementById('pkChat');if(pkChat)pkChat.scrollTop=pkChat.scrollHeight
  // 表头全选 / 半选态：每个带勾选的表格按 tbody 已勾选比例设置 indeterminate
  document.querySelectorAll('#page thead input[type=checkbox]').forEach(h=>{
@@ -57,6 +58,7 @@ function render(){
   h.indeterminate=on>0&&on<cbs.length
  })
  if(state._qFocus){state._qFocus=false;const qi=document.querySelector('#page input[data-q]');if(qi){qi.focus();try{qi.setSelectionRange(qi.value.length,qi.value.length)}catch(_){}}}
+ if(state._mallFocus){state._mallFocus=false;const mi=document.querySelector('#page input[data-mallq]');if(mi){mi.focus();try{mi.setSelectionRange(mi.value.length,mi.value.length)}catch(_){}}}
  if(state._tplFocus){state._tplFocus=false;const ti=document.querySelector('#page input[data-tplq]');if(ti){ti.focus();try{ti.setSelectionRange(ti.value.length,ti.value.length)}catch(_){}}}
  if(state._adFocus){state._adFocus=false;const ai=document.querySelector('#page input[data-adq]');if(ai){ai.focus();try{ai.setSelectionRange(ai.value.length,ai.value.length)}catch(_){}}}
  document.title=current.name+' · Tengo'
@@ -66,10 +68,16 @@ function route(){
  current=routes.find(r=>r.id===(legacyRoutes[hash]||hash))||routes[0]
  gpCtx=null
  state.open=current.group
- state.tab=current.name==='AI 自动化'?'任务中心':(state.pendingTab||'')
+ state.tab=current.name==='AI 自动化'?'自动化概览':(state.pendingTab||'')
  state.pendingTab=''
  if(current.id==='公共/选品市场'&&state.pendingAsk){const ask=state.pendingAsk;state.pendingAsk='';pickAsk(ask)}
  state.page=1
+ // 选品商城：每次进入默认清空筛选（从全球概览「去商城找货 / 去商城看这个站」带条件进入时保留预设）；每页条数跨次保留
+ if(current.id==='公共/选品商城'){
+  if(state._mallPreset)state._mallPreset=false
+  else{state.mallCat='';state.mallQ='';state.mallPlat='';state.mallSite='';state.mallSort='';state.mallOnlyNew=false;state.mallPicked=[];state.mallPage=1}
+ }
+ if(current.id!=='公共/全球概览'){state.ovBig=false;state.ovBigTab=''}
  document.body.classList.remove('mobile')
  render()
  $('nav .active')?.scrollIntoView({block:'nearest'})
@@ -124,13 +132,13 @@ function claim(id){
 }
 // —— 角色权限（软权限 · 本机演示）：管理员全部；运营不可删除 / 授权 / 财务核销；只读仅可查看与导航 ——
 const roleOf=id=>(members.find(m=>m.id===(id||state.user))||members[0]).role||'只读'
-const RO_ACTS=new Set(['adApi','adRule','adDetail','adRoaDetail','adScope','adScopeReset','adClearF','adQClr','adShopGo','adTab','adOptimize','adPage','adPageSize','adSort','api','catClose','catL1','catL2','catOpen','catPick','clearFilter','clearFilters','clearPick','clearTplFilter','creGo','detail','draftHistory','draftSource','fCatL1','fCatL2','fCatOpen','fCatPick','fieldPerm','filter','finApi','finApiTab','finDownload','finExport','finGoShop','finGoStatus','finOrderDetail','finPage','finPayPage','finPayoutDetail','finReconPage','finReconSelAll','finReconSt','finStPreview','finWt','finWtPage','gTab','globalView','goPublishRecords','history','inOnline','logs','more','next','prev','page','scView','siDetail','siTab','taskDetail','tplPreview','tplCalc','tplBack','tplEditCancel','view','viewGlobalTab','viewShopItem','mktStratView','mktCampDetail','mktCampOffers','mktRegDetail','mktGoPending','mktGoTool','mktView','mktPage','mktGdView','mktStatPick','mktNewAny','mktNewPick','mediaTab','mediaOpen','mediaBack','draftCancel','batchClose','batchExport','attrMs','toggleSku','formStepNext','formStepPrev','owMore','siMore','gMore','dMore','draftMore','tkChart','profitBreak','todoPage','schedPage','queuePage','rankPage','layout','week','channel','sort','nav','expand','mtab','mpage','mview','aiOut','aiKwOk','aiMode'])
+const RO_ACTS=new Set(['adApi','adRule','adDetail','adRoaDetail','adScope','adScopeReset','adClearF','adQClr','adShopGo','adTab','adOptimize','adPage','adPageSize','adSort','api','catClose','catL1','catL2','catOpen','catPick','clearFilter','clearFilters','clearPick','clearTplFilter','creGo','detail','draftHistory','draftSource','fCatL1','fCatL2','fCatOpen','fCatPick','fieldPerm','filter','finApi','finApiTab','finDownload','finExport','finGoShop','finGoStatus','finOrderDetail','finPage','finPayPage','finPayoutDetail','finReconPage','finReconSelAll','finReconSt','finStPreview','finWt','finWtPage','gTab','globalView','goPublishRecords','history','inOnline','logs','more','next','prev','page','scView','siDetail','siTab','taskDetail','tplPreview','tplCalc','tplBack','tplEditCancel','view','viewGlobalTab','viewShopItem','mktStratView','mktCampDetail','mktCampOffers','mktRegDetail','mktGoPending','mktGoTool','mktView','mktPage','mktGdView','mktStatPick','mktNewAny','mktNewPick','mediaTab','mediaOpen','mediaBack','draftCancel','batchClose','batchExport','attrMs','toggleSku','formStepNext','formStepPrev','owMore','siMore','gMore','dMore','draftMore','tkChart','profitBreak','todoPage','schedPage','queuePage','rankPage','layout','week','channel','sort','nav','expand','mtab','mpage','mview','aiOut','aiKwOk','aiMode','autoRuleDetail','autoRunDetail','autoGoTab','autoGoPending','autoClearF'])
 const RO_OPS=new Set(['inspect','info','rules','all','jobs','adPlan','adOpt','prodDrill','prodOnline'])
 const RO_AMS=new Set(['api','back','campaignOrders','cancel','chart','day','detail','dim','drill','export','go','history','ledger','next','order','page','pending','pickShop','prev','profile','receipt','reset','scope','search','size','source','statement','tasks','trend','whole','ametric','asort'])
 // 订单模块按钮统一 data-act="ord"，按 data-key 区分读写：详情 / 翻页 / 筛选 / 导出 / 总览分页切换属于只读可用的查看动作
 const ORD_RO=/^(detail|prev|next|filter|reset|metric|jump|definitions|shop|logs|api|ordPg|ordExport|csv|rankPg|rankDim|clearPick)(:|$)/
-const MUT_TEXT=/新建|创建|新增|添加|保存|发布|编辑|修改|删除|移除|提交|确认|撤回|取消|结束|停用|启用|上架|下架|改价|调价|批量|上传|生成|套用|转交|认领|接管|修复|重发|重试|同步|申请|报名|议价|报价|核销|提现|充值|授权|断开|转让|设为|置顶|完成|处理|跟进|指派|邀请|复制|重置|清空|刷新|重算|换绑|设为主图|开通|暂停|恢复|续投|优化|下线|上线|开始|存为|接入|加入|收藏/
-const OPS_MUT=/(Delete|Remove|^finRecon)/, OPS_MUT_TXT=/删除|移除|核销/
+const MUT_TEXT=/新建|创建|新增|添加|保存|发布|编辑|修改|删除|移除|提交|确认|撤回|取消|结束|停用|启用|上架|下架|改价|调价|批量|上传|生成|套用|转交|认领|接管|修复|重发|重试|同步|申请|报名|议价|报价|核销|提现|充值|授权|断开|转让|设为|置顶|完成|处理|跟进|指派|邀请|复制|重置|清空|刷新|重算|换绑|设为主图|开通|暂停|恢复|续投|优化|下线|上线|开始|存为|接入|加入|收藏|执行|同意|驳回|试运行|撤销/
+const OPS_MUT=/(Delete|Remove|^finRecon)/, OPS_MUT_TXT=/删除|移除|核销|同意|驳回/
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,[data-act],[data-op]')
  if(!b)return
@@ -141,7 +149,7 @@ document.addEventListener('click',e=>{
  if(role==='运营'){
   if(d.auth!==undefined||OPS_MUT.test(act)||OPS_MUT_TXT.test(label)||(act==='siBatchDo'&&/删除/.test(label))||d.action==='reset'||act==='wsReset'||act==='wsResetDo')msg='当前角色（运营）无权执行删除 / 店铺授权 / 财务核销 / 重置演示数据操作'
  }else{
-  const viewOnly=RO_ACTS.has(act)||(act==='ord'&&ORD_RO.test(d.key||''))||!!d.adview||(d.op&&(Object.hasOwn(ops,d.op)||RO_OPS.has(d.op)))||d.days||d.metric||d.go||d.group||['toggle','search','close'].includes(d.action)||(d.ams&&RO_AMS.has(d.ams))||d.tab!==undefined
+  const viewOnly=RO_ACTS.has(act)||(act==='ord'&&ORD_RO.test(d.key||''))||!!d.adview||(d.op&&(Object.hasOwn(ops,d.op)||RO_OPS.has(d.op)))||d.days||d.metric||d.go||d.group||['toggle','search','close'].includes(d.action)||(d.ams&&RO_AMS.has(d.ams))||d.tab!==undefined||d.ovbig!==undefined||d.ovbtab!==undefined||d.ovgo!==undefined||d.mallview!==undefined||d.mallask!==undefined||d.mallf!==undefined||d.mallpg!==undefined||d.mallps!==undefined||d.mallclear!==undefined||d.mallgo!==undefined||d.mallsitego!==undefined
   if(!viewOnly||d.confirm||d.mat||d.matdel||d.matdo||d.matnew||d.pick||d.ovask||d.auth!==undefined||(MUT_TEXT.test(label)&&d.tab===undefined&&!RO_ACTS.has(act)&&!(act==='ord'&&ORD_RO.test(d.key||''))&&!(d.ams&&RO_AMS.has(d.ams))))msg='当前角色（只读）仅可查看与导出，写操作已被拦截'
  }
  if(msg){e.preventDefault();e.stopPropagation();notify(msg+(label?'：'+label.split(/\s+/)[0]:''))}
@@ -152,6 +160,9 @@ document.addEventListener('click',e=>{
  if(!button)return
  const d=button.dataset
  if(d.act==='creGo'){state.creKw=((document.getElementById('creKw')||{}).value||'').trim();return render()}
+ if(d.ovbig!==undefined){state.ovBig=!state.ovBig;if(!state.ovBig)state.ovBigTab='';render();return}
+ if(d.ovbtab!==undefined){state.ovBigTab=d.ovbtab;render();return}
+ if(d.ovgo){state.ovBigTab=d.ovgo;state.ovBig=true;render();return}
  if(d.act)return action(d)
  if(d.op)return handleOps(d)
  if(d.go)return go(d.go)
@@ -216,6 +227,29 @@ document.addEventListener('click',e=>{
  }
  if(d.ask!==undefined){const ta=document.getElementById('pkInput');if(ta){ta.value=d.ask;ta.focus()}return}
  if(d.ovask){state.pendingAsk=d.ovask;return go('公共/选品市场')}
+ // 选品商城：全球概览带条件进入 / 详情 / 筛选 / 分页 / 批量加入
+ if(d.mallgo!==undefined){state.mallCat=d.mallgo;state.mallPage=1;state._mallPreset=true;return go('公共/选品商城')}
+ if(d.mallsitego!==undefined){state.mallSite=d.mallsitego;state.mallPage=1;state._mallPreset=true;return go('公共/选品商城')}
+ if(d.mallview!==undefined)return mallDetail(+d.mallview)
+ if(d.mallask!==undefined){const p=products[+d.mallask];dialog.close();if(p){state.pendingAsk=p.category+' 采购价 ≤ ¥'+p.cost;return go('公共/选品市场')}return}
+ if(d.mallf!==undefined){
+  if(d.mallf==='clear'){state.mallCat='';state.mallQ='';state.mallPlat='';state.mallSite='';state.mallSort='';state.mallOnlyNew=false;state.mallPicked=[]}
+  else state.mallCat=state.mallCat===d.mallf?'':d.mallf
+  state.mallPage=1;return render()
+ }
+ if(d.mallpg!==undefined){state.mallPage=Math.max(1,+d.mallpg||1);return render()}
+ if(d.mallps!==undefined){state.mallPs=+d.mallps||12;state.mallPage=1;return render()}
+ if(d.mallclear!==undefined){state.mallPicked=[];return render()}
+ if(d.malladdone!==undefined){
+  const pi=+d.malladdone,p=products[pi]
+  if(p&&matAdd(pi,'商城选中','选品商城 · '+p.name))notify('已加入素材库（来源：商城选中）');else notify('该货源已在素材库中')
+  dialog.close();return render()
+ }
+ if(d.malladd!==undefined){
+  const ids=(state.mallPicked||[]).slice();let ok=0,skip=0
+  ids.forEach(pi=>{const p=products[pi];if(!p)return;if(matAdd(pi,'商城选中','选品商城 · '+p.name))ok++;else skip++})
+  state.mallPicked=[];save();notify('已加入素材库 '+ok+' 款'+(skip?'，跳过已在库 '+skip+' 款':''));return render()
+ }
  if(d.pick){
   if(d.pick==='clear'){db.pickAi={msgs:[]};save();return render()}
   if(d.pick==='send'){
@@ -265,6 +299,15 @@ document.addEventListener('input',e=>{
  const v=e.target.value;clearTimeout(qTimer)
  qTimer=setTimeout(()=>{if(state.q===v)return;state.q=v;state.page=1;state._qFocus=true;render()},180)
 })
+// 选品商城搜索：与 data-q 同款防抖 / 输入法组合处理，但写入独立的 state.mallQ（不与素材库的 state.q 串）
+let mqTimer=null,mqComposing=false
+document.addEventListener('compositionstart',e=>{if(e.target.matches&&e.target.matches('input[data-mallq]'))mqComposing=true})
+document.addEventListener('compositionend',e=>{if(!e.target.matches||!e.target.matches('input[data-mallq]'))return;mqComposing=false;clearTimeout(mqTimer);const v=e.target.value;mqTimer=setTimeout(()=>{state.mallQ=v;state.mallPage=1;state._mallFocus=true;render()},60)})
+document.addEventListener('input',e=>{
+ if(!e.target.matches||!e.target.matches('input[data-mallq]')||mqComposing||e.isComposing)return
+ const v=e.target.value;clearTimeout(mqTimer)
+ mqTimer=setTimeout(()=>{if((state.mallQ||'')===v)return;state.mallQ=v;state.mallPage=1;state._mallFocus=true;render()},180)
+})
 // 模板管理：搜索（独立于采集箱的 state.q）与定价模板试算
 document.addEventListener('input',e=>{
  const el=e.target;if(!el.dataset)return
@@ -273,6 +316,18 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
  if(e.target.id==='fileInput')return handleUpload(e.target.files)
+ // 选品商城：勾选对比 / 平台 / 站点视角 / 排序 / 只看未入库（筛选属于查看动作，只读可用；勾选对比会改变批量选中集，只读拦截）
+ const md=e.target.dataset||{}
+ if(md.mallsel!==undefined){
+  if(roleOf()==='只读'){e.target.checked=!e.target.checked;notify('当前角色（只读）仅可查看与导出，写操作已被拦截：对比勾选');return}
+  const pi=+md.mallsel;state.mallPicked=Array.isArray(state.mallPicked)?state.mallPicked:[]
+  if(e.target.checked){if(!state.mallPicked.includes(pi))state.mallPicked.push(pi)}else state.mallPicked=state.mallPicked.filter(x=>x!==pi)
+  return render()
+ }
+ if(md.mallplat!==undefined){state.mallPlat=e.target.value;state.mallPage=1;return render()}
+ if(md.mallsite!==undefined){state.mallSite=e.target.value;state.mallPage=1;return render()}
+ if(md.mallsort!==undefined){state.mallSort=e.target.value;state.mallPage=1;return render()}
+ if(md.mallonlynew!==undefined){state.mallOnlyNew=e.target.checked;state.mallPage=1;return render()}
  const pick=e.target.dataset.pick
  if(pick){if(e.target.checked)picked.add(pick);else picked.delete(pick);return render()}
  if(e.target.dataset.pickall){currentPageDraftIds.forEach(id=>e.target.checked?picked.add(id):picked.delete(id));return render()}
@@ -351,7 +406,7 @@ document.addEventListener('keydown',e=>{
 })
 document.addEventListener('keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();search()}
- if(e.key==='Escape')document.body.classList.remove('mobile')
+ if(e.key==='Escape'){document.body.classList.remove('mobile');if(state.ovBig&&!dialog.open){state.ovBig=false;state.ovBigTab='';render()}}
 })
 window.addEventListener('hashchange',route)
 route()

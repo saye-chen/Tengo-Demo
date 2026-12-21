@@ -47,22 +47,56 @@ Object.assign(stores[7],{itemLimit:400,reservedStock:120})
 Object.assign(stores[8],{itemLimit:300,reservedStock:0})
 Object.assign(stores[9],{itemLimit:350,reservedStock:0})
 Object.assign(stores[10],{itemLimit:350,reservedStock:0})
+// 选品货源池（36 款 · 9 类目各 4 款）：公共工作台「选品市场 / 选品商城 / 素材库 / 素材创作 / 认领」共用同一份货源。
+// 第 9 个元素是选品商城货源字段：供应商 / 发货地 / 起订量 / 发货时效(h) / 评分 / 月销 / 认证 / 规格 / 阶梯价(首档=采购价) / 上架日 / 角标；
+// 老 13 款建议零售维持 cost×2.2（下标 0–12 不变，素材库与草稿 sourceProduct 均按此引用），新增 23 款按 1.9–3.3 倍率定价，
+// 让毛利率在 47%–69% 之间有区分度，商城的「按毛利率排序」才有意义。
 const products=[
- ['Headphones','云感无线降噪耳机','数码音频',68,2.6,'img_ear_1','1688','https://detail.1688.com/offer/7001001.html'],
- ['Keyboard','便携折叠蓝牙键盘','电脑配件',36,2.4,'img_key_1','1688','https://detail.1688.com/offer/7001002.html'],
- ['Watch','轻量运动智能手表','智能穿戴',52,2.8,'img_watch_1','TikTok Shop','https://shop.tiktok.com/view/product/7001003'],
- ['Backpack','城市通勤双肩背包','户外箱包',39,2.3,'img_bag_1','1688','https://detail.1688.com/offer/7001004.html'],
- ['Lamp','柔光阅读台灯','家居照明',24,3.0,'img_lamp_1','淘宝','https://item.taobao.com/item.htm?id=7001005'],
- ['Camera','复古便携数码相机','摄影器材',106,2.5,'img_cam_1','1688','https://detail.1688.com/offer/7001006.html'],
- ['Box','POD 定制保温杯','家居厨房',22,2.2,'art_cup_1','1688','https://detail.1688.com/offer/7001007.html'],
- ['Box','便携蓝牙音箱','数码音频',18,2.6,'img_speaker_1','1688','https://detail.1688.com/offer/7001008.html'],
- ['Box','20000mAh 移动电源','手机配件',42,2.4,'img_power_1','TikTok Shop','https://shop.tiktok.com/view/product/7001009'],
- ['Box','法式碎花连衣裙','女装服饰',58,2.8,'img_dress_1','1688','https://detail.1688.com/offer/7001010.html'],
- ['Box','纯棉圆领女士T恤','女装服饰',22,2.6,'img_tshirt_1','1688','https://detail.1688.com/offer/7001011.html'],
- ['Box','磁吸无线充电宝 10000mAh','手机配件',42,2.4,'img_power_1','TikTok Shop','https://shop.tiktok.com/view/product/7001012'],
- ['Box','氮化镓快充充电器 65W','手机配件',28,2.5,'img_power_1','1688','https://detail.1688.com/offer/7001013.html']
-].map(([icon,name,category,cost,k,cover,platform,sourceUrl],i)=>({icon,name,category,cost,k,cover,platform,sourceUrl,i,gprice:Math.round(cost*2.2)}))
-// 商品级经营漏斗画像（演示模拟，按 products 下标）：ctr=点击率基准，arrive=点击→访客到达率，tilt=访客获取倾向（越大越费流量、转化越低），cart=加购率
+ ['Headphones','云感无线降噪耳机','数码音频',68,2.6,'img_ear_1','1688','https://detail.1688.com/offer/7001001.html',{supplier:'深圳市声越数码科技',supLoc:'广东 深圳',moq:10,shipHours:48,rating:4.8,monthSales:'2,300+',certs:['CE','RoHS'],specs:[{name:'颜色',options:['曜石黑','云雾白']}],tiers:[[1,68],[100,64],[500,59]],listedAt:'2026-09-12',badge:'热销'}],
+ ['Keyboard','便携折叠蓝牙键盘','电脑配件',36,2.4,'img_key_1','1688','https://detail.1688.com/offer/7001002.html',{supplier:'深圳市芯动智能科技',supLoc:'广东 深圳',moq:10,shipHours:48,rating:4.7,monthSales:'1,600+',certs:['CE','FCC','RoHS'],specs:[{name:'颜色',options:['深空灰','银白']}],tiers:[[1,36],[100,34],[500,31]],listedAt:'2026-09-20',badge:'热销'}],
+ ['Watch','轻量运动智能手表','智能穿戴',52,2.8,'img_watch_1','TikTok Shop','https://shop.tiktok.com/view/product/7001003',{supplier:'深圳市芯动智能科技',supLoc:'广东 深圳',moq:10,shipHours:48,rating:4.6,monthSales:'1,800+',certs:['CE','RoHS'],specs:[{name:'颜色',options:['午夜黑','雾银']}],tiers:[[1,52],[100,49],[500,45]],listedAt:'2026-10-08',badge:'新品'}],
+ ['Backpack','城市通勤双肩背包','户外箱包',39,2.3,'img_bag_1','1688','https://detail.1688.com/offer/7001004.html',{supplier:'厦门鹭岛箱包制造',supLoc:'福建 厦门',moq:10,shipHours:48,rating:4.8,monthSales:'2,900+',certs:['SGS','REACH'],specs:[{name:'颜色',options:['黑','藏青','灰']}],tiers:[[1,39],[100,36],[500,33]],listedAt:'2026-09-05',badge:'热销'}],
+ ['Lamp','柔光阅读台灯','家居照明',24,3.0,'img_lamp_1','淘宝','https://item.taobao.com/item.htm?id=7001005',{supplier:'宁波海曙优品家居',supLoc:'浙江 宁波',moq:20,shipHours:48,rating:4.9,monthSales:'3,400+',certs:['CE','RoHS'],specs:[{name:'颜色',options:['象牙白']}],tiers:[[1,24],[200,22],[1000,19.5]],listedAt:'2026-08-18',badge:'热销'}],
+ ['Camera','复古便携数码相机','摄影器材',106,2.5,'img_cam_1','1688','https://detail.1688.com/offer/7001006.html',{supplier:'汕头市澄海影像器材厂',supLoc:'广东 汕头',moq:2,shipHours:72,rating:4.6,monthSales:'480+',certs:['CE','FCC'],specs:[{name:'颜色',options:['黑','银']}],tiers:[[1,106],[50,101],[200,95]],listedAt:'2026-10-25',badge:'低起订'}],
+ ['Box','POD 定制保温杯','家居厨房',22,2.2,'art_cup_1','1688','https://detail.1688.com/offer/7001007.html',{supplier:'义乌市辰光日用品厂',supLoc:'浙江 义乌',moq:50,shipHours:48,rating:4.7,monthSales:'4,200+',certs:['FDA','LFGB'],specs:[{name:'颜色',options:['雾白','墨绿','黑']}],tiers:[[1,22],[500,20],[2000,18]],listedAt:'2026-09-28',badge:'热销'}],
+ ['Box','便携蓝牙音箱','数码音频',18,2.6,'img_speaker_1','1688','https://detail.1688.com/offer/7001008.html',{supplier:'深圳市声越数码科技',supLoc:'广东 深圳',moq:20,shipHours:48,rating:4.7,monthSales:'3,100+',certs:['CE','RoHS'],specs:[{name:'颜色',options:['曜石黑','海浪蓝']}],tiers:[[1,18],[200,17],[1000,15.5]],listedAt:'2026-09-30',badge:'热销'}],
+ ['Box','20000mAh 移动电源','手机配件',42,2.4,'img_power_1','TikTok Shop','https://shop.tiktok.com/view/product/7001009',{supplier:'东莞市锐科电子厂',supLoc:'广东 东莞',moq:10,shipHours:48,rating:4.7,monthSales:'2,600+',certs:['CE','FCC','RoHS'],specs:[{name:'容量',options:['20000mAh']}],tiers:[[1,42],[100,40],[500,37]],listedAt:'2026-10-10',badge:'热销'}],
+ ['Box','法式碎花连衣裙','女装服饰',58,2.8,'img_dress_1','1688','https://detail.1688.com/offer/7001010.html',{supplier:'广州锦瑟服饰有限公司',supLoc:'广东 广州',moq:2,shipHours:72,rating:4.6,monthSales:'1,900+',certs:['OEKO-TEX'],specs:[{name:'颜色',options:['米白','藏青']},{name:'尺码',options:['S','M','L']}],tiers:[[1,58],[50,55],[200,51]],listedAt:'2026-11-01',badge:'新品'}],
+ ['Box','纯棉圆领女士T恤','女装服饰',22,2.6,'img_tshirt_1','1688','https://detail.1688.com/offer/7001011.html',{supplier:'杭州余杭织造工坊',supLoc:'浙江 杭州',moq:30,shipHours:48,rating:4.8,monthSales:'5,600+',certs:['OEKO-TEX','CPC'],specs:[{name:'颜色',options:['白色','黑色','麻灰']},{name:'尺码',options:['S','M','L','XL','XXL']}],tiers:[[1,22],[200,20.5],[1000,19]],listedAt:'2026-08-22',badge:'热销'}],
+ ['Box','磁吸无线充电宝 10000mAh','手机配件',42,2.4,'img_power_1','TikTok Shop','https://shop.tiktok.com/view/product/7001012',{supplier:'东莞市锐科电子厂',supLoc:'广东 东莞',moq:10,shipHours:48,rating:4.6,monthSales:'1,400+',certs:['CE','FCC'],specs:[{name:'颜色',options:['星光白','暮光紫']}],tiers:[[1,42],[100,40],[500,37]],listedAt:'2026-10-18',badge:'新品'}],
+ ['Box','氮化镓快充充电器 65W','手机配件',28,2.5,'img_power_1','1688','https://detail.1688.com/offer/7001013.html',{supplier:'东莞市锐科电子厂',supLoc:'广东 东莞',moq:20,shipHours:24,rating:4.8,monthSales:'3,800+',certs:['CE','3C','FCC'],specs:[{name:'插脚',options:['国标','欧标','英标']}],tiers:[[1,28],[200,26],[1000,23.5]],listedAt:'2026-09-15',badge:'热销'}],
+ // 2026-12-21 选品商城扩池：每类目补到 4 款（下标 13–35，仅末尾追加，不动老下标）
+ ['Zap','三合一编织快充数据线 1.2m','手机配件',9,2.8,'img_power_1','1688','https://detail.1688.com/offer/7001014.html',{supplier:'东莞市锐科电子厂',supLoc:'广东 东莞',moq:50,shipHours:24,rating:4.7,monthSales:'5,800+',certs:['CE','RoHS'],specs:[{name:'长度',options:['1m','1.5m','2m']}],tiers:[[1,9],[200,8.2],[1000,7.5]],gprice:29,listedAt:'2026-10-08',badge:'热销'}],
+ ['ShoppingBag','冰丝防晒针织开衫','女装服饰',34,2.6,'img_dress_1','1688','https://detail.1688.com/offer/7001015.html',{supplier:'广州锦瑟服饰有限公司',supLoc:'广东 广州',moq:2,shipHours:48,rating:4.7,monthSales:'3,100+',certs:['OEKO-TEX'],specs:[{name:'颜色',options:['杏色','雾霾蓝','黑色']},{name:'尺码',options:['S','M','L','XL']}],tiers:[[1,34],[100,32],[300,29]],gprice:89,listedAt:'2026-11-02',badge:'新品'}],
+ ['ShoppingBag','高腰显瘦阔腿牛仔裤','女装服饰',46,2.7,'img_model_1','TikTok Shop','https://shop.tiktok.com/view/product/7001016',{supplier:'杭州余杭织造工坊',supLoc:'浙江 杭州',moq:5,shipHours:72,rating:4.6,monthSales:'2,400+',certs:['OEKO-TEX'],specs:[{name:'颜色',options:['浅蓝','深蓝']},{name:'尺码',options:['26','28','30','32']}],tiers:[[1,46],[100,43],[300,39]],gprice:119,listedAt:'2026-09-20',badge:'热销'}],
+ ['Lamp','磁吸感应夜灯 三只装','家居照明',16,3.0,'img_lamp_1','1688','https://detail.1688.com/offer/7001017.html',{supplier:'中山市朗途照明电器',supLoc:'广东 中山',moq:10,shipHours:48,rating:4.8,monthSales:'4,600+',certs:['CE','RoHS'],specs:[{name:'色温',options:['暖光','白光']}],tiers:[[1,16],[100,15],[500,13.5]],gprice:45,listedAt:'2026-08-15',badge:'热销'}],
+ ['Lamp','充电式护眼夹子灯','家居照明',27,2.8,'img_lamp_1','1688','https://detail.1688.com/offer/7001018.html',{supplier:'宁波海曙优品家居',supLoc:'浙江 宁波',moq:5,shipHours:48,rating:4.7,monthSales:'1,800+',certs:['CE','FCC'],specs:[{name:'颜色',options:['象牙白','墨绿']}],tiers:[[1,27],[100,25.5],[500,23]],gprice:79,listedAt:'2026-11-08',badge:'新品'}],
+ ['Lamp','日落氛围落地灯 160cm','家居照明',48,2.9,'img_lamp_1','淘宝','https://item.taobao.com/item.htm?id=7001019',{supplier:'中山市朗途照明电器',supLoc:'广东 中山',moq:2,shipHours:72,rating:4.6,monthSales:'950+',certs:['CE'],specs:[{name:'灯光',options:['三色变光']}],tiers:[[1,48],[50,45],[200,41]],gprice:139,listedAt:'2026-10-19',badge:'低起订'}],
+ ['Headphones','骨传导运动蓝牙耳机','数码音频',59,2.6,'img_ear_1','1688','https://detail.1688.com/offer/7001020.html',{supplier:'深圳市声越数码科技',supLoc:'广东 深圳',moq:10,shipHours:48,rating:4.7,monthSales:'1,600+',certs:['CE','RoHS','FCC'],specs:[{name:'颜色',options:['黑','白']}],tiers:[[1,59],[100,56],[500,51]],gprice:149,listedAt:'2026-11-11',badge:'新品'}],
+ ['Zap','迷你领夹无线麦克风','数码音频',31,2.7,'img_speaker_1','TikTok Shop','https://shop.tiktok.com/view/product/7001021',{supplier:'深圳市声越数码科技',supLoc:'广东 深圳',moq:10,shipHours:48,rating:4.5,monthSales:'2,900+',certs:['CE','FCC'],specs:[{name:'接口',options:['Type-C','Lightning']}],tiers:[[1,31],[100,29],[500,26.5]],gprice:89,listedAt:'2026-10-25',badge:'热销'}],
+ ['Backpack','轻量防泼水旅行收纳包 5 件套','户外箱包',21,2.7,'img_bag_1','1688','https://detail.1688.com/offer/7001022.html',{supplier:'厦门鹭岛箱包制造',supLoc:'福建 厦门',moq:20,shipHours:48,rating:4.8,monthSales:'3,700+',certs:['SGS'],specs:[{name:'组合',options:['5 件套','7 件套']}],tiers:[[1,21],[200,19.8],[1000,18]],gprice:59,listedAt:'2026-09-30',badge:'热销'}],
+ ['Backpack','大容量短途旅行双肩包 35L','户外箱包',44,2.5,'img_bag_1','1688','https://detail.1688.com/offer/7001023.html',{supplier:'厦门鹭岛箱包制造',supLoc:'福建 厦门',moq:10,shipHours:48,rating:4.7,monthSales:'1,200+',certs:['SGS','REACH'],specs:[{name:'颜色',options:['黑','军绿','灰']}],tiers:[[1,44],[100,41],[500,37]],gprice:109,listedAt:'2026-10-12',badge:'新品'}],
+ ['ShoppingBag','斜挎水桶包 小号','户外箱包',29,2.9,'img_bag_1','淘宝','https://item.taobao.com/item.htm?id=7001024',{supplier:'金华市万象潮流饰品',supLoc:'浙江 金华',moq:5,shipHours:72,rating:4.5,monthSales:'860+',certs:[],specs:[{name:'颜色',options:['棕','黑','米白']}],tiers:[[1,29],[100,27],[500,24.5]],gprice:79,listedAt:'2026-11-16',badge:'低起订'}],
+ ['Box','不锈钢真空吸管杯 800ml','家居厨房',19,2.6,'art_cup_1','1688','https://detail.1688.com/offer/7001025.html',{supplier:'佛山市顺德厨匠制品',supLoc:'广东 佛山',moq:20,shipHours:48,rating:4.8,monthSales:'6,200+',certs:['FDA','LFGB'],specs:[{name:'颜色',options:['海盐蓝','奶白','樱粉']}],tiers:[[1,19],[300,18],[1500,16]],gprice:49,listedAt:'2026-08-28',badge:'热销'}],
+ ['Zap','硅胶折叠电热水壶 600ml','家居厨房',38,2.7,'art_cup_1','1688','https://detail.1688.com/offer/7001026.html',{supplier:'义乌市辰光日用品厂',supLoc:'浙江 义乌',moq:10,shipHours:48,rating:4.6,monthSales:'2,100+',certs:['CE','3C'],specs:[{name:'电压',options:['110V','220V']}],tiers:[[1,38],[100,35.5],[500,32]],gprice:99,listedAt:'2026-10-05',badge:'新品'}],
+ ['Box','陶瓷不粘早餐煎锅 24cm','家居厨房',33,2.7,'art_cup_1','1688','https://detail.1688.com/offer/7001027.html',{supplier:'佛山市顺德厨匠制品',supLoc:'广东 佛山',moq:10,shipHours:72,rating:4.7,monthSales:'1,500+',certs:['FDA'],specs:[{name:'颜色',options:['奶油白','牛油果绿']}],tiers:[[1,33],[100,31],[500,28]],gprice:89,listedAt:'2026-09-08'}],
+ ['Watch','蓝牙通话智能手环','智能穿戴',38,2.7,'img_watch_1','1688','https://detail.1688.com/offer/7001028.html',{supplier:'深圳市芯动智能科技',supLoc:'广东 深圳',moq:10,shipHours:48,rating:4.6,monthSales:'3,300+',certs:['CE','RoHS'],specs:[{name:'表带',options:['黑','粉','蓝']}],tiers:[[1,38],[100,36],[500,33]],gprice:99,listedAt:'2026-10-16',badge:'热销'}],
+ ['Watch','儿童防水定位手表','智能穿戴',62,2.4,'img_watch_1','TikTok Shop','https://shop.tiktok.com/view/product/7001029',{supplier:'深圳市芯动智能科技',supLoc:'广东 深圳',moq:5,shipHours:72,rating:4.5,monthSales:'1,100+',certs:['CE','FCC','IP67'],specs:[{name:'颜色',options:['蓝','粉']}],tiers:[[1,62],[50,59],[300,54]],gprice:139,listedAt:'2026-09-25',badge:'新品'}],
+ ['Watch','磁吸表带替换套装','智能穿戴',12,3.1,'img_watch_1','1688','https://detail.1688.com/offer/7001030.html',{supplier:'金华市万象潮流饰品',supLoc:'浙江 金华',moq:20,shipHours:24,rating:4.6,monthSales:'5,000+',certs:[],specs:[{name:'适配尺寸',options:['38/40mm','42/44mm','45/49mm']}],tiers:[[1,12],[500,11],[2000,9.8]],gprice:39,listedAt:'2026-11-01',badge:'热销'}],
+ ['Keyboard','铝合金折叠笔记本支架','电脑配件',26,2.7,'img_key_1','1688','https://detail.1688.com/offer/7001031.html',{supplier:'深圳市芯动智能科技',supLoc:'广东 深圳',moq:10,shipHours:48,rating:4.7,monthSales:'2,700+',certs:['RoHS'],specs:[{name:'颜色',options:['银色','深空灰']}],tiers:[[1,26],[100,24.5],[500,22]],gprice:69,listedAt:'2026-09-18',badge:'热销'}],
+ ['Keyboard','静音无线双模鼠标','电脑配件',22,2.7,'img_key_1','TikTok Shop','https://shop.tiktok.com/view/product/7001032',{supplier:'东莞市锐科电子厂',supLoc:'广东 东莞',moq:10,shipHours:48,rating:4.6,monthSales:'3,900+',certs:['CE','FCC'],specs:[{name:'颜色',options:['白','黑']}],tiers:[[1,22],[100,20.5],[500,18.5]],gprice:59,listedAt:'2026-10-22',badge:'新品'}],
+ ['Zap','七合一 Type-C 扩展坞','电脑配件',49,2.6,'img_power_1','1688','https://detail.1688.com/offer/7001033.html',{supplier:'东莞市锐科电子厂',supLoc:'广东 东莞',moq:5,shipHours:48,rating:4.7,monthSales:'1,300+',certs:['CE','FCC'],specs:[{name:'接口',options:['HDMI + USB3.0×2 + PD']}],tiers:[[1,49],[100,46],[500,42]],gprice:129,listedAt:'2026-11-05',badge:'低起订'}],
+ ['Camera','磁吸补光手机支架','摄影器材',18,2.7,'img_cam_1','1688','https://detail.1688.com/offer/7001034.html',{supplier:'金华市万象潮流饰品',supLoc:'浙江 金华',moq:20,shipHours:24,rating:4.5,monthSales:'4,400+',certs:['CE'],specs:[{name:'颜色',options:['黑','白']}],tiers:[[1,18],[200,17],[1000,15.5]],gprice:49,listedAt:'2026-10-02',badge:'热销'}],
+ ['Camera','手持云台稳定器 三轴','摄影器材',128,2.4,'img_cam_1','TikTok Shop','https://shop.tiktok.com/view/product/7001035',{supplier:'汕头市澄海影像器材厂',supLoc:'广东 汕头',moq:2,shipHours:72,rating:4.6,monthSales:'620+',certs:['CE','FCC'],specs:[{name:'适配',options:['手机','运动相机']}],tiers:[[1,128],[50,122],[200,114]],gprice:299,listedAt:'2026-11-12',badge:'新品'}],
+ ['Zap','便携补光灯棒 30cm','摄影器材',35,2.6,'img_cam_1','1688','https://detail.1688.com/offer/7001036.html',{supplier:'汕头市澄海影像器材厂',supLoc:'广东 汕头',moq:10,shipHours:48,rating:4.7,monthSales:'2,200+',certs:['CE','RoHS'],specs:[{name:'色温',options:['2500K–9000K']}],tiers:[[1,35],[100,33],[500,30]],gprice:89,listedAt:'2026-09-14'}]
+].map(([icon,name,category,cost,k,cover,platform,sourceUrl,mall],i)=>{
+ const m=mall||{}
+ return {icon,name,category,cost,k,cover,platform,sourceUrl,i,gprice:Math.round(cost*2.2),...m,
+  certs:m.certs||[],badge:m.badge||'',
+  specs:m.specs||[{name:'规格',options:['标准款']}],
+  tiers:(m.tiers||[[1,cost]]).map(([qty,price])=>({qty,price}))}
+})
+// 商品级经营漏斗画像（演示模拟，按 products 下标，必须与 products 一一对应）：ctr=点击率基准，arrive=点击→访客到达率，tilt=访客获取倾向（越大越费流量、转化越低），cart=加购率
 const funnelTrait=[
  {ctr:.032,arrive:.72,tilt:.95,cart:.12}, // 0 耳机
  {ctr:.009,arrive:.70,tilt:1.55,cart:.08}, // 1 键盘：点击率低 + 转化偏低
@@ -76,30 +110,84 @@ const funnelTrait=[
  {ctr:.034,arrive:.69,tilt:1.25,cart:.11}, // 9 连衣裙
  {ctr:.043,arrive:.73,tilt:.80,cart:.14}, // 10 T恤
  {ctr:.021,arrive:.70,tilt:2.00,cart:.09}, // 11 充电宝：转化偏低
- {ctr:.030,arrive:.72,tilt:1.00,cart:.12}  // 12 充电器
+ {ctr:.030,arrive:.72,tilt:1.00,cart:.12}, // 12 充电器
+ {ctr:.036,arrive:.74,tilt:.85,cart:.14}, // 13 数据线
+ {ctr:.028,arrive:.71,tilt:1.05,cart:.12}, // 14 开衫
+ {ctr:.022,arrive:.68,tilt:1.25,cart:.10}, // 15 牛仔裤
+ {ctr:.045,arrive:.75,tilt:.60,cart:.16}, // 16 夜灯
+ {ctr:.038,arrive:.73,tilt:.80,cart:.14}, // 17 夹子灯
+ {ctr:.020,arrive:.66,tilt:1.40,cart:.08}, // 18 落地灯
+ {ctr:.026,arrive:.70,tilt:1.25,cart:.10}, // 19 骨传导耳机
+ {ctr:.033,arrive:.72,tilt:.95,cart:.13}, // 20 领夹麦克风
+ {ctr:.042,arrive:.74,tilt:.70,cart:.16}, // 21 收纳包
+ {ctr:.030,arrive:.70,tilt:1.00,cart:.12}, // 22 旅行双肩包
+ {ctr:.034,arrive:.70,tilt:1.15,cart:.11}, // 23 水桶包
+ {ctr:.044,arrive:.75,tilt:.65,cart:.17}, // 24 吸管杯
+ {ctr:.024,arrive:.68,tilt:1.30,cart:.09}, // 25 折叠水壶
+ {ctr:.027,arrive:.70,tilt:1.05,cart:.11}, // 26 煎锅
+ {ctr:.031,arrive:.72,tilt:1.00,cart:.12}, // 27 手环
+ {ctr:.019,arrive:.64,tilt:1.60,cart:.07}, // 28 儿童手表
+ {ctr:.040,arrive:.74,tilt:.75,cart:.15}, // 29 表带
+ {ctr:.032,arrive:.72,tilt:1.05,cart:.12}, // 30 支架
+ {ctr:.025,arrive:.70,tilt:1.10,cart:.10}, // 31 鼠标
+ {ctr:.021,arrive:.66,tilt:1.45,cart:.08}, // 32 扩展坞
+ {ctr:.037,arrive:.73,tilt:.90,cart:.13}, // 33 补光支架
+ {ctr:.016,arrive:.60,tilt:1.75,cart:.06}, // 34 稳定器
+ {ctr:.029,arrive:.71,tilt:1.05,cart:.11}  // 35 补光灯棒
 ]
 // 各渠道的曝光→点击、点击→访客画像（演示模拟）：自然搜索 / 付费广告 / 内容推荐 / 直接访问
 const CH_ARRIVE=[.78,.62,.70,.90],CH_CTR=[.036,.052,.028,.16]
 // 全球概览演示示例数据（外部市场大盘 · 本地虚构样本，不代表任何平台真实数据）；cats 类目名与 products 的 category 对齐，便于「去选品市场问问」直接命中
 const marketOverview={
  updated:'2026-12-15',
+ days:['12-02','12-03','12-04','12-05','12-06','12-07','12-08','12-09','12-10','12-11','12-12','12-13','12-14','12-15'],
+ heatTrend:[72,74,73,76,78,77,80,79,82,83,85,84,86,88],
  sites:[
-  {code:'MY',name:'马来西亚',growth:'+18%',hot:'手机配件 · 家居照明',kw:'power bank / desk lamp',band:'RM 25–80',season:'双 12 · 开斋节（3 月）',ask:'马来站 手机配件 采购价 ≤ ¥45'},
-  {code:'PH',name:'菲律宾',growth:'+24%',hot:'数码音频 · 女装服饰',kw:'wireless earbuds / dress',band:'₱ 199–599',season:'双 12 · 圣诞季',ask:'菲律宾站 耳机 女装 采购价 ≤ ¥60'},
-  {code:'TH',name:'泰国',growth:'+15%',hot:'家居照明 · 家居厨房',kw:'lamps / tumbler',band:'฿ 129–450',season:'泼水节（4 月）· 双 12',ask:'泰国站 台灯 保温杯 采购价 ≤ ¥40'},
-  {code:'SG',name:'新加坡',growth:'+11%',hot:'摄影器材 · 电脑配件',kw:'digital camera / keyboard',band:'S$ 15–60',season:'双 12 · 农历新年',ask:'新加坡站 相机 键盘 采购价 ≤ ¥110'},
-  {code:'VN',name:'越南',growth:'+27%',hot:'女装服饰 · 户外箱包',kw:'t-shirt / backpack',band:'₫ 89k–299k',season:'Tet（1–2 月）· 双 12',ask:'越南站 女装 T恤 背包 采购价 ≤ ¥45'}
+  {code:'MY',name:'马来西亚',growth:'+18%',index:82,orders:46,trend:[70,71,73,72,75,74,77,78,77,79,80,81,80,83],hot:'手机配件 · 家居照明',kw:'power bank / desk lamp',band:'RM 25–80',season:'双 12 · 开斋节（3 月）',ask:'马来站 手机配件 采购价 ≤ ¥45'},
+  {code:'PH',name:'菲律宾',growth:'+24%',index:78,orders:52,trend:[64,65,66,68,67,70,72,71,73,74,76,75,77,79],hot:'数码音频 · 女装服饰',kw:'wireless earbuds / dress',band:'₱ 199–599',season:'双 12 · 圣诞季',ask:'菲律宾站 耳机 女装 采购价 ≤ ¥60'},
+  {code:'TH',name:'泰国',growth:'+15%',index:71,orders:38,trend:[62,61,63,64,63,65,66,68,67,68,69,70,70,72],hot:'家居照明 · 家居厨房',kw:'lamps / tumbler',band:'฿ 129–450',season:'泼水节（4 月）· 双 12',ask:'泰国站 台灯 保温杯 采购价 ≤ ¥40'},
+  {code:'SG',name:'新加坡',growth:'+11%',index:64,orders:21,trend:[56,57,56,58,59,58,60,60,61,62,61,63,63,65],hot:'摄影器材 · 电脑配件',kw:'digital camera / keyboard',band:'S$ 15–60',season:'双 12 · 农历新年',ask:'新加坡站 相机 键盘 采购价 ≤ ¥110'},
+  {code:'VN',name:'越南',growth:'+27%',index:88,orders:61,trend:[66,69,71,70,73,75,77,76,79,81,82,84,86,89],hot:'女装服饰 · 户外箱包',kw:'t-shirt / backpack',band:'₫ 89k–299k',season:'Tet（1–2 月）· 双 12',ask:'越南站 女装 T恤 背包 采购价 ≤ ¥45'}
  ],
+ // share 合计 100；size 为类目市场规模指数（亿元），大屏类目结构占比按 share、加权毛利率按 size×margin 计算
  cats:[
-  {name:'手机配件',heat:94,trend:'↑ 升温',comp:'高',gross:'55%–65%',note:'充电宝、快充头复购高，同质化竞争激烈，靠组合装与认证拉开差异',ask:'手机配件 充电宝 快充 采购价 ≤ ¥45'},
-  {name:'女装服饰',heat:90,trend:'↑ 升温',comp:'中',gross:'60%–70%',note:'T 恤、连衣裙上新快，旺季在双 12 与春节前',ask:'女装服饰 连衣裙 T恤 采购价 ≤ ¥60'},
-  {name:'家居照明',heat:82,trend:'→ 平稳',comp:'低',gross:'65%–72%',note:'台灯客单稳定、退货率低，适合新店起量',ask:'家居照明 台灯 高毛利'},
-  {name:'数码音频',heat:80,trend:'→ 平稳',comp:'高',gross:'50%–58%',note:'耳机、音箱需求稳定，注意 IPX5 防水等卖点表述',ask:'数码音频 耳机 音箱 采购价 ≤ ¥70'},
-  {name:'户外箱包',heat:74,trend:'↑ 升温',comp:'中',gross:'52%–60%',note:'通勤双肩包在越南、菲律宾增长明显',ask:'户外箱包 双肩背包 采购价 ≤ ¥45'},
-  {name:'家居厨房',heat:70,trend:'→ 平稳',comp:'低',gross:'50%–58%',note:'保温杯适合 POD 定制，节日礼品属性强',ask:'家居厨房 保温杯 采购价 ≤ ¥30'},
-  {name:'智能穿戴',heat:66,trend:'↓ 降温',comp:'高',gross:'45%–52%',note:'手表同质化重，新品需要健康监测等明确卖点',ask:'智能穿戴 手表 采购价 ≤ ¥60'},
-  {name:'电脑配件',heat:61,trend:'→ 平稳',comp:'中',gross:'48%–56%',note:'便携键盘、支架属于低退货刚需品类',ask:'电脑配件 键盘 采购价 ≤ ¥40'},
-  {name:'摄影器材',heat:48,trend:'→ 平稳',comp:'低',gross:'54%–62%',note:'复古 CCD 相机小众但客单高，需注意运输时效',ask:'摄影器材 相机 采购价 ≤ ¥110'}
+  {name:'手机配件',heat:94,trend:'↑ 升温',comp:'高',gross:'55%–65%',share:18,size:142,yoy:32,margin:60,note:'充电宝、快充头复购高，同质化竞争激烈，靠组合装与认证拉开差异',ask:'手机配件 充电宝 快充 采购价 ≤ ¥45'},
+  {name:'女装服饰',heat:90,trend:'↑ 升温',comp:'中',gross:'60%–70%',share:17,size:128,yoy:41,margin:65,note:'T 恤、连衣裙上新快，旺季在双 12 与春节前',ask:'女装服饰 连衣裙 T恤 采购价 ≤ ¥60'},
+  {name:'家居照明',heat:82,trend:'→ 平稳',comp:'低',gross:'65%–72%',share:12,size:86,yoy:22,margin:68.5,note:'台灯客单稳定、退货率低，适合新店起量',ask:'家居照明 台灯 高毛利'},
+  {name:'数码音频',heat:80,trend:'→ 平稳',comp:'高',gross:'50%–58%',share:10,size:74,yoy:15,margin:54,note:'耳机、音箱需求稳定，注意 IPX5 防水等卖点表述',ask:'数码音频 耳机 音箱 采购价 ≤ ¥70'},
+  {name:'户外箱包',heat:74,trend:'↑ 升温',comp:'中',gross:'52%–60%',share:10,size:68,yoy:38,margin:56,note:'通勤双肩包在越南、菲律宾增长明显',ask:'户外箱包 双肩背包 采购价 ≤ ¥45'},
+  {name:'家居厨房',heat:70,trend:'→ 平稳',comp:'低',gross:'50%–58%',share:9,size:60,yoy:18,margin:54,note:'保温杯适合 POD 定制，节日礼品属性强',ask:'家居厨房 保温杯 采购价 ≤ ¥30'},
+  {name:'智能穿戴',heat:66,trend:'↓ 降温',comp:'高',gross:'45%–52%',share:8,size:52,yoy:-6,margin:48.5,note:'手表同质化重，新品需要健康监测等明确卖点',ask:'智能穿戴 手表 采购价 ≤ ¥60'},
+  {name:'电脑配件',heat:61,trend:'→ 平稳',comp:'中',gross:'48%–56%',share:8,size:44,yoy:12,margin:52,note:'便携键盘、支架属于低退货刚需品类',ask:'电脑配件 键盘 采购价 ≤ ¥40'},
+  {name:'摄影器材',heat:48,trend:'→ 平稳',comp:'低',gross:'54%–62%',share:8,size:30,yoy:9,margin:58,note:'复古 CCD 相机小众但客单高，需注意运输时效',ask:'摄影器材 相机 采购价 ≤ ¥110'}
+ ],
+ // 多平台经营全貌（演示示例数据，仅用于全球概览；Shopee 数字不在此硬编码，由经营看板同源数据实时汇总）
+ // 每个平台：近 14 天 GMV / 订单 / 广告花费 / 广告成交额 / 退款单 / 预估利润（CNY）与环比增速 %
+ platforms:[
+  {code:'AMZ',name:'Amazon',short:'AMZ',color:'#ff9900',gmv:312480,orders:1106,ads:28650,adSales:74300,refunds:48,profit:74180,growth:18.6,markets:8},
+  {code:'TTS',name:'TikTok Shop',short:'TTS',color:'#25f4ee',gmv:168920,orders:2410,ads:22140,adSales:68500,refunds:142,profit:31620,growth:34.2,markets:7},
+  {code:'TEMU',name:'Temu',short:'TEMU',color:'#fb7701',gmv:96340,orders:3020,ads:6820,adSales:18400,refunds:198,profit:12480,growth:21.5,markets:12},
+  {code:'MELI',name:'Mercado Libre',short:'MELI',color:'#e6c200',gmv:94560,orders:640,ads:5980,adSales:16900,refunds:27,profit:18900,growth:9.8,markets:4},
+  {code:'SHN',name:'SHEIN',short:'SHN',color:'#f472b6',gmv:58270,orders:1320,ads:4310,adSales:9600,refunds:88,profit:9840,growth:15.4,markets:9}
+ ],
+ // 国家 / 地区经营点位（演示示例数据；lon/lat 用于世界地图定位，platform 为该国主力平台，按 geo 合计不超过对应平台总额的样本）
+ geo:[
+  {code:'ID',name:'印尼',lon:113.5,lat:-1.5,gmv:48400,orders:1640,growth:26.1,platform:'SP'},
+  {code:'VN',name:'越南',lon:106.3,lat:16.0,gmv:41180,orders:1250,growth:19.4,platform:'SP'},
+  {code:'TH',name:'泰国',lon:101.0,lat:15.3,gmv:38920,orders:1180,growth:16.8,platform:'SP'},
+  {code:'MY',name:'马来西亚',lon:101.9,lat:3.6,gmv:35640,orders:1090,growth:14.2,platform:'SP'},
+  {code:'PH',name:'菲律宾',lon:121.6,lat:12.6,gmv:30510,orders:960,growth:22.6,platform:'SP'},
+  {code:'SG',name:'新加坡',lon:103.8,lat:1.35,gmv:21400,orders:640,growth:11.3,platform:'SP'},
+  {code:'US',name:'美国',lon:-98.5,lat:39.5,gmv:158300,orders:1720,growth:21.8,platform:'AMZ'},
+  {code:'DE',name:'德国',lon:10.4,lat:51.1,gmv:52400,orders:610,growth:17.2,platform:'AMZ'},
+  {code:'GB',name:'英国',lon:-1.5,lat:53.0,gmv:46800,orders:540,growth:13.5,platform:'AMZ'},
+  {code:'JP',name:'日本',lon:138.2,lat:36.2,gmv:38900,orders:450,growth:9.6,platform:'AMZ'},
+  {code:'BR',name:'巴西',lon:-51.9,lat:-10.5,gmv:53300,orders:520,growth:18.9,platform:'MELI'},
+  {code:'MX',name:'墨西哥',lon:-102.5,lat:23.6,gmv:41260,orders:390,growth:12.4,platform:'MELI'},
+  {code:'AE',name:'阿联酋',lon:54.4,lat:24.3,gmv:28760,orders:510,growth:31.5,platform:'TTS'},
+  {code:'SA',name:'沙特',lon:45.1,lat:24.0,gmv:24320,orders:440,growth:28.7,platform:'TTS'},
+  {code:'FR',name:'法国',lon:2.2,lat:46.6,gmv:26940,orders:310,growth:10.4,platform:'SHN'},
+  {code:'AU',name:'澳大利亚',lon:134.0,lat:-25.5,gmv:19870,orders:230,growth:15.1,platform:'TEMU'}
  ]
 }
 // 演示用类目树（对齐官方 get_category：支持多级层级；类目 ID 为演示值）。
@@ -629,7 +717,54 @@ function seedShopItems(){
   {itemId:8806008,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:7,name:'便携蓝牙音箱（SG 店）',categoryName:'手机与数码 / 音频设备 / 蓝牙音箱',images:['img_speaker_1'],tier:[],status:'在售',
    models:[{modelId:7120013,label:'默认',sku:'SG-SPK-BLK',price:45,stock:35,cost:18}],updatedAt:'2026-12-14 10:10'},
   {itemId:8809005,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:10,name:'纯棉圆领女士T恤（VN 本土款）',categoryName:'女装与服饰 / 女装 / 女士T恤',images:['img_tshirt_1','img_model_1'],tier:['颜色'],status:'在售',
-   models:[{modelId:7120014,label:'白色',sku:'VN-TSHIRT-WHT',price:168000,stock:60,cost:22},{modelId:7120015,label:'黑色',sku:'VN-TSHIRT-BLK',price:168000,stock:40,cost:22}],updatedAt:'2026-12-13 18:05'}
+   models:[{modelId:7120014,label:'白色',sku:'VN-TSHIRT-WHT',price:168000,stock:60,cost:22},{modelId:7120015,label:'黑色',sku:'VN-TSHIRT-BLK',price:168000,stock:40,cost:22}],updatedAt:'2026-12-13 18:05'},
+  // 2026-12-21 选品商城扩池：新增 23 款货源每款至少挂 1 家店在售（origin:'local'，不新增草稿 / 发布任务；商品分析不再出现零曝光行）
+  {itemId:8813001,shopIdx:0,globalItemId:null,origin:'local',sourceProduct:13,name:'三合一编织快充数据线 1.2m',categoryName:'手机与数码 / 手机配件 / 数据线',images:['img_power_1'],tier:[],status:'在售',
+   models:[{modelId:7123001,label:'默认',sku:'MY-CABLE-3IN1',price:17.9,stock:260,locStocks:{CNZ:260},cost:9}],updatedAt:'2026-12-18 10:00'},
+  {itemId:8813002,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:14,name:'冰丝防晒针织开衫',categoryName:'女装与服饰 / 女装 / 女士T恤',images:['img_dress_1'],tier:['颜色'],status:'在售',
+   models:[{modelId:7123002,label:'杏色',sku:'SG-CARDIGAN-AP',price:16.9,stock:45,locStocks:{CNZ:45},cost:34},{modelId:7123003,label:'雾霾蓝',sku:'SG-CARDIGAN-BL',price:16.9,stock:45,locStocks:{CNZ:45},cost:34}],updatedAt:'2026-12-18 10:02'},
+  {itemId:8813003,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:15,name:'高腰显瘦阔腿牛仔裤',categoryName:'女装与服饰 / 女装 / 女士T恤',images:['img_model_1'],tier:['尺码'],status:'在售',
+   models:[{modelId:7123004,label:'28 码',sku:'VN-JEANS-28',price:416500,stock:12,locStocks:{CNZ:12},cost:46},{modelId:7123005,label:'30 码',sku:'VN-JEANS-30',price:416500,stock:12,locStocks:{CNZ:12},cost:46}],updatedAt:'2026-12-18 10:05'},
+  {itemId:8813004,shopIdx:2,globalItemId:null,origin:'local',sourceProduct:16,name:'磁吸感应夜灯 三只装',categoryName:'家居生活 / 灯具照明 / 阅读台灯',images:['img_lamp_1'],tier:[],status:'在售',
+   models:[{modelId:7123006,label:'默认',sku:'TH-NIGHTLIGHT',price:216,stock:140,locStocks:{CNZ:140},cost:16}],updatedAt:'2026-12-18 10:08'},
+  {itemId:8813005,shopIdx:0,globalItemId:null,origin:'local',sourceProduct:17,name:'充电式护眼夹子灯',categoryName:'家居生活 / 灯具照明 / 阅读台灯',images:['img_lamp_1'],tier:[],status:'在售',
+   models:[{modelId:7123007,label:'默认',sku:'MY-CLIPLAMP',price:48.9,stock:70,locStocks:{CNZ:70},cost:27}],updatedAt:'2026-12-18 10:10'},
+  {itemId:8813006,shopIdx:9,globalItemId:null,origin:'local',sourceProduct:18,name:'日落氛围落地灯 160cm',categoryName:'家居生活 / 灯具照明 / 阅读台灯',images:['img_lamp_1'],tier:[],status:'在售',
+   models:[{modelId:7123008,label:'默认',sku:'BM-FLOORLAMP',price:85.9,stock:20,locStocks:{CNZ:20},cost:48}],updatedAt:'2026-12-18 10:12'},
+  {itemId:8813007,shopIdx:1,globalItemId:null,origin:'local',sourceProduct:19,name:'骨传导运动蓝牙耳机',categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',images:['img_ear_1'],tier:['颜色'],status:'在售',
+   models:[{modelId:7123009,label:'黑',sku:'PH-BONE-EAR-BK',price:1192,stock:30,locStocks:{CNZ:30},cost:59},{modelId:7123010,label:'白',sku:'PH-BONE-EAR-WH',price:1192,stock:30,locStocks:{CNZ:30},cost:59}],updatedAt:'2026-12-18 10:15'},
+  {itemId:8813008,shopIdx:4,globalItemId:null,origin:'local',sourceProduct:20,name:'迷你领夹无线麦克风',categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',images:['img_speaker_1'],tier:[],status:'在售',
+   models:[{modelId:7123011,label:'默认',sku:'BK-LAVMIC',price:54.9,stock:85,locStocks:{CNZ:85},cost:31}],updatedAt:'2026-12-18 10:18'},
+  {itemId:8813009,shopIdx:9,globalItemId:null,origin:'local',sourceProduct:21,name:'轻量防泼水旅行收纳包 5 件套',categoryName:'户外运动 / 箱包 / 双肩背包',images:['img_bag_1'],tier:[],status:'在售',
+   models:[{modelId:7123012,label:'默认',sku:'BM-PACKSET',price:35.9,stock:110,locStocks:{CNZ:110},cost:21}],updatedAt:'2026-12-18 10:20'},
+  {itemId:8813010,shopIdx:2,globalItemId:null,origin:'local',sourceProduct:22,name:'大容量短途旅行双肩包 35L',categoryName:'户外运动 / 箱包 / 双肩背包',images:['img_bag_1'],tier:[],status:'在售',
+   models:[{modelId:7123013,label:'默认',sku:'TH-BAG35L',price:519,stock:45,locStocks:{CNZ:45},cost:44}],updatedAt:'2026-12-18 10:22'},
+  {itemId:8813011,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:23,name:'斜挎水桶包 小号',categoryName:'户外运动 / 箱包 / 斜挎包',images:['img_bag_1'],tier:['颜色'],status:'在售',
+   models:[{modelId:7123014,label:'棕',sku:'VN-BUCKET-BR',price:276500,stock:15,locStocks:{CNZ:15},cost:29},{modelId:7123015,label:'黑',sku:'VN-BUCKET-BK',price:276500,stock:15,locStocks:{CNZ:15},cost:29}],updatedAt:'2026-12-18 10:25'},
+  {itemId:8813012,shopIdx:0,globalItemId:null,origin:'local',sourceProduct:24,name:'不锈钢真空吸管杯 800ml',categoryName:'家居生活 / 厨房餐具 / 保温杯',images:['art_cup_1'],tier:[],status:'在售',
+   models:[{modelId:7123016,label:'默认',sku:'MY-CUP800',price:29.9,stock:130,locStocks:{CNZ:130},cost:19}],updatedAt:'2026-12-18 10:28'},
+  {itemId:8813013,shopIdx:1,globalItemId:null,origin:'local',sourceProduct:25,name:'硅胶折叠电热水壶 600ml',categoryName:'家居生活 / 厨房餐具 / 马克杯',images:['art_cup_1'],tier:[],status:'在售',
+   models:[{modelId:7123017,label:'默认',sku:'PH-KETTLE',price:792,stock:55,locStocks:{CNZ:55},cost:38}],updatedAt:'2026-12-18 10:30'},
+  {itemId:8813014,shopIdx:10,globalItemId:null,origin:'local',sourceProduct:26,name:'陶瓷不粘早餐煎锅 24cm',categoryName:'家居生活 / 厨房餐具 / 马克杯',images:['art_cup_1'],tier:[],status:'在售',
+   models:[{modelId:7123018,label:'默认',sku:'BM-PAN24',price:712,stock:40,locStocks:{CNZ:40},cost:33}],updatedAt:'2026-12-18 10:32'},
+  {itemId:8813015,shopIdx:4,globalItemId:null,origin:'local',sourceProduct:27,name:'蓝牙通话智能手环',categoryName:'手机与数码 / 智能穿戴 / 智能手环',images:['img_watch_1'],tier:[],status:'在售',
+   models:[{modelId:7123019,label:'默认',sku:'BK-BAND',price:59.9,stock:95,locStocks:{CNZ:95},cost:38}],updatedAt:'2026-12-18 10:35'},
+  {itemId:8813016,shopIdx:1,globalItemId:null,origin:'local',sourceProduct:28,name:'儿童防水定位手表',categoryName:'手机与数码 / 智能穿戴 / 智能手表',images:['img_watch_1'],tier:[],status:'在售',
+   models:[{modelId:7123020,label:'默认',sku:'PH-KIDWATCH',price:1112,stock:42,locStocks:{CNZ:42},cost:62}],updatedAt:'2026-12-18 10:38'},
+  {itemId:8813017,shopIdx:0,globalItemId:null,origin:'local',sourceProduct:29,name:'磁吸表带替换套装',categoryName:'手机与数码 / 智能穿戴 / 智能手表',images:['img_watch_1'],tier:[],status:'在售',
+   models:[{modelId:7123021,label:'默认',sku:'MY-STRAPSET',price:23.9,stock:180,locStocks:{CNZ:180},cost:12}],updatedAt:'2026-12-18 10:40'},
+  {itemId:8813018,shopIdx:9,globalItemId:null,origin:'local',sourceProduct:30,name:'铝合金折叠笔记本支架',categoryName:'手机与数码 / 电脑外设 / 支架与扩展坞',images:['img_key_1'],tier:[],status:'在售',
+   models:[{modelId:7123022,label:'默认',sku:'BM-LAPTOPSTD',price:42.9,stock:88,locStocks:{CNZ:88},cost:26}],updatedAt:'2026-12-18 10:42'},
+  {itemId:8813019,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:31,name:'静音无线双模鼠标',categoryName:'手机与数码 / 电脑外设 / 键盘鼠标',images:['img_key_1'],tier:[],status:'在售',
+   models:[{modelId:7123023,label:'默认',sku:'SG-MOUSE',price:11.9,stock:64,locStocks:{CNZ:64},cost:22}],updatedAt:'2026-12-18 10:45'},
+  {itemId:8813020,shopIdx:4,globalItemId:null,origin:'local',sourceProduct:32,name:'七合一 Type-C 扩展坞',categoryName:'手机与数码 / 电脑外设 / 支架与扩展坞',images:['img_power_1'],tier:[],status:'在售',
+   models:[{modelId:7123024,label:'默认',sku:'BK-DOCK7',price:79.9,stock:48,locStocks:{CNZ:48},cost:49}],updatedAt:'2026-12-18 10:48'},
+  {itemId:8813021,shopIdx:7,globalItemId:null,origin:'local',sourceProduct:33,name:'磁吸补光手机支架（3PF 本地款）',categoryName:'手机与数码 / 摄影摄像 / 数码相机',images:['img_cam_1'],tier:[],status:'在售',
+   models:[{modelId:7123025,label:'默认',sku:'TH-PHONESTD',price:235,stock:46,locStocks:{CNZ:36},shopeeStock:10,cost:18}],updatedAt:'2026-12-18 10:50'},
+  {itemId:8813022,shopIdx:10,globalItemId:null,origin:'local',sourceProduct:34,name:'手持云台稳定器 三轴',categoryName:'手机与数码 / 摄影摄像 / 数码相机',images:['img_cam_1'],tier:[],status:'在售',
+   models:[{modelId:7123026,label:'默认',sku:'BM-GIMBAL',price:2392,stock:16,locStocks:{CNZ:16},cost:128}],updatedAt:'2026-12-18 10:52'},
+  {itemId:8813023,shopIdx:2,globalItemId:null,origin:'local',sourceProduct:35,name:'便携补光灯棒 30cm',categoryName:'手机与数码 / 摄影摄像 / 数码相机',images:['img_cam_1'],tier:[],status:'在售',
+   models:[{modelId:7123027,label:'默认',sku:'TH-LIGHTBAR',price:425,stock:52,locStocks:{CNZ:52},cost:35}],updatedAt:'2026-12-18 10:55'}
  ]
 }
 function seedPublishTasks(){
@@ -1172,8 +1307,8 @@ const seedMaterials=()=>[
  {pi:8,src:'商城选中',at:'2026-12-15 18:20',note:'选品商城 · 20000mAh 移动电源'},
  {pi:10,src:'商城选中',at:'2026-12-15 18:26',note:'选品商城 · 纯棉圆领女士T恤'}
 ]
-const defaultDb=()=>({materials:seedMaterials(),pickAi:{msgs:[]},disabled:[8],drafts:seedDrafts(),shopItems:seedShopItems(),publishTasks:seedPublishTasks(),templates:seedTemplates(),sizeCharts:seedSizeCharts(),scSync:{},log:seedLog(),orderCases:seedOrderCases(),steps:{},tasks:[],marketing:seedMarketing(),ads:seedAds(),finance:seedFinance(),seq:{task:2000,item:8820000,model:7120100,global:2000,draft:2000,tpl:100,ad:1100,en:1100}})
-const state={days:14,metric:'sales',owner:'',market:'',shop:'',open:'经营中心',tab:'',query:'',q:'',fSite:'',fShop:'',fState:'',fCat:'',fSrc:'',fOwner:'',fTgt:'',fGlobal:'',fPlatform:'',fAssignee:'',fSort:'',fDir:'',page:1,user:'u1',pendingTab:'',fTplShop:'',fTplState:'',mSt:'',mShop:'',mQ:'',cType:'',cSite:'',cSt:'',rSt:'',eTool:'',eShop:'',eSt:'',efCamp:'',efShop:'',efSt:'',mkPg:{},adType:'',adStatus:'',adDim:'店铺',adQ:'',adLedger:'',adMetric:'gmv',adHour:'spend',adShopView:'',adOpt:'',adSort:'',adPageSize:10,adPg:{},finSt:'',finQ:'',finPage:1,finWt:'',finWtPage:1,finReconSt:''}
+const defaultDb=()=>({materials:seedMaterials(),pickAi:{msgs:[]},disabled:[8],drafts:seedDrafts(),shopItems:seedShopItems(),publishTasks:seedPublishTasks(),templates:seedTemplates(),sizeCharts:seedSizeCharts(),scSync:{},log:seedLog(),orderCases:seedOrderCases(),steps:{},tasks:[],marketing:seedMarketing(),ads:seedAds(),finance:seedFinance(),seq:{task:2000,item:8820000,model:7123100,global:2000,draft:2000,tpl:100,ad:1100,en:1100}})
+const state={days:14,metric:'sales',owner:'',market:'',shop:'',open:'经营中心',tab:'',query:'',q:'',fSite:'',fShop:'',fState:'',fCat:'',fSrc:'',fOwner:'',fTgt:'',fGlobal:'',fPlatform:'',fAssignee:'',fSort:'',fDir:'',page:1,user:'u1',pendingTab:'',fTplShop:'',fTplState:'',mSt:'',mShop:'',mQ:'',cType:'',cSite:'',cSt:'',rSt:'',eTool:'',eShop:'',eSt:'',efCamp:'',efShop:'',efSt:'',mkPg:{},adType:'',adStatus:'',adDim:'店铺',adQ:'',adLedger:'',adMetric:'gmv',adHour:'spend',adShopView:'',adOpt:'',adSort:'',adPageSize:10,adPg:{},finSt:'',finQ:'',finPage:1,finWt:'',finWtPage:1,finReconSt:'',autoQ:'',autoSt:'',autoMode:'',autoTrg:'',autoRunQ:'',autoRunSt:'',autoRunRule:'',autoLibQ:'',autoLibMod:'',mallCat:'',mallQ:'',mallPlat:'',mallSite:'',mallSort:'',mallOnlyNew:false,mallPage:1,mallPs:12,mallPicked:[]}
 // Shopee 模块统一数据范围：已授权店铺（db.disabled = 未完成授权，不进入筛选 / 统计 / 列表，只用于公共/平台店铺授权）
 function scoped(){const off=db.disabled||[];return stores.filter(s=>!off.includes(s.i)&&(!state.owner||state.owner===s.owner)&&(!state.market||state.market===s.market)&&(!state.shop||state.shop===s.name))}
 const storageKey='tengo.shopee.v17'
@@ -1228,10 +1363,12 @@ if(!db.seq.tpl)db.seq.tpl=100
 {const _sd=seedDrafts(),_si=seedShopItems();_sd.forEach(d=>{if(!(db.drafts||[]).some(x=>x.id===d.id))(db.drafts??=[]).push(JSON.parse(JSON.stringify(d)))})
  ;(db.drafts||[]).forEach(d=>{const sd=_sd.find(x=>x.id===d.id);if(!sd)return;(sd.targets||[]).forEach(st=>{d.targets=d.targets||[];const cur=d.targets.find(x=>x.shopIdx===st.shopIdx);if(!cur)d.targets.push({...st});else if(!cur.taskId&&st.taskId){cur.taskId=st.taskId;cur.status=st.status;cur.itemId=st.itemId;cur.failReason=st.failReason||''}})})
  _si.filter(si=>[8802101,8804101,8802102,8804102,8806008,8809005].includes(si.itemId)).forEach(si=>{if(!(db.shopItems||[]).some(x=>x.itemId===si.itemId))(db.shopItems??=[]).push(JSON.parse(JSON.stringify(si)))})
+ // 2026-12-21 选品商城扩池：新增 23 款货源的店铺在售商品按 itemId 补入（8813001–8813023），seq.model 抬到 7123100 避免新建 model_id 撞号
+ _si.filter(si=>si.itemId>=8813001&&si.itemId<=8813023).forEach(si=>{if(!(db.shopItems||[]).some(x=>x.itemId===si.itemId))(db.shopItems??=[]).push(JSON.parse(JSON.stringify(si)))})
  // 在线商品成本绑定补种：全球商品草稿补 siteCost（按站点补缺、不覆盖已有站点价），店铺商品补本店成本 cost（只补空值，不覆盖用户已填写的成本）
  _sd.forEach(s=>{const d=(db.drafts||[]).find(x=>x.id===s.id);if(d)(d.models||[]).forEach(m=>{const sm=(s.models||[]).find(x=>x.sku===m.sku||(x.globalModelId&&x.globalModelId===m.globalModelId));if(sm&&sm.siteCost)m.siteCost={...sm.siteCost,...(m.siteCost||{})};if(sm&&+sm.cost>0&&!(+m.cost>0))m.cost=sm.cost})})
  _si.forEach(s=>{const si=(db.shopItems||[]).find(x=>x.itemId===s.itemId);if(si)(si.models||[]).forEach(m=>{const sm=(s.models||[]).find(x=>x.modelId===m.modelId);if(sm&&+sm.cost>0&&!(+m.cost>0))m.cost=sm.cost})})
- if(!db.seq.model||db.seq.model<7120100)db.seq.model=7120100
+ if(!db.seq.model||db.seq.model<7123100)db.seq.model=7123100
 }
 if(!db.orderCases)db.orderCases=seedOrderCases()
 if(!db.marketing||!Array.isArray(db.marketing.campaigns))db.marketing=seedMarketing()

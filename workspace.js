@@ -78,28 +78,379 @@ function pickMarketPage(){
  return title('选品市场','AI 对话式选品 · 说需求 → 出候选货源 → 加入素材库',tools)+
   `<div class="pk-chatWrap">${body}${composer}${has?`<div class="pk-ex">${PICK_EXAMPLES.map(x=>`<button class="pk-chip" data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:`<div class="pk-ex"><small>试试：</small>${PICK_EXAMPLES.map(x=>`<button class="pk-chip" data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}</div>`
 }
-function overviewPage(){
+// —— 全球概览：标准 BI 视图 + 全屏大屏模式（全部数字由 marketOverview 同源派生，本地虚构演示数据） ——
+const OV_PAL=['#4f8cff','#8b6cff','#22d3ee','#f5a524','#34d399','#f472b6','#60a5fa','#a78bfa','#fbbf24'];
+// 世界地图陆地轮廓（Natural Earth 110m land，等距圆柱投影 1000×520，纬度 84°N–58°S，离线内嵌，无外部请求）
+const OV_WORLD_PATH='M299 507L293 501L302 506L305 501L307 500L309 500L312 505ZM337 495L340 496L339 498L335 499L334 497L331 499L330 497L333 495L336 496ZM695 490L691 490L691 486L696 487ZM904 457L907 458L912 457L911 466L910 465L908 467L906 467L902 458L902 457ZM981 457L981 459L983 457L984 459L980 466L981 468L976 470L974 476L970 478L963 477L964 473L974 465L978 458L980 456ZM985 440L987 444L987 441L989 445L991 446L996 446L994 451L992 451L989 459L987 460L985 459L987 456L986 454L983 452L985 450L985 444L980 434L984 437ZM964 389L963 390L960 387L956 381L958 383ZM639 357L640 365L639 366L639 364L638 365L638 369L632 395L631 399L626 401L622 399L620 391L621 386L622 385L624 379L622 371L623 367L629 365L633 361L633 358L634 358L637 352ZM899 358L900 361L902 360L904 362L907 377L913 382L916 389L917 389L918 390L919 390L919 394L925 400L925 403L925 407L927 411L925 421L918 438L917 445L912 446L906 451L902 448L903 446L899 450L891 447L888 440L884 438L885 436L884 434L883 436L880 437L883 431L883 428L878 435L876 434L873 427L865 423L850 426L845 428L843 432L833 432L828 436L824 436L820 433L820 431L821 429L821 423L815 403L816 405L815 401L817 404L815 397L817 387L817 390L818 388L824 383L836 380L840 374L840 371L842 368L843 371L844 370L843 368L844 367L845 367L845 365L849 360L850 360L853 358L857 362L860 362L859 360L863 354L868 352L868 350L866 349L868 348L876 352L879 351L880 353L878 356L876 363L889 372L891 371L894 363L893 358L895 348L896 347L897 348ZM846 345L843 345L844 342L847 339L854 338L847 342ZM802 332L807 333L808 331L813 333L814 335L818 336L821 338L818 340L815 338L801 336L793 333L795 329L798 329ZM922 328L917 331L912 329L912 328L916 328L917 326L917 328L919 328L921 325L921 323L923 323ZM873 312L873 318L876 320L879 316L882 314L884 314L902 322L905 325L906 328L910 330L911 332L908 332L909 335L913 341L915 341L915 342L919 345L919 346L911 345L906 337L902 336L898 338L898 341L896 342L892 341L889 338L886 337L886 338L882 338L883 335L885 334L883 327L875 324L871 321L869 323L869 320L867 318L872 317L871 316L867 316L863 311L868 309L872 310ZM848 302L846 306L844 307L834 307L833 310L836 313L837 311L843 310L842 312L841 311L838 315L840 319L842 327L841 328L840 327L841 324L838 325L837 324L838 323L836 321L836 317L834 318L835 328L833 328L832 327L832 320L831 320L830 318L833 306L836 303L841 304L845 304L847 302ZM857 303L857 307L856 306L856 311L854 304L854 301L855 300ZM794 329L791 329L785 323L776 307L774 301L765 289L765 288L771 288L780 300L782 300L788 307L787 310L790 312L791 316L793 316L795 319ZM827 301L831 304L827 305L826 311L824 313L823 322L822 321L819 323L818 320L815 319L811 320L810 319L806 318L806 313L803 309L803 303L805 300L807 302L809 301L809 298L814 296L824 282L825 282L827 286L831 288L831 289L829 289L829 291L827 292L826 296L828 299ZM851 277L851 281L851 285L850 281L848 283L849 285L848 287L845 285L844 282L845 281L843 279L839 282L839 281L840 278L843 276L844 277L846 276L847 275L849 275L848 272L851 274ZM726 285L723 286L722 283L721 278L723 272L727 280ZM844 270L842 275L840 272L842 268L843 268L843 270L845 266ZM829 273L825 277L832 266L832 269ZM849 263L849 267L847 266L848 270L847 270L845 266L847 266L847 264L845 262L848 262ZM837 240L839 241L840 240L840 245L840 248L838 249L838 255L841 255L844 257L845 262L841 258L841 259L839 257L835 257L836 254L835 254L835 255L834 253L833 248L834 249L835 240ZM298 235L306 236L310 239L309 241L306 240L304 241L304 240L302 243L299 241L295 242L293 239L298 240L299 239L298 236L296 236ZM806 239L804 241L802 240L802 237L803 235L808 234L808 235ZM279 224L280 226L282 225L287 230L290 231L290 232L294 233L294 234L284 235L286 233L283 232L281 229L273 226L272 226L273 225L270 225L267 227L264 227L267 224L271 223ZM837 224L835 227L834 221L837 215L839 216ZM874 183L873 186L872 185L869 188L868 187L869 183L871 183L872 182ZM543 168L542 174L535 170L535 168ZM526 157L527 159L527 164L524 165L523 158ZM892 172L890 179L886 181L881 181L877 185L875 184L875 181L864 184L867 186L865 192L863 194L862 193L862 189L859 186L862 185L868 178L874 177L877 178L880 171L882 173L887 168L890 157L893 156L894 161L894 164L892 168ZM900 146L902 147L904 145L904 149L900 150L898 154L893 151L892 155L889 155L888 152L890 149L893 149L894 141ZM157 130L151 129L147 125L144 125L143 122L151 123ZM344 122L342 125L344 124L346 125L345 126L351 127L351 130L353 129L354 134L353 137L350 136L349 133L346 136L344 136L346 134L344 133L335 133L335 132L337 131L335 130L341 122L345 119L346 119ZM899 122L902 128L898 127L896 132L899 136L899 139L897 136L895 139L895 121L893 117L894 112L896 111L895 109L896 109ZM481 116L476 118L472 118L475 114L473 110L479 106L481 106L484 108L483 110L483 113ZM75 98L72 100L70 97L76 96L77 97ZM492 93L489 97L495 96L491 103L494 103L497 108L499 108L501 114L505 114L503 118L504 120L502 122L492 122L490 124L487 123L485 125L484 124L491 119L486 119L485 117L488 116L487 114L487 112L491 112L492 110L490 108L487 107L486 103L484 105L484 102L483 100L486 93ZM263 67L264 69L265 68L273 72L273 73L277 74L275 75L271 75L269 73L262 77L261 75L258 75L260 73L261 67ZM460 64L459 67L462 69L459 72L448 75L437 73L440 72L433 70L438 69L438 68L432 67L434 65L439 64L443 67L447 65L451 66L455 64ZM289 62L286 62L285 60L287 58L291 59L291 61ZM0 55L14 62L14 64L16 65L15 62L23 63L28 66L25 68L21 68L21 72L20 72L11 70L11 68L5 68L3 67L4 66L0 66L2 68L0 70ZM1000 70L996 71L993 71L998 77L998 79L993 79L982 82L973 88L969 86L962 89L961 87L958 89L954 88L950 94L950 96L953 97L953 102L950 102L949 105L950 107L945 109L945 113L940 114L940 117L936 121L932 105L933 100L936 96L940 95L955 84L957 79L953 79L952 82L945 86L943 81L935 83L928 89L931 91L920 92L920 90L916 89L913 91L904 90L895 91L875 107L880 108L881 110L884 111L886 109L889 109L893 113L893 116L891 120L889 130L884 138L875 149L871 151L869 151L867 149L861 154L860 158L854 162L854 164L857 166L860 173L859 179L851 182L850 173L852 173L850 169L849 169L848 170L846 168L848 163L845 161L836 165L839 160L838 158L831 164L828 164L826 166L828 168L830 169L830 170L833 172L836 169L840 170L840 172L836 173L831 180L834 182L839 192L839 194L837 195L839 198L838 204L836 205L830 218L822 224L819 225L817 226L816 225L815 227L808 229L807 233L805 233L805 229L801 228L796 232L794 235L794 238L802 252L804 258L803 265L792 276L791 274L792 271L787 269L785 263L782 261L780 261L780 258L778 259L776 274L777 274L779 280L786 287L790 303L788 303L782 297L778 284L774 277L773 279L774 266L770 246L765 250L762 249L762 241L760 235L757 232L754 224L751 224L751 228L747 227L747 228L742 229L742 232L740 234L736 236L728 245L728 247L723 249L722 270L720 270L719 273L720 274L717 275L715 278L713 275L707 254L704 249L702 229L698 232L696 231L692 227L693 225L693 224L687 220L684 215L671 216L659 213L658 209L657 208L652 211L643 206L639 197L638 198L636 197L635 198L633 198L636 206L639 210L641 217L642 212L643 213L643 217L644 220L650 219L657 211L657 216L658 219L663 221L666 226L662 233L661 233L660 238L657 240L656 242L654 243L654 245L646 248L645 250L638 254L635 256L627 259L625 261L621 261L618 252L618 246L614 236L609 230L607 221L604 219L598 205L596 205L597 200L594 206L590 198L595 212L599 220L599 223L602 227L604 239L607 242L609 249L620 262L619 265L623 269L624 269L642 264L642 269L637 283L633 292L612 317L609 325L608 329L608 331L610 333L609 339L612 347L613 361L611 367L604 372L597 380L596 383L599 389L598 396L590 402L591 404L590 411L583 422L578 428L572 432L563 432L554 435L551 433L550 427L551 424L542 407L540 389L533 374L532 369L535 357L538 352L538 347L536 341L537 339L533 326L524 312L527 296L524 290L516 292L512 285L507 285L495 290L487 289L478 292L465 281L459 268L454 263L454 258L451 254L454 249L455 241L455 234L453 231L453 227L458 218L460 211L465 205L468 205L473 198L473 193L474 188L481 183L484 177L494 179L504 174L515 173L517 172L523 172L526 171L528 171L528 173L531 172L529 174L530 177L530 180L528 182L529 184L530 184L532 186L542 189L544 193L553 197L556 194L556 190L560 187L564 188L565 190L569 191L570 192L574 192L580 195L586 192L588 193L589 194L589 193L594 194L596 192L600 181L600 176L599 175L600 173L596 173L595 175L590 175L588 173L585 173L584 175L582 175L580 173L577 173L573 168L574 165L573 163L576 160L580 159L581 157L587 157L593 154L598 154L607 158L612 157L615 156L615 151L602 142L604 141L606 138L605 137L609 135L597 138L597 140L601 141L601 142L594 145L593 144L593 143L590 142L593 140L592 139L588 138L588 137L585 137L582 143L580 143L579 148L577 152L578 155L581 156L580 157L577 157L573 161L572 158L569 158L566 159L568 161L566 161L565 161L563 159L563 160L565 164L564 165L567 168L567 170L564 169L565 171L563 171L564 174L562 174L560 173L559 167L554 160L554 155L544 148L541 143L540 142L539 144L538 142L539 141L537 140L534 141L535 146L542 154L544 154L544 155L551 161L551 162L547 160L546 162L548 163L547 165L545 168L544 169L545 165L543 161L534 155L529 150L528 147L525 145L518 150L513 149L509 150L508 154L506 157L502 157L499 164L500 166L498 170L496 170L494 173L488 173L485 176L484 176L482 172L475 173L475 167L474 166L476 158L474 150L478 147L495 149L496 146L497 139L492 133L488 132L487 129L491 129L496 129L495 125L497 127L504 124L505 121L511 119L513 113L520 111L523 112L524 110L523 104L522 101L524 98L529 96L528 99L530 101L527 104L528 108L530 109L530 110L535 108L539 111L549 107L555 108L555 107L559 106L559 100L560 97L563 96L565 99L567 99L568 94L565 93L565 91L572 89L578 90L581 88L578 86L564 88L559 85L560 82L558 78L560 76L571 69L570 68L566 66L562 67L559 69L559 72L550 78L548 83L552 88L550 92L547 93L544 102L541 102L539 105L536 105L529 90L523 94L520 95L516 93L514 81L529 71L541 59L553 52L564 51L568 47L578 47L587 50L583 51L586 53L589 52L612 59L614 61L614 63L611 65L607 66L592 64L597 66L597 72L603 74L603 72L601 70L603 69L610 71L612 70L610 68L617 64L622 66L624 63L621 61L623 59L621 56L628 58L630 60L627 60L627 62L629 63L633 63L634 60L649 55L651 56L649 58L652 58L663 55L667 58L670 55L667 53L668 52L676 53L690 58L692 56L689 54L686 53L687 52L685 48L694 40L702 41L702 43L700 46L702 50L702 55L705 57L698 65L701 65L705 63L708 59L707 57L708 55L705 55L704 53L707 49L703 46L708 44L707 41L709 41L710 43L709 46L712 47L711 44L715 43L721 43L726 45L724 42L724 38L741 37L739 35L742 33L759 29L769 30L775 28L780 28L783 25L790 23L795 24L791 25L797 26L798 28L809 27L817 30L816 32L804 36L811 37L814 37L815 39L821 38L830 38L831 40L842 40L842 38L853 38L857 40L858 42L857 44L860 47L865 48L867 45L872 46L877 45L882 46L884 45L889 46L887 42L890 41L915 43L918 45L925 48L942 48L944 50L944 52L947 53L966 53L971 56L974 55L972 53L973 51L988 52L996 53ZM234 55L233 56L223 53L227 51ZM248 53L248 57L252 54L256 56L255 59L257 62L262 56L262 52L270 53L274 54L274 56L272 58L274 60L274 62L268 64L265 65L262 64L257 70L254 73L250 73L248 75L248 77L245 78L241 80L238 85L237 92L241 92L244 99L248 98L264 105L271 106L272 113L274 117L278 120L280 119L282 115L280 109L278 107L283 106L287 101L285 95L282 92L285 88L283 79L285 79L293 80L295 79L302 84L307 84L308 92L310 92L312 94L316 92L321 87L329 99L328 101L335 105L341 108L342 111L345 113L345 117L337 121L333 124L316 124L310 128L302 136L305 136L309 131L315 128L319 127L322 129L319 132L321 138L325 140L329 140L332 135L332 138L334 139L318 148L316 148L316 145L321 142L314 142L314 144L305 148L304 150L303 153L304 155L305 155L305 153L306 154L306 155L295 158L300 158L295 158L294 162L292 165L290 163L292 167L289 171L290 169L288 167L288 164L288 168L286 168L288 169L290 177L288 180L280 185L274 192L274 198L278 209L277 215L275 215L273 213L270 205L270 201L266 197L264 199L260 196L252 197L251 197L252 200L250 201L248 201L245 199L239 199L232 204L230 207L230 213L228 225L233 237L238 241L244 239L248 237L249 231L258 229L259 231L257 236L256 241L255 240L255 247L253 249L255 250L264 249L268 252L269 255L267 267L272 275L274 275L279 272L287 276L290 273L290 269L292 267L296 266L301 262L302 263L302 265L300 266L301 269L300 271L301 274L302 274L303 271L302 267L305 266L306 263L307 266L309 266L311 269L316 269L320 271L321 269L328 268L326 269L327 271L331 273L331 276L336 278L338 283L341 286L350 287L353 288L357 292L360 301L361 301L361 304L359 307L360 308L365 308L365 312L367 310L375 313L377 315L376 317L379 316L385 318L389 318L397 325L401 326L404 334L402 341L393 355L391 373L386 388L384 390L383 392L376 393L368 399L365 402L364 413L351 434L347 436L344 435L339 434L338 432L338 434L341 437L341 439L342 441L342 443L340 447L335 449L327 450L327 457L326 458L323 458L320 457L319 458L320 462L321 463L323 462L324 463L319 467L318 473L315 473L313 474L312 477L318 481L317 484L313 486L312 490L308 493L311 499L307 499L303 501L303 505L298 504L292 499L290 486L291 482L294 479L290 478L293 475L293 469L297 470L298 463L296 462L295 466L294 466L297 451L296 444L297 444L302 426L301 413L303 409L305 380L305 375L301 371L289 361L288 357L278 334L274 330L275 328L274 325L278 317L278 316L277 317L275 316L275 311L278 305L281 303L282 298L284 298L286 294L285 293L285 283L283 280L283 277L280 275L279 275L276 278L278 280L275 281L275 279L268 277L268 274L264 271L264 273L262 271L262 267L256 260L257 260L257 259L254 259L247 257L241 250L237 248L232 250L213 241L207 235L206 233L208 229L205 224L199 215L197 214L196 211L188 202L186 193L184 192L181 191L181 197L190 210L193 219L194 219L196 222L194 224L194 222L188 217L188 212L180 206L182 206L183 203L179 199L174 187L171 183L165 181L154 160L154 151L156 141L154 131L158 132L159 135L159 128L151 123L146 121L144 118L145 116L141 114L141 111L137 109L137 107L133 104L133 101L129 98L128 95L120 94L111 90L104 88L100 88L91 85L88 85L89 88L79 91L79 85L82 84L82 83L72 90L74 92L72 95L66 97L60 103L42 108L51 103L54 103L62 97L64 92L60 92L58 94L56 92L56 93L55 91L50 93L50 89L49 88L45 89L41 86L41 84L39 82L43 76L47 77L53 74L51 72L53 70L48 72L42 72L38 71L33 67L43 64L45 64L45 66L51 65L41 58L37 57L38 55L43 55L47 54L50 50L61 48L65 46L69 47L71 49L77 48L77 49L81 50L101 51L121 55L127 53L131 53L139 51L141 52L143 51L144 49L151 53L154 51L155 53L159 52L163 52L173 55L180 55L184 57L180 59L185 60L195 59L198 61L201 59L198 57L200 56L205 56L210 59L213 58L218 60L227 59L226 57L229 56L233 58L233 61L235 58L237 58L238 55L232 51L232 47L236 44L242 46L246 51L243 52ZM183 40L181 42L188 40L192 42L195 40L197 42L199 45L201 44L199 40L204 40L207 41L210 48L220 51L219 53L215 53L216 54L215 56L206 54L185 57L184 55L177 54L174 51L188 50L172 49L171 48L177 46L168 46L173 41L180 39ZM288 40L288 41L279 41L275 39L275 38L283 38ZM260 40L262 42L264 39L271 38L276 41L276 44L284 41L294 45L294 46L299 46L302 48L311 51L314 54L309 56L320 59L324 63L328 63L327 65L322 70L315 64L311 65L311 67L319 72L320 75L319 78L309 74L316 81L303 77L299 75L300 74L292 71L292 72L284 72L282 71L284 68L295 68L294 67L298 61L297 60L292 57L286 55L288 54L281 51L274 52L254 50L251 48L254 47L250 47L249 43L252 40L254 38L262 37ZM221 37L230 37L230 39L228 40L232 42L231 45L224 46L215 42L215 41L221 41L218 39ZM241 41L238 44L235 44L233 41L235 37L237 36L249 37L244 40ZM165 46L158 48L157 46L150 44L156 38L153 36L173 36L179 39L169 42L165 45ZM919 33L915 34L906 32L907 31ZM240 33L238 34L231 33L233 32L237 31ZM903 31L901 34L886 34L880 32L882 29L886 29ZM226 27L229 28L227 33L223 33L220 33L220 31L215 31L215 28ZM199 29L201 30L206 29L206 31L205 33L184 35L184 34L189 32L173 32L179 28L197 31L193 28L196 26L198 27ZM660 49L649 48L648 47L643 46L643 44L646 43L646 41L651 38L649 38L655 34L655 33L670 28L684 26L689 26L691 27L671 32L662 35L654 43L655 46ZM237 25L246 26L248 28L247 29L252 31L275 30L278 33L272 35L255 35L243 34L242 30L239 28L230 27L231 25ZM177 23L177 26L175 27L163 30L159 29L169 24ZM194 23L189 24L185 23L191 21L195 22ZM569 23L562 24L558 23L559 22L558 21L564 20L565 22ZM234 22L230 23L227 22L226 19L235 20ZM222 21L223 22L208 21L211 19L207 19L207 17L220 19ZM792 21L776 22L781 17L784 17L793 19ZM551 16L560 18L553 20L551 23L549 23L548 26L544 26L538 24L541 23L531 19L529 16L537 15L538 16L542 16L543 15L547 14ZM571 13L576 14L572 16L564 17L556 16L548 13L557 12L561 13L564 12ZM642 13L632 15L629 14L631 13L625 12L634 12L635 13L639 11L643 12ZM778 19L764 18L759 17L757 14L753 13L766 10L778 15ZM258 16L262 17L253 21L248 21L242 21L239 19L239 18L241 17L236 17L231 14L235 11L238 11L237 10L243 10L247 12L256 13ZM310 3L323 4L328 5L328 6L312 9L318 9L307 12L302 15L286 17L290 18L288 18L291 20L278 25L284 26L284 26L276 29L251 28L251 26L256 25L255 22L264 24L260 21L256 21L263 18L264 17L260 16L259 14L268 14L273 13L257 13L252 12L246 8L263 5L269 6L271 4L280 3ZM425 2L442 5L437 6L413 7L423 7L431 8L436 7L439 8L436 10L456 8L465 8L466 10L453 13L444 14L451 14L445 19L445 23L449 26L440 27L445 29L446 32L443 32L446 36L440 36L443 37L442 39L435 39L438 42L438 43L433 42L431 43L439 46L440 49L435 50L429 46L430 49L427 50L438 51L423 57L412 58L405 63L399 66L389 68L387 70L386 75L381 78L382 81L380 88L376 88L371 85L366 85L357 75L355 69L351 66L352 63L350 62L353 57L357 56L359 52L352 54L348 53L349 48L357 49L350 46L345 45L348 42L341 34L337 33L337 31L330 29L310 29L302 26L315 24L296 22L297 20L317 17L319 16L311 14L327 10L326 8L341 7L350 7L353 8L360 6L376 9L370 7L370 5L379 3L389 3L393 2L403 1Z';
+function ovClock(){const d=new Date();return [d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':')}
+setInterval(()=>{const el=document.getElementById('ovsClock');if(el)el.textContent=ovClock()},1000)
+function ovSpark(vals){
+ const w=100,h=28,min=Math.min(...vals),max=Math.max(...vals),span=(max-min)||1
+ const pts=vals.map((v,i)=>`${(i/(vals.length-1)*w).toFixed(2)},${(h-2-(v-min)/span*(h-4)).toFixed(2)}`)
+ return `<svg class="ovsSpark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,${h} ${pts.join(' ')} ${w},${h}" fill="currentColor" opacity=".16"/><polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`
+}
+function ovTrendChart(vals,days){
+ const W=760,H=168,L=32,R=12,T=12,B=22,min=Math.min(...vals)-4,max=Math.max(...vals)+2
+ const x=i=>L+i/(vals.length-1)*(W-L-R),y=v=>T+(1-(v-min)/(max-min))*(H-T-B),by=H-B
+ const pts=vals.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+ const grid=[0,.25,.5,.75,1].map(t=>{const gy=(T+t*(by-T)).toFixed(1)
+  return `<line x1="${L}" y1="${gy}" x2="${W-R}" y2="${gy}" stroke="#22304f" stroke-dasharray="3 4"/><text x="${L-6}" y="${+gy+4}" text-anchor="end" class="ovsAx">${Math.round(max-t*(max-min))}</text>`}).join('')
+ const xl=days.map((d,i)=>i%2===0||i===days.length-1?`<text x="${x(i).toFixed(1)}" y="${H-5}" text-anchor="middle" class="ovsAx">${esc(d)}</text>`:'').join('')
+ const last=vals.length-1
+ return `<svg class="ovsChart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="近 14 天选品热度指数">
+  <defs><linearGradient id="ovsGrad" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".42"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient></defs>
+  ${grid}${xl}<polygon class="ovsArea" points="${L},${by} ${pts} ${W-R},${by}" fill="url(#ovsGrad)"/><polyline class="ovsLine" pathLength="1" points="${pts}" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(last).toFixed(1)}" cy="${y(vals[last]).toFixed(1)}" r="4.5" fill="#22d3ee" stroke="#0b1426" stroke-width="2"/></svg>`
+}
+function ovDonut(items,center,label){
+ const total=items.reduce((a,x)=>a+x.val,0)||1
+ let acc=0
+ const segs=items.map((x,i)=>{const from=acc/total*100;acc+=x.val;return `${OV_PAL[i%OV_PAL.length]} ${from.toFixed(2)}% ${(acc/total*100).toFixed(2)}%`}).join(',')
+ return `<div class="ovsDonutWrap"><div class="ovsDonut" style="background:conic-gradient(${segs})"><div class="ovsDonutC"><b>${center}</b><small>${label}</small></div></div>
+  <ul class="ovsLeg">${items.map((x,i)=>`<li><i style="background:${OV_PAL[i%OV_PAL.length]}"></i><span>${esc(x.name)}</span><em>${Math.round(x.val/total*100)}%</em></li>`).join('')}</ul></div>`
+}
+// —— 大屏两视图：选品大屏（默认）/ 经营大屏；经营概览全貌放在标准视图顶部；经营数据全部由 dayData + aggregate 同源派生（全量已授权店铺，不受顶部范围筛选影响） ——
+const OV_TABS=[['pick','选品大屏'],['biz','经营大屏']]
+function ovShell(tab,body,ticker,pills=''){
+ return `<div class="ovs">
+  <div class="ovsHead">
+   <div class="ovsTitle"><i>${icon('Globe',20)}</i><div><b>全球市场 · 经营选品大屏</b><small>GLOBAL MARKET &amp; BUSINESS OVERVIEW · 演示示例数据</small></div></div>
+   <div class="ovsTabs">${OV_TABS.map(([k,l])=>`<button class="${tab===k?'active':''}" data-ovbtab="${k}">${l}</button>`).join('')}</div>
+   <div class="ovsMeta">${pills}<span class="ovsTag">演示示例数据</span><span class="ovsDate">基准日 ${esc(marketOverview.updated)}</span><span class="ovsClock" id="ovsClock">${ovClock()}</span><button data-ovbig="toggle">退出大屏</button></div>
+  </div>
+  ${body}
+  <div class="ovsTicker"><span>${esc(ticker)}</span></div>
+ </div>`
+}
+function ovPickBig(){
  const ov=marketOverview,up=ov.cats.filter(c=>c.trend.includes('升温')).length
- return title('全球概览','全球市场大盘参考 · 演示示例数据，不代表任何平台真实行情',link('公共/选品市场','去 AI 选品','primary'))+
-  `<div class="pk-note">${icon('TriangleAlert',15)}<span>站点增速、类目热度、热搜词、价格带与大促节点均为本地虚构示例数据，仅用于演示「先看大盘，再去选品」的决策链路，不来自任何平台接口或公开榜单。数据基准日 ${ov.updated}。</span></div>`+
-  cards([['覆盖市场',ov.sites.length+' 个站点'],['重点类目',ov.cats.length+' 个'],['升温类目',up+' 个'],['演示基准日',ov.updated]])+
-  `<article class="card pk-ovBlock"><div class="between"><div><h3>站点机会榜</h3><small>看各站点的增长、热门类目、热搜词、价格带与大促节点；点「去选品市场问问」把需求带进 AI 对话</small></div><span class="status warn">演示示例数据</span></div>
-   <div class="pk-ovSites">${ov.sites.map(s=>`<section class="pk-ovCard"><div class="pk-ovHead"><b><i class="c${s.code.charCodeAt(1)%4}">${s.code}</i>${esc(s.name)}</b><em>${esc(s.growth)}</em></div>
-    <dl class="pk-ovKv"><div><dt>热门类目</dt><dd>${esc(s.hot)}</dd></div><div><dt>热搜词</dt><dd>${esc(s.kw)}</dd></div><div><dt>价格带</dt><dd>${esc(s.band)}</dd></div><div><dt>大促节点</dt><dd>${esc(s.season)}</dd></div></dl>
-    <button data-ovask="${esc(s.ask)}">去选品市场问问 ${icon('ArrowRight',14)}</button></section>`).join('')}</div></article>`+
-  `<article class="card"><div class="between"><div><h3>类目机会榜</h3><small>按类目看热度、趋势、竞争、预估毛利率与机会点；「去问问」会把对应需求带进选品市场 AI 对话</small></div><span class="status warn">演示示例数据</span></div>
-   <div class="wrap"><table class="pk-ovTable"><thead><tr>${['类目','热度','趋势','竞争','预估毛利率','机会点','操作'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${ov.cats.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td><div class="pk-heat"><span class="pk-heatBar"><i style="width:${c.heat}%"></i></span><span>${c.heat}</span></div></td><td>${c.trend.includes('升温')?`<em>${esc(c.trend)}</em>`:esc(c.trend)}</td><td>${esc(c.comp)}</td><td>${esc(c.gross)}</td><td><small>${esc(c.note)}</small></td><td><button class="text" data-ovask="${esc(c.ask)}">去问问 →</button></td></tr>`).join('')}</tbody></table></div></article>`+
-  `<p class="hintTxt">AI 选品页的候选货源来自演示商品库（${products.length} 款）；全球概览与选品对话均为本地规则模拟，不发起外部请求。</p>`
+ const sizeSum=ov.cats.reduce((s,c)=>s+c.size,0),ordersSum=ov.sites.reduce((s,x)=>s+x.orders,0)
+ const avgMargin=sizeSum?ov.cats.reduce((s,c)=>s+c.size*c.margin,0)/sizeSum:0
+ const heatNow=ov.heatTrend[ov.heatTrend.length-1],heatDelta=heatNow-ov.heatTrend[0]
+ const sites=[...ov.sites].sort((a,b)=>b.index-a.index)
+ const kpis=[['覆盖市场',ov.sites.length,'个','MY · PH · TH · SG · VN'],['重点类目',ov.cats.length,'个','升温 '+up+' 个'],['平均预估毛利率',avgMargin.toFixed(1),'%','按市场规模加权'],['全球选品热度指数',heatNow,'/ 100','近 14 天 +'+heatDelta],['日均订单指数',ordersSum,'百单','5 站点合计'],['类目市场规模',sizeSum,'亿元','演示口径']]
+ const ticker=`选品大屏 · 演示示例数据 · 基准日 ${ov.updated} · 所有数字均为本地虚构样本，不代表任何平台真实行情 ｜ 站点热搜词：${sites.map(s=>s.code+' '+s.kw).join(' / ')} ｜ 大促节点：${ov.sites.map(s=>s.name+' '+s.season).join(' ｜ ')} ｜ 升温类目：${ov.cats.filter(c=>c.trend.includes('升温')).map(c=>c.name).join('、')}`
+ return ovShell('pick',`<div class="ovsKpis">${kpis.map(([l,v,u,f],i)=>`<div class="ovsKpi" style="--d:${i*70}ms"><small>${l}</small><b>${v}<em>${u}</em></b><span>${f}</span></div>`).join('')}</div>
+  <div class="ovsMain">
+   <section class="ovsPanel"><h4>${icon('TrendingUp',14)} 站点热度榜<small>热度指数 · 近 14 天走势</small></h4>
+    <ol class="ovsSites">${sites.map((s,i)=>`<li style="--d:${i*80}ms"><div class="ovsSiteTop"><i>${s.code}</i><b>${esc(s.name)}</b><em class="up">${esc(s.growth)}</em><strong>${s.index}</strong></div>${ovSpark(s.trend)}<div class="ovsSiteSub"><span>${esc(s.kw)}</span><button data-ovask="${esc(s.ask)}">去问问 →</button></div></li>`).join('')}</ol></section>
+   <div class="ovsMid">
+    <section class="ovsPanel"><h4>${icon('Sparkles',14)} 全球选品热度指数<small>近 14 天 · 基准 100</small></h4>${ovTrendChart(ov.heatTrend,ov.days)}</section>
+    <section class="ovsPanel"><h4>${icon('Globe',14)} 类目机会榜<small>热度 · 毛利率 · 规模 · 同比</small></h4>
+     <table class="ovsTable"><thead><tr><th>类目</th><th>热度</th><th>趋势</th><th>毛利率</th><th>规模</th><th>同比</th><th></th></tr></thead><tbody>${ov.cats.map((c,i)=>`<tr style="--d:${i*50}ms"><td><b>${esc(c.name)}</b></td><td><div class="ovsHeat"><span><i style="width:${c.heat}%"></i></span><em>${c.heat}</em></div></td><td class="${c.trend.includes('升温')?'hot':c.trend.includes('降温')?'cold':''}">${esc(c.trend)}</td><td>${c.margin.toFixed(1)}%</td><td>${c.size} 亿</td><td class="${c.yoy<0?'cold':'hot'}">${c.yoy>0?'+':''}${c.yoy}%</td><td><button data-ovask="${esc(c.ask)}">问问 →</button></td></tr>`).join('')}</tbody></table></section>
+   </div>
+   <div class="ovsRight">
+    <section class="ovsPanel"><h4>类目结构占比<small>按市场规模指数</small></h4>${ovDonut(ov.cats.map(c=>({name:c.name,val:c.share})),ov.cats.length,'重点类目')}</section>
+    <section class="ovsPanel"><h4>大促节点<small>各站点旺季</small></h4><ul class="ovsTime">${ov.sites.map(s=>`<li><i>${s.code}</i><b>${esc(s.name)}</b><span>${esc(s.season)}</span></li>`).join('')}</ul></section>
+   </div>
+  </div>`,ticker)
+}
+// —— 经营大屏数据：全量已授权店铺 × 近 14 天（同源 dayData / aggregate，与经营看板 / 经营分析口径一致） ——
+function bdWindow(n=14){
+ const shops=stores.filter(s=>!(db.disabled||[]).includes(s.i))
+ const series=off=>Array.from({length:n},(_,k)=>aggregate(shops.map(s=>dayData(s,60-off*n+1+k))))
+ const cur=series(1),prev=series(2)
+ const days=Array.from({length:n},(_,k)=>'12-'+String(16-(n-1)+k).padStart(2,'0'))
+ return {shops,cur,prev,days,now:aggregate(cur),pre:aggregate(prev)}
+}
+function bdShops(shops,n=14){
+ const from=60-n+1
+ return shops.map(s=>{const a=aggregate(Array.from({length:n},(_,k)=>dayData(s,from+k)));return {s,...a}}).sort((x,y)=>y.sales-x.sales)
+}
+// 诊断告警按全量已授权 + 14 天口径统计（临时清空顶部范围，取完立即还原）
+function bdDiagCount(){
+ const o=state.owner,m=state.market,sh=state.shop,d=state.days
+ state.owner='';state.market='';state.shop='';state.days=14
+ let n=0
+ try{n=diagnostics().length}catch(_){n=0}
+ state.owner=o;state.market=m;state.shop=sh;state.days=d
+ return n
+}
+function ovDualChart(cur,prev,days,color='#4f8cff',light=false,opt={}){
+ const W=760,H=opt.h||(light?300:200),L=50,R=18,T=16,B=26,by=H-B
+ const raw=Math.max(...cur,...(prev||[]))*1.06||1
+ const pow=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/pow
+ const max=([1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(v=>v>=n)||10)*pow
+ const x=i=>L+(cur.length>1?i/(cur.length-1):0)*(W-L-R),y=v=>T+(1-v/max)*(by-T)
+ // Catmull-Rom 转三次贝塞尔，曲线更平顺
+ const sm=arr=>{const q=arr.map((v,i)=>[x(i),y(v)]);if(!q.length)return '';let d=`M${q[0][0].toFixed(1)} ${q[0][1].toFixed(1)}`
+  for(let i=0;i<q.length-1;i++){const p0=q[i-1]||q[i],p1=q[i],p2=q[i+1],p3=q[i+2]||p2
+   d+=` C${(p1[0]+(p2[0]-p0[0])/6).toFixed(1)} ${(p1[1]+(p2[1]-p0[1])/6).toFixed(1)} ${(p2[0]-(p3[0]-p1[0])/6).toFixed(1)} ${(p2[1]-(p3[1]-p1[1])/6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`}
+  return d}
+ const fmt=v=>v>=10000?(v/10000).toFixed(v%10000?1:0)+'万':Math.round(v).toLocaleString('en-US')
+ const gc=light?'#e4e9f3':'#22304f',tc=light?'pk-ovAx':'ovsAx'
+ const grid=[0,.25,.5,.75,1].map(t=>{const gy=(T+t*(by-T)).toFixed(1)
+  return `<line x1="${L}" y1="${gy}" x2="${W-R}" y2="${gy}" stroke="${gc}" stroke-dasharray="3 4"/><text x="${L-8}" y="${+gy+3.5}" text-anchor="end" class="${tc}">${fmt(max*(1-t))}</text>`}).join('')
+ const last=cur.length-1
+ const xl=days.map((d,i)=>{if(!(i%2===0||i===last))return ''
+  const a=i===0?'start':i===last?'end':'middle',dx=i===last?4:0
+  return `<text x="${(x(i)+dx).toFixed(1)}" y="${H-7}" text-anchor="${a}" class="${tc}">${esc(d)}</text>`}).join('')
+ const gid=(light?'ovsGradL':'ovsGradB')+(opt.id||'')
+ const area=`${sm(cur)} L${x(last).toFixed(1)} ${by} L${x(0).toFixed(1)} ${by} Z`
+ const dots=cur.map((v,i)=>`<circle class="ovsPt" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.8" fill="${light?'#fff':color}" stroke="${color}" stroke-width="1.6"><title>${esc(days[i]||'')} · 本期 ${money(v)}${prev?` · 上期 ${money(prev[i]||0)}`:''}</title></circle>`).join('')
+ const pr=prev?`<path d="${sm(prev)}" fill="none" stroke="${light?'#9b8cff':'#8b6cff'}" stroke-width="1.8" stroke-dasharray="5 4" opacity=".85"/>`:''
+ return `<svg class="ovsChart${light?' pk-ovChart':''}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="近 ${cur.length} 天成交额趋势">
+  <defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="${light?'.22':'.42'}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+  ${grid}${xl}<path class="ovsArea" d="${area}" fill="url(#${gid})"/>${pr}<path pathLength="1" class="ovsLine" d="${sm(cur)}" fill="none" stroke="${color}" stroke-width="${light?2.6:2.4}" stroke-linejoin="round" stroke-linecap="round"/>${dots}<circle cx="${x(last).toFixed(1)}" cy="${y(cur[last]).toFixed(1)}" r="5" fill="${color}" stroke="${light?'#fff':'#0b1426'}" stroke-width="2"/></svg>`
+}
+// —— 多平台经营全貌：Shopee 由 bdWindow 同源汇总，其余平台 / 国家点位来自 marketOverview（演示示例数据） ——
+function ovPlatInfo(code){
+ if(code==='SP')return {code:'SP',name:'Shopee',short:'SP',color:'#ee4d2d'}
+ return marketOverview.platforms.find(x=>x.code===code)||{code,name:code,short:code,color:'#4f8cff'}
+}
+function ovPlatforms(){
+ const {shops,cur,prev,days,now,pre}=bdWindow(14)
+ const list=[
+  {code:'SP',name:'Shopee',short:'SP',color:'#ee4d2d',gmv:now.sales,gmvPrev:pre.sales,orders:now.paid,ads:now.ads,adSales:now.adSales,refunds:now.refunds,profit:now.profit,growth:pre.sales?(now.sales-pre.sales)/pre.sales*100:0,markets:marketOverview.geo.filter(g=>g.platform==='SP').length},
+  ...marketOverview.platforms.map(p=>({...p,gmvPrev:p.gmv/(1+p.growth/100)}))
+ ].sort((a,b)=>b.gmv-a.gmv)
+ const sum=k=>list.reduce((s,x)=>s+(x[k]||0),0)
+ const t={gmv:sum('gmv'),gmvPrev:sum('gmvPrev'),orders:sum('orders'),ads:sum('ads'),adSales:sum('adSales'),refunds:sum('refunds'),profit:sum('profit')}
+ t.aov=t.orders?t.gmv/t.orders:0
+ t.roas=t.ads?t.adSales/t.ads:0
+ t.margin=t.gmv?t.profit/t.gmv:0
+ t.refundRate=t.orders?t.refunds/t.orders:0
+ t.growth=t.gmvPrev?(t.gmv-t.gmvPrev)/t.gmvPrev*100:0
+ return {list,total:t,cur,prev,days,now,pre,shops}
+}
+function ovWorldMap(items,light=false,opt={}){
+ const max=Math.max(...items.map(x=>x.gmv))||1
+ const px=c=>((c.lon+180)/360*1000),py=c=>((84-c.lat)/142*520)
+ const top=opt.labels==null?4:opt.labels
+ const marked=new Set([...items].sort((a,b)=>b.gmv-a.gmv).slice(0,top).map(x=>x.code))
+ const south=['ID','VN','TH','MY','PH','SG']
+ const graticule=[-150,-120,-90,-60,-30,0,30,60,90,120,150].map(l=>`<line class="ovsMapG" x1="${px({lon:l}).toFixed(0)}" y1="0" x2="${px({lon:l}).toFixed(0)}" y2="520"/>`).join('')
+  +[60,30,0,-30].map(l=>`<line class="ovsMapG" x1="0" y1="${py({lat:l}).toFixed(0)}" x2="1000" y2="${py({lat:l}).toFixed(0)}"/>`).join('')
+ const bubbles=[...items].sort((a,b)=>a.gmv-b.gmv).map((c,i)=>{
+  const r=4.5+Math.sqrt(c.gmv/max)*14,x=px(c),y=py(c),col=ovPlatInfo(c.platform).color
+  const ly=south.includes(c.code)?y+r+12:y-r-5
+  const lbl=marked.has(c.code)?`<text class="ovsMapLbl" x="${x.toFixed(1)}" y="${ly.toFixed(1)}">${esc(c.name)}</text>`:''
+  return `<g style="--d:${i*35}ms"><circle class="ovsMapHalo" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r*1.95).toFixed(1)}" fill="${col}"/><circle class="ovsMapDot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${col}"><title>${esc(c.name)} · ${esc(ovPlatInfo(c.platform).name)} · GMV ${money(c.gmv)} · ${number(c.orders)} 单 · +${c.growth.toFixed(1)}%</title></circle>${lbl}</g>`}).join('')
+ return `<svg class="ovsMap${light?' pk-ovMap':''}" viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="全球国家成交分布地图">
+  <g>${graticule}</g><path class="ovsMapLand" d="${OV_WORLD_PATH}"/>${bubbles}</svg>`
+}
+function ovBizBig(){
+ const P=ovPlatforms(),{cur,prev,days,now,pre,shops}=P,ov=marketOverview
+ const total=P.total,maxGmv=P.list[0].gmv||1
+ const geo=[...ov.geo].sort((a,b)=>b.gmv-a.gmv),maxGeo=geo[0].gmv||1
+ // 其他平台没有日级序列：按 14 天均值平铺叠加到 Shopee 同源日序列上（标注在标题里）
+ const otherDay=(total.gmv-now.sales)/days.length,otherPrev=(total.gmvPrev-pre.sales)/days.length
+ const tCur=cur.map(d=>d.sales+otherDay),tPrev=prev.map(d=>d.sales+otherPrev)
+ const diag=bdDiagCount()
+ const pend=orders.filter(o=>o.status==='待发货'&&shops.some(s=>s.i===o.shop.i)).length
+ const delta=(a,b)=>b?`<i class="${a>=b?'up':'down'}">${a>=b?'▲':'▼'} ${Math.abs((a-b)/b*100).toFixed(1)}%</i>`:''
+ const avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1)
+ const peak=Math.max(...tCur),pkI=tCur.indexOf(peak)
+ const maxAds=Math.max(...P.list.map(x=>x.ads))||1
+ const kpis=[
+  ['全平台 GMV',money(total.gmv),'',`环比上期 ${delta(total.gmv,total.gmvPrev)}`],
+  ['支付订单',number(total.orders),'单',`客单价 ${money(total.aov)}`],
+  ['广告花费',money(total.ads),'',`广告成交 ${money(total.adSales)}`],
+  ['广告 ROAS',total.roas.toFixed(2),'',`ACOS ${pct(total.ads/total.adSales)}`],
+  ['预估利润',money(total.profit),'',`利润率 ${pct(total.margin)}`],
+  ['退款率',pct(total.refundRate),'',`退款 ${number(total.refunds)} 单`],
+  ['覆盖国家',geo.length,'国',`${P.list.length} 个平台 · 演示示例`],
+  ['高增市场',geo.filter(x=>x.growth>=20).length,'个',`国家增速 ≥ 20%`]
+ ]
+ const ticker=`经营大屏 · 演示示例数据 · 近 14 天（${days[0]} – ${days[13]}） · ${P.list.length} 个平台 / ${geo.length} 个国家 ｜ 全平台 GMV ${money(total.gmv)}（环比 ${total.growth>=0?'+':''}${total.growth.toFixed(1)}%） ｜ 平台 TOP3：${P.list.slice(0,3).map(x=>x.name+' '+money(x.gmv)).join(' / ')} ｜ 国家 TOP3：${geo.slice(0,3).map(x=>x.name+' '+money(x.gmv)).join(' / ')} ｜ 诊断告警 ${diag} 项 · 待发货订单 ${pend} 单 ｜ Shopee 同源经营看板，其他平台与国家为本地演示示例数据`
+ const pills=`<span class="ovsPill">${icon('TriangleAlert',12)}诊断告警 <b>${diag}</b></span><span class="ovsPill">${icon('ShoppingCart',12)}待发货 <b>${pend}</b></span>`
+ return ovShell('biz',`<div class="ovsKpis ovsKpis8">${kpis.map(([l,v,u,f],i)=>`<div class="ovsKpi" style="--d:${i*60}ms"><small>${l}</small><b>${v}<em>${u}</em></b><span>${f}</span></div>`).join('')}</div>
+  <div class="ovsGrid2">
+   <section class="ovsPanel ovsPlatPanel"><h4>${icon('Layers',14)} 平台经营榜<small>近 14 天 · GMV / 环比</small></h4>
+    <ol class="ovsPlat">${P.list.map((x,i)=>`<li style="--d:${i*55}ms"><div class="ovsPlatH"><i style="background:${x.color}">${esc(x.short)}</i><b>${esc(x.name)}</b><em>${money(x.gmv)}</em></div><div class="ovsPlatM"><span>${number(x.orders)} 单</span><span>ROAS ${x.ads?(x.adSales/x.ads).toFixed(2):'—'}</span><span>${(x.gmv/total.gmv*100).toFixed(0)}%</span><span class="${x.growth>=0?'up':'down'}">${x.growth>=0?'▲':'▼'} ${Math.abs(x.growth).toFixed(1)}%</span></div><div class="ovsPlatBar"><span style="width:${(x.gmv/maxGmv*100).toFixed(1)}%"></span></div></li>`).join('')}</ol></section>
+   <section class="ovsPanel ovsMapPanel"><h4>${icon('Globe',14)} 全球国家经营地图<small>${geo.length} 国 · 气泡大小 = GMV · 颜色 = 主力平台</small></h4>
+    <div class="ovsMapWrap">${ovWorldMap(geo)}</div>
+    <ul class="ovsMapLeg">${P.list.map(p=>`<li><i style="background:${p.color}"></i>${esc(p.name)}</li>`).join('')}</ul></section>
+   <section class="ovsPanel ovsGeoPanel"><h4>${icon('Target',14)} 国家成交 TOP8<small>近 14 天 · 主力平台</small></h4>
+    <ol class="ovsGeo">${geo.slice(0,8).map((x,i)=>`<li style="--d:${i*40}ms" title="${esc(x.name)} · ${esc(ovPlatInfo(x.platform).name)} · ${number(x.orders)} 单"><i style="background:${ovPlatInfo(x.platform).color}">${esc(x.code)}</i><b>${esc(x.name)}</b><small>${esc(ovPlatInfo(x.platform).name)}</small><em>${money(x.gmv)}</em><div class="ovsGeoBar"><span style="width:${(x.gmv/maxGeo*100).toFixed(1)}%"></span></div></li>`).join('')}</ol></section>
+   <section class="ovsPanel ovsAdPanel"><h4>${icon('Megaphone',14)} 广告投放效率<small>近 14 天 · 花费 / ROAS / ACOS</small></h4>
+    <ol class="ovsAdList">${[...P.list].sort((a,b)=>b.ads-a.ads).map((x,i)=>{const roas=x.ads?x.adSales/x.ads:0,acos=x.adSales?x.ads/x.adSales*100:0
+     return `<li style="--d:${i*45}ms"><div class="ovsAdH"><i style="background:${x.color}"></i><b>${esc(x.name)}</b><em>ROAS ${roas?roas.toFixed(2):'—'}</em><span>ACOS ${acos?acos.toFixed(1)+'%':'—'}</span></div><div class="ovsAdRow"><div class="ovsAdBar"><span style="width:${(x.ads/maxAds*100).toFixed(1)}%"></span></div><small>${money(x.ads)}</small></div></li>`}).join('')}</ol></section>
+   <section class="ovsPanel ovsTrendPanel"><h4>${icon('TrendingUp',14)} 全平台成交额趋势<small>本期 vs 上期 · 其他平台按 14 天均值平铺</small></h4>
+    <div class="ovsTrendMeta"><span><i style="background:#4f8cff"></i>本期</span><span><i class="dash"></i>上期</span><em>日均 ${money(avg(tCur))}</em><em>峰值 ${esc(days[pkI]||'')} ${money(peak)}</em></div>
+    ${ovDualChart(tCur,tPrev,days,'#4f8cff',false,{h:180,id:'B'})}</section>
+   <section class="ovsPanel ovsSharePanel"><h4>${icon('CircleDollarSign',14)} 平台成交占比<small>按 GMV · ${P.list.length} 个平台</small></h4>
+    ${ovDonut(P.list.map(x=>({name:x.name,val:x.gmv})),'¥'+(total.gmv/10000).toFixed(1)+'万','全平台 GMV')}</section>
+  </div>`,ticker,pills)
+}
+function ovBigPage(){
+ return state.ovBigTab==='biz'?ovBizBig():ovPickBig()
+}
+function overviewPage(){
+ if(state.ovBig)return ovBigPage()
+ const ov=marketOverview,P=ovPlatforms(),total=P.total
+ const geo=[...ov.geo].sort((a,b)=>b.gmv-a.gmv),maxGeo=geo[0].gmv||1
+ const maxGmv=P.list[0].gmv||1
+ const list=bdShops(P.shops,14)
+ const otherDay=(total.gmv-P.now.sales)/P.days.length,otherPrev=(total.gmvPrev-P.pre.sales)/P.days.length
+ const tCur=P.cur.map(d=>d.sales+otherDay),tPrev=P.prev.map(d=>d.sales+otherPrev)
+ const avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1)
+ const peak=Math.max(...tCur),pkI=tCur.indexOf(peak)
+ const delta=(a,b)=>b?`<i class="${a>=b?'up':'down'}">${a>=b?'▲':'▼'} ${Math.abs((a-b)/b*100).toFixed(1)}%</i>`:''
+ const kpis=[
+  ['全平台 GMV',money(total.gmv),`环比上期 ${delta(total.gmv,total.gmvPrev)}`],
+  ['支付订单',number(total.orders),`客单价 ${money(total.aov)}`],
+  ['广告花费',money(total.ads),`广告成交 ${money(total.adSales)}`],
+  ['广告 ROAS',total.roas.toFixed(2),`ACOS ${pct(total.ads/total.adSales)}`],
+  ['预估利润',money(total.profit),`利润率 ${pct(total.margin)}`],
+  ['覆盖国家',geo.length+' 国',`${P.list.length} 个平台 · 演示示例`]
+ ]
+ const spK=[['成交总额',money(P.now.sales)],['支付订单',number(P.now.paid)],['广告花费',money(P.now.ads)],['广告 ROAS',P.now.roas.toFixed(2)],['预估利润',money(P.now.profit)],['退款订单',number(P.now.refunds)]]
+ const trendStats=[['本期日均',money(avg(tCur)),''],['本期峰值',money(peak),`<small>${esc(P.days[pkI]||'')}</small>`],['环比上期',`${total.growth>=0?'+':''}${total.growth.toFixed(1)}%`,'up'],['上期日均',money(avg(tPrev)),'']]
+ return title('全球概览','多平台经营全貌 · Shopee 同源经营看板 + 其他平台演示示例数据，不代表任何平台真实行情',`<div class="actions"><button data-ovbig="toggle">${icon('Globe',15)} 大屏模式</button>${link('公共/选品市场','去 AI 选品','primary')}</div>`)+
+  `<div class="pk-note">${icon('TriangleAlert',15)}<span>全球概览默认展示多平台经营全貌：Shopee 数字由经营看板同源数据实时汇总（${P.shops.length} 家已授权店铺，近 14 天），Amazon / TikTok Shop / Temu / Mercado Libre / SHEIN 与国家点位为本地演示示例数据；选品内容在「大屏模式 → 选品大屏」。数据基准日 ${ov.updated}。</span></div>`+
+  `<div class="pk-ovKpis">${kpis.map(([l,v,f])=>`<div class="pk-kpi"><small>${l}</small><b>${v}</b><span>${f}</span></div>`).join('')}</div>`+
+  `<article class="card pk-ovBlock"><div class="between"><div><h3>经营概览全貌</h3><small>全平台成交趋势与平台经营榜；点右下角进入经营大屏看国家地图与明细</small></div><span class="status warn">演示示例数据</span></div>
+   <div class="pk-ovGrid2 pk-ovGridMain">
+    <section class="pk-ovPane pk-ovTrendPane"><h4>${icon('TrendingUp',15)} 全平台成交额趋势<small>近 14 天 · 本期 vs 上期</small></h4>
+     <div class="pk-ovLegend"><span><i style="background:#4f8cff"></i>本期</span><span><i class="dash"></i>上期</span><em>Shopee 同源日序列 + 其他平台 14 天均值平铺</em></div>
+     <div class="pk-ovChartWrap">${ovDualChart(tCur,tPrev,P.days,'#4f8cff',true,{h:300,id:'L'})}</div>
+     <dl class="pk-ovTrendStats">${trendStats.map(([k,v,c])=>`<div><dt>${k}</dt><dd class="${c}">${v}</dd></div>`).join('')}</dl>
+    </section>
+    <section class="pk-ovPane"><h4>${icon('Layers',15)} 平台经营榜<small>GMV · 订单 · ROAS · 环比</small></h4>
+     <ol class="pk-ovPlat">${P.list.map(x=>`<li><div class="pk-ovPlatH"><i style="background:${x.color}">${esc(x.short)}</i><b>${esc(x.name)}</b><small>${number(x.orders)} 单 · ROAS ${x.ads?(x.adSales/x.ads).toFixed(2):'—'}</small><em>${money(x.gmv)}</em><span class="${x.growth>=0?'up':'down'}">${x.growth>=0?'▲':'▼'} ${Math.abs(x.growth).toFixed(1)}%</span></div><div class="pk-ovPlatBar"><span style="width:${(x.gmv/maxGmv*100).toFixed(1)}%"></span></div></li>`).join('')}</ol>
+     <div class="pk-ovPaneFoot"><span>全平台 GMV ${money(total.gmv)} · ${P.list.length} 个平台 · ${P.shops.length} 家 Shopee 店铺</span><button data-ovgo="biz">进入经营大屏 →</button></div>
+    </section>
+   </div></article>`+
+  `<article class="card pk-ovBlock"><div class="between"><div><h3>全球国家经营地图</h3><small>气泡大小 = 国家 GMV、颜色 = 主力平台；右侧为国家成交 TOP8</small></div><span class="status warn">演示示例数据</span></div>
+   <div class="pk-ovMapGrid"><div class="pk-ovMapWrap">${ovWorldMap(geo,true)}</div>
+    <ol class="pk-ovGeo">${geo.slice(0,8).map((x,i)=>`<li><i>${i+1}</i><b>${esc(x.name)}</b><small><span class="pk-ovGeoDot" style="background:${ovPlatInfo(x.platform).color}"></span>${esc(ovPlatInfo(x.platform).name)}</small><em>${money(x.gmv)}</em><strong class="up">+${x.growth.toFixed(1)}%</strong><div class="pk-ovGeoBar"><span style="width:${(x.gmv/maxGeo*100).toFixed(1)}%"></span></div></li>`).join('')}</ol>
+   </div></article>`+
+  `<article class="card pk-ovBlock"><div class="between"><div><h3>Shopee 经营明细</h3><small>近 14 天 · ${P.shops.length} 家已授权店铺 · 同源经营看板</small></div><span class="status ok">同源数据</span></div>
+   <div class="pk-ovGrid2">
+    <section class="pk-ovPane"><h4>${icon('TrendingUp',15)} 店铺成交 TOP5<small>近 14 天 · 成交额</small></h4><ol class="pk-ovTop">${list.slice(0,5).map((x,i)=>`<li><i class="${i<3?'top':''}">${i+1}</i><span>${esc(x.s.name)} · ${esc(x.s.market)}</span><em>${money(x.sales)}</em></li>`).join('')}</ol></section>
+    <section class="pk-ovPane"><h4>${icon('Sparkles',15)} 关键经营指标<small>Shopee 近 14 天</small></h4><dl class="pk-ovKv2">${spK.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>
+   </div></article>`+
+  `<p class="hintTxt">Shopee 数字与经营看板 / 经营分析同源；其他平台与国家点位为本地虚构示例数据；选品大屏与选品对话同样为本地规则模拟，不发起外部请求。</p>`
+}
+// —— 选品商城：可筛选、可比价的货源市场（与 选品市场 / 素材库 / 素材创作 / 认领 共用 products 货源池） ——
+const MALL_PAGE_SIZES=[12,24,48]
+const MALL_SORTS=[['smart','综合推荐'],['gm_desc','预估毛利率高→低'],['cost_asc','采购价低→高'],['price_desc','建议零售高→低'],['moq_asc','起订量低→高']]
+const MALL_SITE_CODES=['MY','PH','TH','SG','VN']
+const MALL_SITE_NAMES={MY:'马来西亚',PH:'菲律宾',TH:'泰国',SG:'新加坡',VN:'越南'}
+const mallGm=(p,price)=>{const cost=price!=null?price:p.cost;return p.gprice?Math.round((p.gprice-cost)/p.gprice*1000)/10:0}
+const mallDraft=pi=>(db.drafts||[]).find(d=>d.sourceProduct===pi)
+const mallY=v=>'¥'+(Math.round(v*100)/100)
+// 除类目外的筛选（搜索 / 平台 / 只看未入库）—— 类目胶囊的计数以此为基础，切换类目时计数不跳
+function mallBase(){
+ const toks=(state.mallQ||'').trim().toLowerCase().split(/\s+/).filter(Boolean)
+ return products.filter(p=>{
+  if(state.mallPlat&&p.platform!==state.mallPlat)return false
+  if(state.mallOnlyNew&&matOf(p.i))return false
+  if(toks.length){const hay=(p.name+' '+p.category+' '+(p.platform||'')+' '+(p.supplier||'')+' '+(p.supLoc||'')).toLowerCase();if(!toks.every(t=>hay.includes(t)))return false}
+  return true
+ })
+}
+function mallSorted(list){
+ const s=MALL_SORTS.some(x=>x[0]===state.mallSort)?state.mallSort:'smart'
+ const rank=p=>p.badge==='热销'?2:p.badge==='新品'?1:0
+ return [...list].sort((a,b)=>{
+  if(s==='gm_desc')return mallGm(b)-mallGm(a)
+  if(s==='cost_asc')return a.cost-b.cost||mallGm(b)-mallGm(a)
+  if(s==='price_desc')return b.gprice-a.gprice
+  if(s==='moq_asc')return a.moq-b.moq||mallGm(b)-mallGm(a)
+  return rank(b)-rank(a)||mallGm(b)-mallGm(a)||b.cost-a.cost
+ })
+}
+function mallCard(p){
+ const has=!!matOf(p.i),draft=mallDraft(p.i),picked=(state.mallPicked||[]).includes(p.i),gm=mallGm(p),site=MALL_SITE_CODES.includes(state.mallSite)?state.mallSite:''
+ const tag=draft?`<span class="mall-st claimed">已认领 ${esc(draft.id)}</span>`:has?'<span class="mall-st inlib">已入素材库</span>':''
+ const acts=draft?`<button class="primary" data-go="商品管理/采集箱">查看草稿</button>`
+  :has?`<button data-go="公共/素材库">去素材库</button><button class="primary" data-claim="${p.i}">认领至 Shopee</button>`
+  :`<button class="primary" data-mat="${p.i}:商城选中" data-note="选品商城 · ${esc(p.name)}">加入素材库</button>`
+ return `<article class="card mall-card${picked?' picked':''}">
+  <label class="mall-pick"><input type="checkbox" data-mallsel="${p.i}" ${picked?'checked':''} aria-label="选择 ${esc(p.name)}"><span>对比</span></label>
+  <div class="art c${p.i%4}">${icon(p.icon,64)}<small>${esc(p.platform||'1688')}</small>${p.badge?`<span class="mall-badge${p.badge==='热销'?' hot':''}">${esc(p.badge)}</span>`:''}<span class="mall-gm">毛利率 ${gm}%</span></div>
+  <h3 title="${esc(p.name)}">${esc(p.name)}</h3>
+  <small class="mall-sub">${esc(p.category)} · ${esc(p.supplier)} · ${esc(p.supLoc)}</small>
+  <div class="mall-prices">
+   <div><small>采购价</small><b>${mallY(p.cost)}</b></div>
+   <div><small>建议零售</small><b>${mallY(p.gprice)}</b></div>
+   <div><small>单件毛利</small><b class="mall-gain">${mallY(p.gprice-p.cost)}</b></div>
+  </div>
+  ${site?`<p class="mall-siteLine">${esc(MALL_SITE_NAMES[site])}参考零售 <b>${fmtCur(cnyToLocal(p.gprice,site),siteCurrency[site])}</b> · 单件毛利 ${fmtCur(cnyToLocal(p.gprice-p.cost,site),siteCurrency[site])}</p>`:''}
+  <p class="mall-tags"><span>起订 ${p.moq} 件</span><span>${p.shipHours}h 发货</span><span>评分 ${p.rating}</span>${(p.certs||[]).slice(0,2).map(c=>`<span>${esc(c)}</span>`).join('')}</p>
+  ${tag?`<div class="mall-state">${tag}</div>`:''}
+  <div class="actions mall-acts"><button data-mallview="${p.i}">查看详情</button>${acts}</div>
+ </article>`
+}
+function mallDetail(pi){
+ const p=products[pi];if(!p)return
+ const has=!!matOf(p.i),draft=mallDraft(p.i),gm=mallGm(p)
+ const tiers=(p.tiers||[]).map(t=>({...t,gm:mallGm(p,t.price),gain:p.gprice-t.price}))
+ let combos=[[]]
+ ;(p.specs||[]).forEach(s=>{const next=[];combos.forEach(c=>s.options.forEach(o=>next.push([...c,o])));combos=next})
+ const skus=combos.slice(0,12).map((opts,k)=>({sku:'SKU-'+String(p.i+1).padStart(2,'0')+'-'+String(k+1).padStart(2,'0'),label:opts.join(' / ')||'默认规格',stock:60+((p.i*37+k*53)%140)}))
+ const siteRows=MALL_SITE_CODES.map(code=>`<tr><td><b>${code}</b> ${esc(MALL_SITE_NAMES[code])}</td><td>${fmtCur(cnyToLocal(p.gprice,code),siteCurrency[code])}</td><td>${fmtCur(cnyToLocal(p.gprice-p.cost,code),siteCurrency[code])}</td><td>${gm}%</td></tr>`).join('')
+ const html=`<div class="mallD">
+  <div class="mallD-main">
+   <div class="mallD-cover c${p.i%4}">${icon(p.icon,76)}<small>${esc(p.platform||'1688')}</small>${p.badge?`<span class="mall-badge${p.badge==='热销'?' hot':''}">${esc(p.badge)}</span>`:''}</div>
+   <div class="mallD-kv">
+    <div><dt>类目</dt><dd>${esc(p.category)}</dd></div>
+    <div><dt>供应商</dt><dd>${esc(p.supplier)} <small>${esc(p.supLoc)}</small></dd></div>
+    <div><dt>起订量</dt><dd>${p.moq} 件</dd></div>
+    <div><dt>发货时效</dt><dd>${p.shipHours}h 内发货</dd></div>
+    <div><dt>货源评分</dt><dd>${p.rating} / 5.0 · 月销 ${esc(p.monthSales||'—')}</dd></div>
+    <div><dt>上架时间</dt><dd>${esc(p.listedAt||'—')}</dd></div>
+    <div><dt>认证</dt><dd>${(p.certs||[]).length?(p.certs||[]).map(c=>`<span class="mall-chip">${esc(c)}</span>`).join(''):'—'}</dd></div>
+    <div><dt>货源链接</dt><dd><span class="mall-url">${esc(p.sourceUrl||'—')}</span></dd></div>
+   </div>
+  </div>
+  <div class="mallD-side">
+   <div class="mallD-kpis">
+    <div><small>采购价</small><b>${mallY(p.cost)}</b></div>
+    <div><small>建议零售</small><b>${mallY(p.gprice)}</b></div>
+    <div><small>单件毛利</small><b class="mall-gain">${mallY(p.gprice-p.cost)}</b></div>
+    <div><small>预估毛利率</small><b class="mall-gain">${gm}%</b></div>
+   </div>
+   <h4>阶梯价（按采购数量）</h4>
+   <div class="wrap"><table class="mall-table"><thead><tr><th>起订数量</th><th>采购单价</th><th>单件毛利</th><th>毛利率</th></tr></thead><tbody>${tiers.map(t=>`<tr><td>≥ ${t.qty} 件</td><td>${mallY(t.price)}</td><td>${mallY(t.gain)}</td><td><em>${t.gm}%</em></td></tr>`).join('')}</tbody></table></div>
+   <h4>五站点参考零售价 <small>按建议零售价与固定演示汇率折算</small></h4>
+   <div class="wrap"><table class="mall-table"><thead><tr><th>站点</th><th>参考零售价</th><th>单件毛利</th><th>毛利率</th></tr></thead><tbody>${siteRows}</tbody></table></div>
+  </div>
+ </div>
+ <h4 class="mallD-h">规格与 SKU <small>参考库存为演示值；采购价取首档阶梯价</small></h4>
+ <div class="wrap"><table class="mall-table"><thead><tr><th>SKU 编码</th><th>规格</th><th>采购价</th><th>建议零售</th><th>单件毛利</th><th>预估毛利率</th><th>参考库存</th></tr></thead><tbody>${skus.map(s=>`<tr><td>${esc(s.sku)}</td><td>${esc(s.label)}</td><td>${mallY(p.cost)}</td><td>${mallY(p.gprice)}</td><td>${mallY(p.gprice-p.cost)}</td><td>${gm}%</td><td>${s.stock}</td></tr>`).join('')}</tbody></table></div>
+ <div class="actions mallD-acts"><button data-mallask="${p.i}">${icon('Sparkles',14)} 问问 AI 类似款</button>${draft?`<button data-go="商品管理/采集箱">查看草稿 ${esc(draft.id)}</button><button class="primary" data-go="公共/素材库">去素材库</button>`:has?`<button data-go="公共/素材库">去素材库</button><button class="primary" data-claim="${p.i}">认领至 Shopee</button>`:`<button class="primary" data-malladdone="${p.i}">加入素材库</button>`}</div>`
+ modal('货源详情 · '+esc(p.name),html,true)
 }
 function mallPage(){
- const cat=state.tab||'',list=products.filter(p=>!cat||p.category===cat),cats=[...new Set(products.map(p=>p.category))]
- return title('选品商城','货源商城 · 对比采购价与建议零售价，一键加入素材库',link('公共/素材库','素材库 '+(db.materials||[]).length+' →'))+
-  `<div class="filters">${['',...cats].map(c=>`<button class="${cat===c?'active':''}" data-tab="${c}">${c||'全部类目'}</button>`).join('')}</div>
-  <div class="catalog">${list.map(p=>{const has=!!matOf(p.i);return `<article class="card">
-   <div class="art c${p.i%4}">${icon(p.icon,72)}<small>${esc(p.platform||'1688')}</small></div>
-   <h3>${esc(p.name)}</h3><small>${esc(p.category)}</small>
-   <p class="hintTxt">货源 ${esc(p.platform)} · 采购价 ¥${p.cost} · 建议零售 ¥${p.gprice} · 起订 10 件 · 48h 发货</p>
-   <div class="actions">${has?link('公共/素材库','已在素材库'):`<button data-mat="${p.i}:商城选中" class="primary">加入素材库</button>`}</div></article>`}).join('')||empty('当前类目没有货源')}</div>`
+ const site=MALL_SITE_CODES.includes(state.mallSite)?state.mallSite:''
+ const sort=MALL_SORTS.some(x=>x[0]===state.mallSort)?state.mallSort:'smart'
+ const ps=MALL_PAGE_SIZES.includes(+state.mallPs)?+state.mallPs:12
+ const cats=[...new Set(products.map(p=>p.category))]
+ const base=mallBase(),catCnt={};cats.forEach(c=>{catCnt[c]=base.filter(p=>p.category===c).length})
+ const list=mallSorted(base.filter(p=>!state.mallCat||p.category===state.mallCat))
+ const pageCount=Math.max(1,Math.ceil(list.length/ps))
+ const pg=Math.min(Math.max(1,+state.mallPage||1),pageCount);state.mallPage=pg
+ const pageList=list.slice((pg-1)*ps,pg*ps)
+ const inLib=products.filter(p=>matOf(p.i)).length,claimed=products.filter(p=>mallDraft(p.i)).length
+ const avgGm=Math.round(products.reduce((s,p)=>s+mallGm(p),0)/(products.length||1)*10)/10
+ const plats=[...new Set(products.map(p=>p.platform).filter(Boolean))]
+ const picked=(state.mallPicked||[]).filter(i=>products[i]!=null)
+ const pickedLib=picked.filter(i=>matOf(i)).length
+ const cond=[state.mallCat,state.mallPlat,site?MALL_SITE_NAMES[site]+'视角':'',state.mallOnlyNew?'只看未入库':'',(state.mallQ||'').trim()?'关键词「'+(state.mallQ||'').trim()+'」':''].filter(Boolean)
+ const nums=[];for(let n=1;n<=pageCount;n++){if(pageCount>7&&n>1&&n<pageCount&&Math.abs(n-pg)>1){if(nums.at(-1)!=='…')nums.push('…');continue}nums.push(n)}
+ const pager=pageCount>1?`<div class="mall-pager"><small>共 <b>${list.length}</b> 款 · 第 ${(pg-1)*ps+1}–${Math.min(list.length,pg*ps)} 款</small>
+  <div class="mall-pgs"><button data-mallpg="${pg-1}" ${pg<=1?'disabled':''}>‹</button>${nums.map(n=>n==='…'?'<span class="mall-dots">…</span>':`<button data-mallpg="${n}" class="${n===pg?'on':''}">${n}</button>`).join('')}<button data-mallpg="${pg+1}" ${pg>=pageCount?'disabled':''}>›</button></div>
+  <div class="mall-ps"><span>每页</span>${MALL_PAGE_SIZES.map(n=>`<button data-mallps="${n}" class="${ps===n?'on':''}">${n}</button>`).join('')}</div></div>`:''
+ const bar=picked.length?`<div class="mall-bar"><span>已选 <b>${picked.length}</b> 款${pickedLib?` · 其中 ${pickedLib} 款已在素材库（将跳过）`:''}</span><button data-mallclear="1">取消选择</button><button class="primary" data-malladd="1">批量加入素材库</button></div>`:''
+ return title('选品商城','货源市场 · 按站点 / 类目 / 平台 / 价格带筛选，对比采购价、建议零售价与预估毛利率，一键加入素材库或直接认领',link('公共/素材库','素材库 '+(db.materials||[]).length+' →')+link('公共/选品市场','去 AI 选品'))+
+  cards([['在售货源',products.length+' 款'],['覆盖类目',cats.length+' 个'],['货源平台',plats.length+' 个'],['平均预估毛利率',avgGm+'%'],['已入素材库 / 已认领',inLib+' / '+claimed]])+
+  `<div class="card mall-filters">
+   <div class="mall-frow">
+    <div class="mall-search">${icon('Search',15)}<input type="search" data-mallq value="${esc(state.mallQ||'')}" placeholder="搜索名称 / 类目 / 平台 / 供应商（空格分词）" aria-label="搜索货源"></div>
+    <select data-mallplat aria-label="货源平台"><option value="">全部平台</option>${plats.map(x=>`<option value="${esc(x)}" ${state.mallPlat===x?'selected':''}>${esc(x)}</option>`).join('')}</select>
+    <select data-mallsite aria-label="站点视角"><option value="">站点视角：不限</option>${MALL_SITE_CODES.map(c=>`<option value="${c}" ${site===c?'selected':''}>${esc(SITE_LABEL[c])} 参考价</option>`).join('')}</select>
+    <select data-mallsort aria-label="排序">${MALL_SORTS.map(([k,t])=>`<option value="${k}" ${sort===k?'selected':''}>${t}</option>`).join('')}</select>
+    <label class="mall-sw"><input type="checkbox" data-mallonlynew ${state.mallOnlyNew?'checked':''}><span>只看未入库</span></label>
+   </div>
+   <div class="mall-frow mall-cats">
+    <button class="${!state.mallCat?'active':''}" data-mallf="">全部 ${base.length}</button>${cats.map(c=>`<button class="${state.mallCat===c?'active':''}" data-mallf="${esc(c)}">${esc(c)} ${catCnt[c]}</button>`).join('')}
+    ${cond.length?`<span class="mall-cond">已选：${esc(cond.join(' · '))} · 共 ${list.length} 款<button class="text mall-clear" data-mallf="clear">清除筛选</button></span>`:''}
+   </div>
+  </div>`+
+  (list.length?`<div class="mall-grid">${pageList.map(mallCard).join('')}</div>${pager}${bar}`:
+   empty('当前筛选下没有货源 · '+`<button class="text" data-mallf="clear">清除筛选</button> / `+link('公共/选品市场','去 AI 选品问问')))
 }
 function matNewModal(){
  const avail=products.filter(p=>!matOf(p.i))
@@ -213,7 +564,7 @@ function workspacePage(){
   panel(['时间','操作人','动作'],logs.map(l=>[l.time,esc(member(l.by)?.name||l.by||'—'),esc(l.name)]))+
   `<article class="card"><div class="between"><div><h3>演示数据</h3><small>全部业务数据保存在本机浏览器（localStorage · tengo.shopee.v17），不上传服务器</small></div>
    <button class="primary" data-act="wsReset">重置演示数据</button></div>
-   <p class="hintTxt">演示过程中新建 / 发布 / 删除 / 核销后的状态都会留在本机；需要从初始示例数据重新开始（11 家店铺 · 28 条在售店铺商品 · 13 款选品 · 36 条广告计划）时，点右侧「重置演示数据」。重置会清空草稿、在线商品、广告计划、营销活动、财务核销、待办与操作日志，且不可撤销。</p></article>`
+   <p class="hintTxt">演示过程中新建 / 发布 / 删除 / 核销后的状态都会留在本机；需要从初始示例数据重新开始（11 家店铺 · 57 条店铺商品 · 36 款选品货源 · 36 条广告计划）时，点右侧「重置演示数据」。重置会清空草稿、在线商品、广告计划、营销活动、财务核销、待办与操作日志，且不可撤销。</p></article>`
 }
 function modelsPage(){
  return title('模型接入','模型配置、使用范围和调用记录（本机演示，不发起真实模型调用）')+

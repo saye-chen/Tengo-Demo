@@ -12,7 +12,6 @@ const inScope=t=>scoped().some(s=>s.i===t.shop)
 const stage=o=>db.steps[o.number]||ordSeedStep(o)
 const orderStatus=o=>ordStatus(o)
 const pending=()=>orders.filter(o=>scoped().includes(o.shop)&&orderStatus(o)==='待发货')
-const queue=()=>db.tasks.filter(inScope)
 // —— 商品域：币种、草稿状态与范围 ——
 const decFor=c=>c==='VND'?0:2
 const fmtCur=(v,c)=>rates[c]?rates[c][0]+Number(v).toLocaleString('en-US',{minimumFractionDigits:decFor(c),maximumFractionDigits:decFor(c)}):money(v)
@@ -210,7 +209,7 @@ function touchOwner(d){
  log(d.shopIdx??(d.targets?.[0]?.shopIdx??stores.findIndex(s=>s.merchantId===d.merchantId)),'接管草稿（原负责人 '+(prev?.name||'—')+'→'+cm.name+'） · '+(d.name||d.id),{draftId:d.id})
  return true
 }
-const alerts={'AI 自动化':['待人工确认',()=>queue().filter(t=>!t.done).length],采集箱:['发布失败或待核实',()=>drafts().reduce((n,d)=>n+(d.targets||[]).filter(t=>['失败','待核实'].includes(t.status)).length,0)],平台活动:['待处理报名',()=>mkPendingCount()],广告投放:['广告待处理',()=>{if(typeof adAcc!=='function')return 0;let n=scoped().filter(s=>{const a=adAcc(s.i);return a.opened&&a.status==='余额不足'}).length;if(typeof adActivityFeed==='function')n+=adActivityFeed().reduce((a,x)=>a+(x.claim||0),0);return n}],我的订单:['待发货 + 取消申请',()=>pending().length+orders.filter(o=>scoped().includes(o.shop)&&ordStatus(o)==='取消申请').length],售后管理:['待处理退款',()=>orders.filter(o=>ordCase(o)==='待处理'&&scoped().includes(o.shop)).length],结算对账:['账单差异',()=>scoped().filter(s=>s.i===4).length]}
+const alerts={'AI 自动化':['待人工确认',()=>typeof autoPendingCount==='function'?autoPendingCount():0],采集箱:['发布失败或待核实',()=>drafts().reduce((n,d)=>n+(d.targets||[]).filter(t=>['失败','待核实'].includes(t.status)).length,0)],平台活动:['待处理报名',()=>mkPendingCount()],广告投放:['广告待处理',()=>{if(typeof adAcc!=='function')return 0;let n=scoped().filter(s=>{const a=adAcc(s.i);return a.opened&&a.status==='余额不足'}).length;if(typeof adActivityFeed==='function')n+=adActivityFeed().reduce((a,x)=>a+(x.claim||0),0);return n}],我的订单:['待发货 + 取消申请',()=>pending().length+orders.filter(o=>scoped().includes(o.shop)&&ordStatus(o)==='取消申请').length],售后管理:['待处理退款',()=>orders.filter(o=>ordCase(o)==='待处理'&&scoped().includes(o.shop)).length],结算对账:['账单差异',()=>scoped().filter(s=>s.i===4).length]}
 function reminder(name){
  const [label,count]=alerts[name]||[],n=count?.()
  return n?`<sup title="${label} · ${n}">${n}</sup>`:''
@@ -2257,6 +2256,7 @@ function downloadCsv(filename,head,lines){
 }
 function action(d){
  if(d.act==='ord')return orderAction(d.key)
+ if(d.act&&String(d.act).startsWith('auto'))return autoAction(d)
  const {act,key}=d
  if(act&&String(act).startsWith('mkt'))return mktAction(d)
  if(act&&/^ad[A-Z]/.test(act))return adAction(d)
@@ -3513,12 +3513,4 @@ function growthPage(name){
  }
  const live=i===3,plan=/计划|草稿|控制台/.test(tab)
  return header+(plan?'':cards([['内容成交额',money(sales)],['制作投入',money(cost)],['投入产出比',(sales/cost).toFixed(2)]]))+panel(['店铺',live?'直播场次':'视频标题',plan?'排期':'观看量',plan?'状态':'归因成交','素材'],rows.map(({s,r,v})=>[storeLabel(s),products[s.i].name+(live?' · 新品专场':' · 开箱'),plan?(tab==='草稿箱'?'未排期':'12/18 19:00'):number(r.traffic[2]*(live?2:4)),plan?(tab==='草稿箱'?'草稿':'待开始'):money(v),link('公共/素材创作','去创作')]))
-}
-function automation(){
- const tab=state.tab,list=queue(),done=list.filter(t=>t.done).length
- const head=title('AI 自动化','本机任务模拟 · 需人工确认，无后台调度或平台写入',btn('＋ 创建任务','task','每日经营巡检','primary'))+strip('自动化概览 任务中心 策略管理 执行记录 异常处理','任务中心')
- if(tab==='策略管理')return head+panel(['策略','触发方式','执行限制','操作'],['每日经营巡检','库存预警','广告余额巡检','物流异常识别','结算差异核对'].map(t=>[t,'手动','需人工确认',btn('创建任务','task',t)]))
- if(tab==='执行记录')return head+historyTable('任务')
- return head+(tab==='自动化概览'?cards([['任务总数',list.length],['待人工确认',list.length-done],['模拟完成',done],['诊断跟进中',jobs().filter(t=>!t.done).length]]):'')+
- section('经营诊断',taskView())+section(tab==='异常处理'?'待人工确认':'跨店任务',listPanel(['任务','店铺','状态','操作'],list.filter(t=>tab!=='异常处理'||!t.done).map(t=>[t.name,stores[t.shop].name,t.done?'模拟完成':'待人工确认',t.done?'—':btn('确认模拟执行','run',db.tasks.indexOf(t))])))
 }
