@@ -3050,3 +3050,50 @@ dialog.adPolDlg>.adForm.adPolForm{flex:1 1 auto;min-height:0;gap:0;padding:0;dis
 .adPolHint:empty{margin:0}
 dialog.adPolDlg .adNewFoot{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 24px;border-top:1px solid #edf0f7;background:#fff}
 dialog.adPolDlg .adNewFoot .adFootActs{display:flex;gap:8px;align-items:center}
+/* 策略管理弹窗：KPI + 状态筛选 + 搜索 + 表格 + 分页（对齐活动营销「批量策略」管理页） */
+dialog.adPolMgDlg{width:min(1240px,96vw);max-height:92vh;overflow:auto}
+.adPolKpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 10px}
+.adPolKpi{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid #e6e9f3;border-radius:12px;background:#fbfcff;min-width:0}
+.adPolKpi small{font-size:11.5px;color:#7b849c}
+.adPolKpi b{font-size:19px;color:#2b3350;font-variant-numeric:tabular-nums;line-height:1.2}
+.adPolKpi span{font-size:11px;color:#8a92a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adPolKpi.on b{color:#0d7c52}.adPolKpi.off b{color:#a8680c}.adPolKpi.ok b{color:#4a3dd0}
+.adPolBar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 8px}
+.adPolChips{display:flex;gap:6px;flex-wrap:wrap}
+.adPolChip{height:28px;padding:0 12px;border-radius:14px;border:1px solid #dfe3ee;background:#fff;color:#4b5470;font-size:12.5px;cursor:pointer}
+.adPolChip:hover{border-color:#b9b0f5;color:#3f33b8}
+.adPolChip.on{background:#5b4bdb;border-color:#5b4bdb;color:#fff;font-weight:600}
+.adPolSearch{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+dialog .adPolSearch input{height:32px!important;width:230px!important;min-width:180px;padding:0 10px!important;margin:0!important;border:1px solid #d5daea!important;border-radius:9px!important;font-size:12.5px;background:#fff;box-sizing:border-box}
+dialog .adPolSearch input:focus{outline:2px solid #c9c2fb;border-color:#8f84f2!important}
+dialog .adPolSearch button{height:32px;padding:0 12px;margin:0;font-size:12.5px;white-space:nowrap}
+.adPolFbar{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#6d778e;margin:0 0 8px;padding:6px 10px;border-radius:9px;background:#f7f6ff;border:1px solid #e6e2ff}
+.adPolFbar b{color:#3f33b8}
+.adPolFbar button{border:0;background:none;color:#4a3dd0;font-size:12px;cursor:pointer;text-decoration:underline}
+.adPolTbl{overflow:auto;border:1px solid var(--ad-line,#e9ecf5);border-radius:12px;background:#fff}
+.adPolTbl table{width:100%;border-collapse:collapse;font-size:12.5px}
+.adPolTbl th{position:sticky;top:0;z-index:1;background:#f7f8fc;text-align:left;padding:9px 10px;color:#6d778e;font-weight:600;white-space:nowrap}
+.adPolTbl td{padding:10px;border-top:1px solid #f0f2f8;vertical-align:top}
+.adPolTbl td:nth-child(1){min-width:150px}
+.adPolTbl td:nth-child(2){white-space:nowrap}
+.adPolTbl td:nth-child(3){white-space:nowrap}
+.adPolTbl td:nth-child(4){min-width:210px}
+.adPolTbl td:nth-child(5){min-width:132px;color:#4b5470;white-space:nowrap}
+.adPolTbl td:nth-child(6){min-width:118px;white-space:nowrap;color:#4b5470;font-variant-numeric:tabular-nums}
+.adPolCell{display:flex;gap:5px;line-height:1.5}
+.adPolCell small{flex:0 0 28px;color:#8a92a8;font-size:11.5px;padding-top:1px}
+.adPolCell b{font-weight:600;color:#2b3350}
+.adPolRowOps{display:flex;flex-wrap:nowrap;gap:4px;min-width:214px}
+.adPolRowOps button{height:26px;padding:0 8px;font-size:12px;white-space:nowrap}
+.adPolPager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 2px 4px;font-size:12px;color:#6d778e}
+.adPolPager b{color:#2b3350}
+.adPolPgBtns{display:flex;gap:4px}
+.adPolPgBtns button{min-width:28px;height:26px;padding:0 8px;border:1px solid #dfe3ee;border-radius:7px;background:#fff;color:#4b5470;font-size:12px;cursor:pointer}
+.adPolPgBtns button:hover:not(:disabled){border-color:#8f84f2;color:#3f33b8}
+.adPolPgBtns button.on{background:#5b4bdb;border-color:#5b4bdb;color:#fff;font-weight:600}
+.adPolPgBtns button:disabled{opacity:.45;cursor:not-allowed}
+.adPolEmpty{padding:26px 10px;text-align:center;color:#6d778e}
+.adPolEmpty b{display:block;font-size:14px;color:#2b3350;margin-bottom:4px}
+.adPolEmpty p{margin:0 auto 10px;max-width:520px;font-size:12.5px;line-height:1.6}
+.adPolEmpty button{height:30px;padding:0 14px;border-radius:9px;border:1px solid #dcd6ff;background:#f5f3ff;color:#4a3dd0;font-size:12.5px;cursor:pointer}
+@media (max-width:1100px){.adPolKpis{grid-template-columns:repeat(3,1fr)}}
