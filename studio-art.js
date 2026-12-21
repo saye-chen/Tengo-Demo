@@ -1,5 +1,5 @@
-
-// Original vector product illustrations. Inline data URLs also work in the offline demo.
+// 内容封面设计器：离线 SVG。按商品插画（index）+ 构图/配色变体（variant）+ 文案（meta：标题 / 店铺 / 类型角标 / 副标题）生成 9:16 竖版封面。
+// 不传 meta 时输出纯商品示意插画（素材底图）。
 const studioArt=(()=>{
  const cache=new Map()
  const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
@@ -26,21 +26,56 @@ const studioArt=(()=>{
  '<path d="M74 70V15M126 70V15" stroke="#666" stroke-width="14"/><rect x="39" y="58" width="122" height="122" rx="22" fill="url(#silver)"/><rect x="52" y="64" width="103" height="105" rx="17" fill="url(#pearl)"/><rect x="82" y="123" width="44" height="12" rx="6" fill="#333"/>',
  '<path d="M20 54L100 16L180 54V146L100 184L20 146Z" fill="url(#silver)"/><path d="M20 54L100 94L180 54M100 94V184" stroke="white" fill="none" stroke-width="4"/>'
  ]
- return (index=0,variant=0)=>{
-   const k=index+':'+variant
-   if(cache.has(k))return cache.get(k)
-   const [a,b]=[['#c7c3ff','#6a56cf'],['#ffdfac','#f28258'],['#9de7df','#188f91'],['#a1c5ff','#3c61a5'],['#fbe6b7','#c98844'],['#ffbecd','#ba4a78']][(index+variant*2)%6]
-   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
-   <defs>${[['bg',a,b],['silver','#fff','#9297ac'],['dark','#525969','#171a22'],['pearl','#fbfbff','#c3c7da']].map(([id,l,r])=>`<linearGradient id="${id}" x2=".85" y2="1"><stop stop-color="${l}"/><stop offset="1" stop-color="${r}"/></linearGradient>`).join('')}</defs>
-   <path fill="url(#bg)" d="M0 0h300v400H0z"/>
-   <circle cx="48" cy="110" r="142" fill="white" opacity=".16"/>
-   <path d="M0 296L300 220V400H0Z" fill="#fff" opacity=".21"/>
-   ${repeat(5,i=>`<circle cx="278" cy="280" r="${82+i*12}" stroke="white" opacity=".26" fill="none"/>`)}
-   <ellipse cx="147" cy="315" rx="94" ry="12" fill="#17153d" opacity=".13"/>
-   <g transform="translate(150 197) rotate(${[-15,12,-4][variant]}) scale(1.25) translate(-100 -100)">${devices[index%devices.length]}</g></svg>`
+ // 每套配色：[背景渐变起, 背景渐变止, 点缀色, 装饰暗色]
+ const palettes=[
+  ['#cdc6ff','#6b52d8','#fff1a8','#3a2c8a'],
+  ['#ffd9b8','#ef7b54','#fff6d8','#8c3a20'],
+  ['#a6efe6','#168f92','#fdffb8','#07505a'],
+  ['#a9c9ff','#35589f','#ffe9a3','#183263'],
+  ['#fbe7b3','#c6802f','#ffffff','#6d4212'],
+  ['#ffc4d4','#b8437a','#fff3c4','#6d1f47'],
+  ['#bac4ff','#4038a8','#b6ffe6','#1d1963'],
+  ['#d7f2a8','#4a8a3c','#fff7c9','#214d1f']
+ ]
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+ const lines=(text,n=8,max=2)=>{const t=[...String(text||'').replace(/\s+/g,' ').trim()];const out=[];for(let i=0;i<t.length&&out.length<max;i+=n)out.push(t.slice(i,i+n).join(''));if(t.length>n*max)out[max-1]=out[max-1].slice(0,n-1)+'…';return out}
+ return (index=0,variant=0,meta)=>{
+   const m=meta||{},key=[index,variant,m.title||'',m.shop||'',m.kind||'',m.sub||''].join('|')
+   if(cache.has(key))return cache.get(key)
+   const P=palettes[(index+variant*3)%palettes.length],rot=[-9,7,-3,10][variant%4]
+   const kind=m.kind||'art'
+   const chip=kind==='live'?['#ff3b4f','● LIVE 直播',18]:kind==='video'?['#5b4ad5','▶ SHOPEE VIDEO',18]:kind==='product'?['#1c2438','在售商品',18]:null
+   const chipW=chip?(kind==='video'?142:kind==='live'?108:84):0
+   const titleLines=lines(m.title,8,2),hasText=!!m.title||!!m.sub
+   const shape=variant%3
+   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640" preserveAspectRatio="xMidYMid slice">
+   <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="${P[0]}"/><stop offset="1" stop-color="${P[1]}"/></linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0b24" stop-opacity="0"/><stop offset=".55" stop-color="#0d0b24" stop-opacity=".72"/><stop offset="1" stop-color="#0d0b24" stop-opacity=".94"/></linearGradient>
+    <linearGradient id="silver" x2=".85" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9297ac"/></linearGradient>
+    <linearGradient id="dark" x2=".85" y2="1"><stop stop-color="#525969"/><stop offset="1" stop-color="#171a22"/></linearGradient>
+    <linearGradient id="pearl" x2=".85" y2="1"><stop stop-color="#fbfbff"/><stop offset="1" stop-color="#c3c7da"/></linearGradient>
+    <clipPath id="frame"><rect width="360" height="640" rx="0"/></clipPath>
+   </defs>
+   <g clip-path="url(#frame)">
+    <rect width="360" height="640" fill="url(#bg)"/>
+    ${shape===0?`<circle cx="34" cy="176" r="170" fill="#fff" opacity=".15"/><circle cx="322" cy="120" r="92" fill="${P[3]}" opacity=".13"/>`:shape===1?`<path d="M0 150L360 70V230L0 310Z" fill="#fff" opacity=".14"/><circle cx="312" cy="96" r="64" fill="#fff" opacity=".18"/>`:`<circle cx="310" cy="210" r="150" fill="#fff" opacity=".14"/><path d="M0 0H150L0 220Z" fill="${P[3]}" opacity=".12"/>`}
+    <g opacity=".28">${repeat(6,y=>repeat(9,x=>`<circle cx="${26+x*16}" cy="${70+y*16}" r="1.4" fill="#fff"/>`))}</g>
+    <path d="M0 420Q180 360 360 428V640H0Z" fill="#fff" opacity=".13"/>
+    <g opacity=".35" fill="none" stroke="#fff" stroke-width="2">${repeat(4,i=>`<circle cx="330" cy="470" r="${58+i*26}"/>`)}</g>
+    <ellipse cx="180" cy="392" rx="112" ry="14" fill="#17153d" opacity=".22"/>
+    <g transform="translate(180 268) rotate(${rot}) scale(1.62) translate(-100 -100)">${devices[index%devices.length]}</g>
+    ${chip?`<g transform="translate(${18} 118)"><rect width="${chipW}" height="30" rx="15" fill="${chip[0]}"/><text x="${chipW/2}" y="20" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="14" font-weight="700" fill="#fff">${esc(chip[1])}</text></g>`:''}
+    ${m.shop?`<g transform="translate(${342-58} 118)"><rect width="58" height="30" rx="15" fill="#ffffff" opacity=".92"/><text x="29" y="20" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB',sans-serif" font-size="14" font-weight="800" fill="#1c2438">${esc(m.shop)}</text></g>`:''}
+    ${hasText?`<rect y="330" width="360" height="310" fill="url(#fade)"/>
+    <g font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" fill="#fff">
+     ${titleLines.map((t,i)=>`<text x="20" y="${414+i*34}" font-size="27" font-weight="800" letter-spacing="-.5">${esc(t)}</text>`).join('')}
+     ${m.sub?`<text x="20" y="${414+titleLines.length*34+8}" font-size="15" font-weight="600" fill="#ffe08a">${esc([...m.sub].slice(0,20).join(''))}</text>`:''}
+     <text x="340" y="622" text-anchor="end" font-size="10" fill="#fff" opacity=".5" letter-spacing="1.2">TENGO · CONTENT</text>
+    </g>`:''}
+   </g></svg>`
    const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
-   cache.set(k,url)
+   cache.set(key,url)
    return url
  }
 })()
-

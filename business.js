@@ -210,7 +210,7 @@ function touchOwner(d){
  log(d.shopIdx??(d.targets?.[0]?.shopIdx??stores.findIndex(s=>s.merchantId===d.merchantId)),'接管草稿（原负责人 '+(prev?.name||'—')+'→'+cm.name+'） · '+(d.name||d.id),{draftId:d.id})
  return true
 }
-const alerts={'AI 自动化':['待人工确认',()=>queue().filter(t=>!t.done).length],采集箱:['发布失败或待核实',()=>drafts().reduce((n,d)=>n+(d.targets||[]).filter(t=>['失败','待核实'].includes(t.status)).length,0)],平台活动:['待处理报名',()=>mkPendingCount()],广告投放:['广告待处理',()=>{if(typeof adAcc!=='function')return 0;let n=scoped().filter(s=>{const a=adAcc(s.i);return a.opened&&a.status==='余额不足'}).length;if(typeof adActivityFeed==='function')n+=adActivityFeed().reduce((a,x)=>a+(x.claim||0),0);return n}],我的订单:['待发货',()=>pending().length],售后管理:['待处理退款',()=>orders.filter(o=>ordCase(o)==='待处理'&&scoped().includes(o.shop)).length],结算对账:['账单差异',()=>scoped().filter(s=>s.i===4).length]}
+const alerts={'AI 自动化':['待人工确认',()=>queue().filter(t=>!t.done).length],采集箱:['发布失败或待核实',()=>drafts().reduce((n,d)=>n+(d.targets||[]).filter(t=>['失败','待核实'].includes(t.status)).length,0)],平台活动:['待处理报名',()=>mkPendingCount()],广告投放:['广告待处理',()=>{if(typeof adAcc!=='function')return 0;let n=scoped().filter(s=>{const a=adAcc(s.i);return a.opened&&a.status==='余额不足'}).length;if(typeof adActivityFeed==='function')n+=adActivityFeed().reduce((a,x)=>a+(x.claim||0),0);return n}],我的订单:['待发货 + 取消申请',()=>pending().length+orders.filter(o=>scoped().includes(o.shop)&&ordStatus(o)==='取消申请').length],售后管理:['待处理退款',()=>orders.filter(o=>ordCase(o)==='待处理'&&scoped().includes(o.shop)).length],结算对账:['账单差异',()=>scoped().filter(s=>s.i===4).length]}
 function reminder(name){
  const [label,count]=alerts[name]||[],n=count?.()
  return n?`<sup title="${label} · ${n}">${n}</sup>`:''
@@ -468,7 +468,7 @@ function draftBoxView(){
   <div class="dxHeadR">
    <div class="dxSeg"><button type="button" data-act="view" class="${!state.byShop?'on':''}">商品视图</button><button type="button" data-act="view" class="${state.byShop?'on':''}">店铺视图</button></div>
    <select aria-label="当前操作人" data-scope="user" class="userSel dxUser" title="切换当前操作人，用于认领人 / 负责人 / 操作记录演示">${members.map(m=>`<option value="${m.id}" ${state.user===m.id?'selected':''} title="${esc(m.role)}">操作人：${esc(m.name)}</option>`).join('')}</select>
-   ${link('公共/产品采集','从公共采集认领')}
+   ${link('公共/素材库','从素材库认领')}
    ${btn('＋ 新建商品','newMenu','','primary')}
   </div>
  </div>`
@@ -524,7 +524,7 @@ function draftBoxView(){
     price,(d.models||[]).map(m=>m.stock).join(' / ')||'—',whoCell(d),
     `<div class="dxSt">${stateTag(st)}${t&&t.failReason?`<button type="button" class="failLink" data-act="taskDetail" data-key="${t.taskId}">${esc(t.failReason)}</button>`:''}${t&&t.taskId?`<small class="dxTid">${t.taskId}${t.attempt>1?' · 第'+t.attempt+'次':''}</small>`:''}</div>`,
     `<div class="dxActs">${actions}${isLaunched(d)&&d.type==='global'?btn('在线商品管理','inOnline',d.id):btn('编辑','draftEdit',d.id)}<button type="button" class="dxMoreBtn" data-act="draftMore" data-key="${moreKey}" aria-label="更多操作" title="更多操作">⋯</button></div>`]
-  }))}</div>`:empty('当前筛选没有发布项。'+link('公共/产品采集','前往公共采集箱认领'))
+  }))}</div>`:empty('当前筛选没有发布项。'+link('公共/素材库','前往素材库认领'))
  }else{
   body=pageList.length?`<div class="draftList goodsView">${panel([headPick,'商品 / 来源 / 归属','SKU · 全球售价(CNY) · 库存','认领人 / 负责人','目标店铺与状态','状态','操作'],pageList.map(d=>{
    const st=draftState(d),p=d.sourceProduct!=null?products[d.sourceProduct]:null
@@ -540,7 +540,7 @@ function draftBoxView(){
     `<div class="prodCell"><span class="thumb ${(d.images&&d.images.length)?'has':'no'}">${icon(p?.icon||'Box',16)}</span><div><b>${esc(d.name||'未命名商品')}</b><br><small>${d.id} · ${origin} · <span class="tag ${src==='本地新建'?'gray':''}">${src}</span>${gTag}${d.images&&d.images.length?'<span class="tag gray">主图 '+d.images.length+' 张</span>':'<span class="tag warn">缺主图</span>'}</small><br><small class="ownLine">${esc(owner)} · ${d.type==='standard'?'shop '+stores[d.shopIdx].shopId:'merchant '+d.merchantId} · 更新 ${esc(String(d.updatedAt||'').slice(5,16))}</small></div></div>`,
     skus,whoCell(d),draftTargetCell(d),stateTag(st),
     `<div class="dxActs">${mainAct}${launched?'':btn('编辑','draftEdit',d.id)}<button type="button" class="dxMoreBtn" data-act="draftMore" data-key="${d.id}" aria-label="更多操作" title="更多操作">⋯</button></div>`]
-  }))}</div>`:empty('暂无匹配草稿。'+link('公共/产品采集','前往公共采集箱认领'))
+  }))}</div>`:empty('暂无匹配草稿。'+link('公共/素材库','前往素材库认领'))
  }
  const pager=pagerHTML(list.length,pg,pageCount)
  const bulk=canPickRows()&&picked.size?`<div class="bulkDock"><small>已选 <b>${picked.size}</b> 项${pageCount>1?'（跨页保留）':''}</small><span class="bulkSep"></span><button type="button" class="bulkBtn primary" data-act="batchPublish">批量发布（${picked.size}）</button><button type="button" class="bulkBtn" data-act="batchGlobal">批量创建全球</button><button type="button" class="bulkBtn" data-act="batchPrice">批量改价</button><button type="button" class="bulkBtn" data-act="batchStock">批量改库存</button><button type="button" class="bulkBtn" data-act="batchAssign">批量分配店铺</button><button type="button" class="bulkBtn" data-act="batchTransfer">批量转交</button><button type="button" class="bulkBtn" data-act="batchTemplate">批量套用模板</button><button type="button" class="bulkBtn" data-act="batchExport">批量导出</button><button type="button" class="bulkBtn danger" data-act="batchRemove">批量移除</button><button type="button" class="bulkBtn ghost" data-act="clearPick">取消选择</button></div>`:''
@@ -853,6 +853,7 @@ function modelsHTML(d){
  const hasTier=ms.some(m=>m.tiers&&m.tiers.length)
  const sumStock=ms.reduce((a,m)=>a+(+m.stock||0),0)
  const dotOf=label=>{for(const t of d.tier||[]){if(t.colors&&t.colors[label])return `<i class="tDot" style="background:${t.colors[label]}"></i>`}return ''}
+ const syncSites=d.type==='global'?locImpactShops(d,'CNZ'):[]
  const rows=ms.map((m,i)=>`<tr data-mi="${i}">
    ${hasTier?`<td>${(m.tiers||[]).map(t=>`<span class="tierChip">${dotOf(t)}${esc(t)}</span>`).join('')||'<span class="muted">默认</span>'}</td>`:''}
    <td class="mImgCell"><button type="button" class="mImgBtn${m.image?' has':''}" data-act="draftModelImg" data-key="${i}" title="${m.image?'SKU 规格图：'+esc((assetById(m.image)||{}).name||m.image)+'（点击更换）':'设置 SKU 规格图'}">${m.image?icon('Images',16):icon('Plus',14)}</button></td>
@@ -865,6 +866,7 @@ function modelsHTML(d){
  const bulk=hasTier?`<div class="bulkBar"><span>批量填充</span><label>售价 ¥<input id="bulkPrice" type="number" min="0.01" step="0.01" placeholder="留空不改"></label><label>${d.type==='global'?'中国跨境仓 CNZ 库存':'库存'}<input id="bulkStock" type="number" min="0" step="1" placeholder="留空不改"></label><button type="button" class="bulkBtn" data-act="draftBulkApply">应用到全部 SKU</button></div>`:''
  return `<div class="fld">
    <div class="fRow"><span class="fLbl">${hasTier?'各规格价格、库存与 SKU 编码':'全球商品价格与商品数量'} <span class="fCnt">${d.type==='standard'?'普通商品直接按站点币种定价，此处为 CNY 参考价':'全球价 CNY；发布后按站点汇率换算为店铺币种'}</span></span>${hasTier?btn('＋ 手工添加 SKU 行','draftModelAdd'):''}</div>
+   ${syncSites.length>1?`<div class="apiBanner warnBanner"><b>⚠ 共享库存提醒 · 改 CNZ 会同步 ${syncSites.length} 个已发布站点</b><span>此处填写的「中国跨境仓 CNZ」是同一个全球商品的共享库存，保存后以下站点会一起变成新值，不是只改某一个国家：${syncSites.map(esc).join('、')}${d.targets?.filter(t=>t.status==='成功'&&t.itemId).map(t=>stores[t.shopIdx]).some(s=>shopLocIds(s).includes('TH000001Z'))?'；泰国本地仓 TH000001Z 不在此处改，只影响绑定它的店铺':''}。</span></div>`:''}
    ${bulk}
    <div class="skuWrap"><table class="skuTable"><thead><tr>${hasTier?'<th>规格组合</th>':''}<th>规格图</th><th>SKU 编码 <em>*</em></th><th>采购成本 (CNY)<br><small>定价模板用</small></th><th>${hasTier?'全球售价 (CNY)':'全球商品价格 (CNY)'} <em>*</em></th><th>${hasTier?'库存':'商品数量'} <em>*</em></th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
    <div class="skuSum">共 <b>${ms.length}</b> 个 SKU · 总库存 <b>${sumStock}</b>${d.type==='global'?'（CNZ 中国跨境仓；3PF 本地仓等其他仓库库存在「在线商品 → 全球商品 → 改多仓库存」按仓库维护）':''}${hasTier?' · 价格留空将沿用首行价格':''}</div>
@@ -1084,6 +1086,10 @@ function shopLocIds(s){return (s.locations&&s.locations.length)?s.locations:['CN
 // 某店铺里这个 SKU 的库存分布（只取该店绑定仓）
 function shopVisibleLocs(s,m){const gl=globalLocs(m),l={};shopLocIds(s).forEach(id=>l[id]=+(gl[id]??0));return l}
 function locTxt(l){return Object.entries(l).map(([k,v])=>`${whShort(k)} ${v}`).join(' + ')}
+// 改某个仓会同步到的已发布站点（共享库存提示用）：同一全球商品按绑定仓取库存，改 CNZ 会联动所有拿 CNZ 的站点
+function locImpactShops(d,loc){
+ return ((d&&d.targets)||[]).filter(t=>t.status==='成功'&&t.itemId&&shopLocIds(stores[t.shopIdx]).includes(loc)).map(t=>{const s=stores[t.shopIdx];return s.code+' '+s.name})
+}
 function siLocsTxt(s,m){const l=(m.locStocks&&Object.keys(m.locStocks).length)?m.locStocks:null;return l?locTxt(l):String(m.stock)}
 function syncGlobalToShops(d,opts={}){
  const syncInfo=opts.info!==false,syncPrice=opts.price!==false
@@ -1408,7 +1414,7 @@ function shopProductsHtml(base){
    siCostCell(si,s,key),
    `<span class="owState ${st==='在售'?'ok':st==='售罄'?'warn':st==='下架'?'gray':'gray'}">${esc(st)}</span>`,
    `<span class="owTime" title="${esc(si.updatedAt||'—')}">${relTime(si.updatedAt)}</span>`,
-   `<div class="owActs"><button class="owEdit" type="button" data-act="siEdit" data-key="${key}">编辑</button>${si.origin==='global'&&gd&&gd.models&&gd.models.length?`<button type="button" class="owQuick" data-act="globalStock" data-key="${gd.id}">改库存</button>`:''}<button type="button" class="owMoreBtn" data-act="siMore" data-key="${key}" aria-label="更多操作" title="更多操作">⋯</button></div>`]
+   `<div class="owActs"><button class="owEdit" type="button" data-act="siEdit" data-key="${key}">编辑</button>${si.origin==='global'&&gd&&gd.models&&gd.models.length?`<button type="button" class="owQuick" data-act="globalStock" data-key="${gd.id}" title="共享库存：改 CNZ 会同步所有已发布站点，保存前二次确认">改库存</button>`:''}<button type="button" class="owMoreBtn" data-act="siMore" data-key="${key}" aria-label="更多操作" title="更多操作">⋯</button></div>`]
  })
  const tableHTML=rows.length?`<div class="owTable">${panel([canPickRows()?`<input type="checkbox" data-sipickall="1" ${allChecked?'checked':''} aria-label="全选当前页">`:'','商品','店铺 / 类型','SKU · 售价 · 库存','成本价 · 毛利','状态','更新时间','操作'],rows)}</div>`:empty('当前范围暂无店铺商品。'+link('商品管理/采集箱','从采集箱发布'))
  return onlineTop('店铺商品',base,db.drafts.filter(d=>d.type==='global'&&d.globalItemId&&draftInScope(d)),pills)+toolbar+tableHTML+bulk+pagerHTML(list.length,pg,pageCount)
@@ -1887,7 +1893,7 @@ function merchandise(name){
  return onlineView()
 }
 // —— 全球商品管理面板：对已发布 MPSKU 的增（发布）/ 查（列表）/ 改（单店或全球同步）/ 删（单店或级联） ——
-let gpCtx=null
+let gpCtx=null,gsPending=null,gpStockPending=null
 function openGlobalDetail(id){
  const d=getDraft(id);if(!d)return
  gpCtx=id
@@ -1911,7 +1917,7 @@ function globalDetailHtml(d){
    priceLines,
    stockLines,
    stateTag(st),
-   `<div class="rowActions"><div class="raTop">${btn('改价','siPrice',t.shopIdx+':'+t.itemId,'primary')}${d.models.length?btn('改库存','globalStock',d.id):''}</div><div class="raSub">${btn('编辑信息','siEdit',t.shopIdx+':'+t.itemId)}<span class="dot">·</span>${btn(st==='下架'?'上架':'下架','siToggle',t.shopIdx+':'+t.itemId)}<span class="dot">·</span>${btn('删除','siDelete',t.shopIdx+':'+t.itemId)}</div></div>`]
+   `<div class="rowActions"><div class="raTop">${btn('改价','siPrice',t.shopIdx+':'+t.itemId,'primary')}${d.models.length?btn('改库存（共享同步）','globalStock',d.id):''}</div><div class="raSub">${btn('编辑信息','siEdit',t.shopIdx+':'+t.itemId)}<span class="dot">·</span>${btn(st==='下架'?'上架':'下架','siToggle',t.shopIdx+':'+t.itemId)}<span class="dot">·</span>${btn('删除','siDelete',t.shopIdx+':'+t.itemId)}</div></div>`]
  })
  return `<div class="tlMeta"><span>global_item_id <b>${esc(d.globalItemId||'—')}</b></span><span>草稿 <b>${d.id}</b></span><span>${esc(d.owner||'')} · merchant ${esc(d.merchantId||'—')}</span><span>${stateTag(draftState(d))}</span></div>
   <div class="gpStats">
@@ -1922,7 +1928,7 @@ function globalDetailHtml(d){
   </div>
   <p><b>${esc(d.name)}</b> <small>· ${esc(d.categoryName||'—')}</small></p>
   <div class="secHeadRow"><h4 class="formSec">各站点店铺商品（MPSKU · get_published_list）</h4>${pubs.length?btn('改全球价 / SKU','draftEdit',d.id):''}${d.models.length?btn('改库存（按仓库）','globalStock',d.id,'primary'):''}</div>
-  <p class="hintTxt">改库存入口：点右上「改库存（按仓库）」，或点任一站点行操作里的「改库存」，按仓库（中国跨境仓 CNZ / 3PF 本地仓）填写后保存并同步各站点。</p>
+  <p class="hintTxt">改库存入口：点右上「改库存（按仓库）」，或点任一站点行操作里的「改库存」，按仓库（中国跨境仓 CNZ / 3PF 本地仓）填写后保存并同步各站点。<b>注意：库存是同一个全球商品全站点共享的，改 CNZ 会同步所有拿 CNZ 的已发布站点，保存前会弹出受影响站点确认。</b></p>
   ${pubRows.length?`<div class="wrap"><table><thead><tr><th>站点 / 店铺 / 类型</th><th>item_id</th><th>本地售价（按 SKU）</th><th>库存（按该店绑定仓）</th><th>状态</th><th>操作</th></tr></thead><tbody>${pubRows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:'<p class="muted">尚未发布到任何店铺。点击下方「发布到店铺」，一次可选择多个站点（每站点限 1 家）。</p>'}
   <div class="permBox"><b>SKU 价格 / 库存怎么改（全球商品视角）</b><ul>
    <li><b>改某个站点某个 SKU 的价格</b> → 点该站点行「改价」，调用 <b>product.update_price</b>（按该店 model_id、站点币种，受该店 price_limit）：只改这一个站点的这个 SKU，其他站点与全球价不变。</li>
@@ -1986,13 +1992,15 @@ function globalStockModal(id){
  const d=getDraft(id);if(!d)return
  const pubs=(d.targets||[]).filter(t=>t.status==='成功'&&t.itemId)
  const locs=merchantLocIds(d.merchantId)
+ const cnzShops=locImpactShops(d,'CNZ'),localShops=locs.filter(l=>l!=='CNZ').map(l=>({l,shops:locImpactShops(d,l)})).filter(x=>x.shops.length)
  modal('改多仓库存 · '+esc(d.name),
   `<div class="tlMeta"><span>global_item_id <b>${esc(d.globalItemId||'—')}</b></span><span>草稿 ${d.id}</span><span>已发布 ${pubs.length} 个站点</span><span>仍是一个全球商品</span></div>
+   <div class="apiBanner warnBanner"><b>⚠ 共享库存提醒 · 改「中国跨境仓 CNZ」会同步 ${cnzShops.length} 个站点，不是只改一个国家</b><span>${cnzShops.length?`保存后 <b>${cnzShops.map(esc).join('、')}</b> 的店铺商品库存会一起变成新值（同一个全球商品 MTSKU 共享库存）。`:'尚未发布站点；发布后各店按绑定仓取库存。'}${localShops.length?`本地仓只影响绑定它的店铺：${localShops.map(x=>`${esc(whShort(x.l))}（${x.l}）→ ${x.shops.map(esc).join('、')}`).join('；')}。`:''}${cnzShops.length>1?'保存前会再弹一次「确认同步站点」供核对。':''}</span></div>
    <div class="apiBanner"><b>global_product.update_stock（seller_stock 按 location_id 数组）</b><span>库存维护在<b>同一个全球商品</b>上，按仓库 location 分别填写：<b>CNZ 中国跨境仓</b> 所有跨境店共用；3PF 本地仓（如 <b>TH000001Z 泰国本地仓 A</b>）只有绑定了该仓的店铺可见。${pubs.length?`当前：${pubs.map(t=>{const s=stores[t.shopIdx];return `${s.code} ${esc(s.name)} 取 ${shopLocIds(s).map(whShort).join(' + ')}`}).join('；')}。`:'已发布后各店按绑定仓取库存。'}已升级 CNSC 店铺调 product.update_stock 会报错。</span></div>
-   <div class="wrap"><table class="skuTable"><thead><tr><th>规格 / global_model</th><th>SKU</th>${locs.map(l=>`<th>${esc(whShort(l))}<br><small>${l}</small></th>`).join('')}<th>各站点可见库存</th></tr></thead><tbody>${d.models.map((g,i)=>{const l=globalLocs(g),tot=gTotal(g);return `<tr><td>${esc(g.label||'默认')}<br><small>${esc(g.globalModelId||'—')}</small></td><td>${esc(g.sku||'—')}</td>${locs.map(id=>`<td><input class="gsLoc gsStock" data-gi="${i}" data-loc="${id}" type="number" min="0" step="1" value="${l[id]??0}"></td>`).join('')}<td>${pubs.map(t=>{const s=stores[t.shopIdx],vis=shopVisibleLocs(s,g),parts=Object.entries(vis).map(([k,v])=>`${whShort(k)} ${v}`).join(' + ');return `<div class="skuMini"><b>${s.code} ${esc(s.name)}</b> ${parts} = <b>${sumVals(vis)}</b></div>`}).join('')||`<div class="skuMini">合计 <b>${tot}</b></div>`}</td></tr>`}).join('')}</tbody></table></div>
-   <p class="hintTxt">改「中国跨境仓 CNZ」会影响所有拿 CNZ 的店铺（MY、PH、TH 的跨境部分）；改「泰国本地仓 TH000001Z」只会影响绑定了它的 TH 暮光生活馆（PFF）。约束：MTSKU 所有仓库库存合计 ≤ 全球商品 stock limit；某 PFF 店有活动预留时，该店绑定仓库库存合计需 ≥ 预留库存。任一店出单只扣该订单履约仓（order.get_order_detail 的 product_location_id）对应的那份库存。</p>
+   <div class="wrap"><table class="skuTable"><thead><tr><th>规格 / global_model</th><th>SKU</th>${locs.map(l=>`<th>${esc(whShort(l))}<br><small>${l} · ${l==='CNZ'?'全站点共享':'仅绑定店'}</small></th>`).join('')}<th>各站点可见库存</th></tr></thead><tbody>${d.models.map((g,i)=>{const l=globalLocs(g),tot=gTotal(g);return `<tr><td>${esc(g.label||'默认')}<br><small>${esc(g.globalModelId||'—')}</small></td><td>${esc(g.sku||'—')}</td>${locs.map(id=>`<td><input class="gsLoc gsStock" data-gi="${i}" data-loc="${id}" type="number" min="0" step="1" value="${l[id]??0}"></td>`).join('')}<td>${pubs.map(t=>{const s=stores[t.shopIdx],vis=shopVisibleLocs(s,g),parts=Object.entries(vis).map(([k,v])=>`${whShort(k)} ${v}`).join(' + ');return `<div class="skuMini"><b>${s.code} ${esc(s.name)}</b> ${parts} = <b>${sumVals(vis)}</b></div>`}).join('')||`<div class="skuMini">合计 <b>${tot}</b></div>`}</td></tr>`}).join('')}</tbody></table></div>
+   <p class="hintTxt">改「中国跨境仓 CNZ」会影响所有拿 CNZ 的店铺（${cnzShops.length?cnzShops.map(esc).join('、'):'MY、PH、TH 的跨境部分'}）；改本地仓${localShops.length?'（'+localShops.map(x=>esc(x.l)).join('、')+'）':''}只会影响绑定了它的店铺。约束：MTSKU 所有仓库库存合计 ≤ 全球商品 stock limit；某 PFF 店有活动预留时，该店绑定仓库库存合计需 ≥ 预留库存。任一店出单只扣该订单履约仓（order.get_order_detail 的 product_location_id）对应的那份库存。</p>
    <p id="gsHint" class="danger"></p>
-   <div class="actions">${btn('取消','draftCancel')}${gpCtx?btn('返回全球详情','globalView',gpCtx):''}<button class="primary" data-act="globalStockSave" data-key="${d.id}">保存并同步 ${pubs.length} 个站点</button></div>`,true)
+   <div class="actions">${btn('取消','draftCancel')}${gpCtx?btn('返回全球详情','globalView',gpCtx):''}<button class="primary" data-act="globalStockSave" data-key="${d.id}">保存并同步 ${pubs.length} 个站点${cnzShops.length>1?'（含共享仓 '+cnzShops.map(x=>x.split(' ')[0]).join(' / ')+'）':''}</button></div>`,true)
 }
 function openShopItemEdit(key){
  const [shopIdx,itemId]=parseSiKey(key),si=getShopItem(shopIdx,itemId),s=stores[shopIdx],cur=siteCurrency[s.code]
@@ -2002,7 +2010,7 @@ function openShopItemEdit(key){
  const logi=siLogi(si),cod=siCod(si)
  const locs=(s.locations&&s.locations.length)?s.locations:['CNZ']
  const stockCell=m=>{
-  if(locked)return `<b>${m.locStocks?`${locTxt(m.locStocks)} = ${sumVals(m.locStocks)}`:m.stock}</b><br><small class="muted">锁定 · 随全球商品（按该店绑定仓）</small>`
+  if(locked)return `<b>${m.locStocks?`${locTxt(m.locStocks)} = ${sumVals(m.locStocks)}`:m.stock}</b><br><small class="muted">锁定 · 共享库存，随全球商品同步（本店绑定仓）</small>`
   const loc=siLoc(m),multi=locs.length>1
   if(multi)return locs.map(l=>`<div class="unitIn"><span>${esc(siLocLabel(l))}</span><input class="smLocStock" data-loc="${l}" type="number" min="0" step="1" value="${loc[l]??0}"></div>`).join('')+((+m.shopeeStock||0)>0?`<small class="muted">Shopee 官方仓 ${m.shopeeStock} 只读（shopee_stock）</small>`:'')
   return `<input class="smStock" type="number" min="0" step="1" value="${loc[locs[0]]??0}">${(+m.shopeeStock||0)>0?`<small class="muted">另有 Shopee 官方仓 ${m.shopeeStock} 只读（shopee_stock）</small>`:''}`
@@ -2023,8 +2031,9 @@ function openShopItemEdit(key){
    <div class="wrap"><table class="skuTable"><thead><tr><th>规格 / SKU</th><th>售价（${cur}）</th><th>采购成本（CNY）<small> · Tengo 内部</small></th></tr></thead><tbody>${si.models.map(m=>{const inh=siCostInfo(si,{...m,cost:0}).cost;return `<tr><td>${esc(m.label||'默认')}<br><small>${esc(m.sku)} · model_id ${m.modelId}</small></td><td><input class="smPrice" type="number" min="0" step="0.01" value="${m.price}"></td><td><input class="smCost" type="number" min="0" step="0.01" value="${+m.cost>0?m.cost:''}" placeholder="${inh>0?'继承 ¥'+inh:'未绑定'}"></td></tr>`}).join('')}</tbody></table></div>
    <p class="hintTxt">${locked?'来自全球商品的 MPSKU 可单店改价覆盖（必须在 price_limit 内）；若全球商品开启价格同步（set_sync_field），下次全球改价会按价格换算公式重新覆盖本店价格。':'本地创建的商品价格直接按站点币种维护，受该店 price_limit 限制。'}<br><b>采购成本</b>是 Tengo 内部经营字段，不调用 Shopee API（product.* 无成本字段），也不自动套用采集箱来源价：${locked?'留空 = 继承全球商品草稿里已填写的成本（没填就是未绑定），填写 = 本店自己填写并覆盖；':'留空 = 未绑定，需在这里或批量改成本里由你填写；'}用于在线商品「成本价 · 毛利 / 净利率」与利润拆解。</p>
    <h4 class="formSec">库存 · ${locked?'只读（global_product.update_stock）':'product.update_stock（seller_stock · 按绑定仓 location_id）'}</h4>
+   ${locked?`<div class="apiBanner warnBanner"><b>⚠ 共享库存提醒 · 本店库存不能单独修改</b><span>本店（${s.code} ${esc(s.name)}）的库存来自全球商品 <b>${esc(si.globalItemId)}</b>，与所有已发布站点<b>共享同一份库存</b>${gd?`（${locImpactShops(gd,'CNZ').map(esc).join('、')||'暂无其他已发布站点'}）`:''}：一旦修改中国跨境仓 CNZ，以上所有站点会<b>一起同步变化</b>，不是只改 ${s.code}；如需调整请到「改库存（按仓库）」，保存前会列出受影响站点二次确认。${locs.length>1?'本店还绑定了本地仓 '+locs.filter(l=>l!=='CNZ').map(l=>esc(whShort(l))).join('、')+'，改它只影响本店。':''}</span></div>`:''}
    <div class="wrap"><table class="skuTable"><thead><tr><th>规格 / model</th><th>库存${locs.length>1?'（按绑定仓拆分）':''}</th></tr></thead><tbody>${si.models.map(m=>`<tr><td>${esc(m.label||'默认')}<br><small>model_id ${m.modelId}</small></td><td>${stockCell(m)}</td></tr>`).join('')}</tbody></table></div>
-   <p class="hintTxt">${locked?`同一个全球商品按仓库 location 维护库存，本店只显示 / 只可售自己绑定仓库的那部分（如 TH PFF = 中国仓 CNZ + 泰国本地仓 TH000001Z）；已升级店铺调 product.update_stock 会报错，请 ${gd?btn('改库存（按仓库）','globalStock',gd.id):'到全球商品'} 按仓库编辑。`:(locs.length>1?'多仓店铺：各仓库存分别写入 seller_stock（带 location_id），商品总库存 = 各仓合计 + 只读 Shopee 官方仓；满足店铺 stock_limit。':'按 model_id 调用 product.update_stock 修改卖家库存，需满足店铺 stock_limit。')}</p>
+   <p class="hintTxt">${locked?`同一个全球商品按仓库 location 维护库存，本店只显示 / 只可售自己绑定仓库的那部分（如 TH PFF = 中国仓 CNZ + 泰国本地仓 TH000001Z）；已升级店铺调 product.update_stock 会报错。修改共享仓 CNZ 会同步其他站点，请 ${gd?btn('改库存（按仓库）','globalStock',gd.id):'到全球商品'} 按仓库编辑。`:(locs.length>1?'多仓店铺：各仓库存分别写入 seller_stock（带 location_id），商品总库存 = 各仓合计 + 只读 Shopee 官方仓；满足店铺 stock_limit。':'按 model_id 调用 product.update_stock 修改卖家库存，需满足店铺 stock_limit。')}</p>
    <h4 class="formSec">物流与货到付款 · 仅 MPSKU <small>（product.update_item 的 logistic_info / cod）</small></h4>
    <div class="chkRow"><label class="chk"><input type="checkbox" id="siCod" ${cod?'checked':''}><span>开启货到付款（cod）</span></label>${LOGI_OPTS.map(l=>`<label class="chk"><input type="checkbox" class="siLogi" value="${l}" ${logi.includes(l)?'checked':''}><span>${esc(l)}</span></label>`).join('')}</div>
    <p class="hintTxt">物流渠道 logistic_info 与货到付款 cod 只能通过店铺商品（MPSKU）维护，不能在全球商品设置。</p>
@@ -2039,7 +2048,7 @@ function openShopItemEdit(key){
    </div>
    <p class="hintTxt">以上字段在店铺商品侧只读：修改请到全球商品编辑（global_product.update_global_item），由平台同步到各站点 MPSKU。</p>`:''}
    <p id="siHint" class="danger"></p>
-   <div class="actions">${btn('取消','draftCancel')}${!locked?btn('管理规格与 SKU','siSkuEdit',key):''}${locked&&gd?btn('改库存（按仓库）','globalStock',gd.id)+btn('编辑全球商品','draftEdit',gd.id):''}<button class="primary" data-act="siSave" data-key="${key}">保存修改</button></div>`,true)
+   <div class="actions">${btn('取消','draftCancel')}${!locked?btn('管理规格与 SKU','siSkuEdit',key):''}${locked&&gd?btn('改库存（共享仓，会同步站点）','globalStock',gd.id)+btn('编辑全球商品','draftEdit',gd.id):''}<button class="primary" data-act="siSave" data-key="${key}">保存修改</button></div>`,true)
 }
 let siSkuCtx=null,siModelSeq=88000
 function siSkuRead(){
@@ -2109,7 +2118,7 @@ function newProductMenu(){
    ${tpls.length?tpls.map(t=>`<button class="result" data-act="newFromTpl" data-key="${t.id}">${esc(t.name)}<small>${esc(tplScopeTxt(t))}</small><small>${esc(tplRefText(t))}</small><small>用此模板新建 →</small></button>`).join(''):'<p class="hintTxt">暂无启用中的商品模板。</p>'}</div>
   <div class="pickGroup"><b>③ 带图新建（素材库 / 作品库）</b><small class="muted">只把所选图片带入主图，标题 / 类目 / 属性 / 规格仍需人工完善（不调用视觉识别）</small>
    <div class="mediaPickGrid">${imgs.slice(0,18).map(a=>`<button class="mediaAsset" data-act="newPickImg" data-key="${a.id}"><span class="mThumb">${icon('Images',22)}</span><small>${esc(a.name)}</small><em>${esc(a.lib)}</em></button>`).join('')}</div></div>
-  <div class="actions">${link('公共/产品采集','④ 从公共采集箱认领 →','primary')}${btn('取消','draftCancel')}</div>`,true)
+  <div class="actions">${link('公共/素材库','④ 从素材库认领 →','primary')}${btn('取消','draftCancel')}</div>`,true)
 }
 function newDraftTargetModal(title,desc,act,prefix){
  const byMerchant={}
@@ -2920,36 +2929,56 @@ function action(d){
   if(gpCtx){const gid=gpCtx;render();return openGlobalDetail(gid)}
   return render()
  }
- if(act==='globalStock'){
-  const d=getDraft(key);if(!d){if(gpCtx)return openGlobalDetail(gpCtx);return render()}
-  return globalStockModal(key)
- }
- if(act==='globalStockSave'){
-  const d=getDraft(key),hint=$('#gsHint');if(!d)return
-  const locs=merchantLocIds(d.merchantId),els=[...dialog.querySelectorAll('.gsLoc')]
-  const vals=d.models.map(()=>null)
-  let bad=els.length!==d.models.length*locs.length
-  els.forEach(el=>{const v=+el.value,gi=+el.dataset.gi;if(el.value===''||isNaN(v)||v<0||v!==Math.floor(v))bad=true;if(!vals[gi])vals[gi]={};vals[gi][el.dataset.loc]=v})
-  if(bad)return hint.textContent='每个仓库的库存都必须是不小于 0 的整数。'
-  const changed=d.models.map((g,i)=>JSON.stringify(globalLocs(g))!==JSON.stringify(Object.fromEntries(locs.map(l=>[l,vals[i][l]??0]))))
-  if(!changed.some(Boolean)){dialog.close();notify('未检测到修改，未调用任何 API');if(gpCtx){const gid=gpCtx;render();return openGlobalDetail(gid)}return render()}
-  d.models=d.models.map((g,i)=>{if(!changed[i])return g;const loc=Object.fromEntries(locs.map(l=>[l,vals[i][l]??0]));return {...g,loc,stock:sumVals(loc)}});d.updatedAt=nowStr()
-  let n=0
-  ;(d.targets||[]).filter(t=>t.status==='成功'&&t.itemId).forEach(t=>{
-   const s=stores[t.shopIdx],si=getShopItem(t.shopIdx,t.itemId);if(!si)return
-   si.models=si.models.map((m,mi)=>{
-    const g=globalModelOf(d,si,m)||d.models[mi];if(!g)return m
-    const vis=shopVisibleLocs(s,g)
-    return {...m,locStocks:vis,stock:sumVals(vis)}
-   })
-   si.updatedAt=nowStr();n++
-   log(t.shopIdx,'同步多仓库存 · '+si.name+'（global_product.update_stock → '+si.models.map(m=>m.label+' '+Object.entries(m.locStocks||{}).map(([k,v])=>k+' '+v).join('+')+'='+m.stock).join('、')+'）')
+ function finishGlobalStockSave(d,locs,vals){
+ const changed=d.models.map((g,i)=>JSON.stringify(globalLocs(g))!==JSON.stringify(Object.fromEntries(locs.map(l=>[l,vals[i][l]??0]))))
+ d.models=d.models.map((g,i)=>{if(!changed[i])return g;const loc=Object.fromEntries(locs.map(l=>[l,vals[i][l]??0]));return {...g,loc,stock:sumVals(loc)}});d.updatedAt=nowStr()
+ let n=0
+ ;(d.targets||[]).filter(t=>t.status==='成功'&&t.itemId).forEach(t=>{
+  const s=stores[t.shopIdx],si=getShopItem(t.shopIdx,t.itemId);if(!si)return
+  si.models=si.models.map((m,mi)=>{
+   const g=globalModelOf(d,si,m)||d.models[mi];if(!g)return m
+   const vis=shopVisibleLocs(s,g)
+   return {...m,locStocks:vis,stock:sumVals(vis)}
   })
-  log(stores.findIndex(s=>s.merchantId===d.merchantId),'更新全球多仓库存 · '+d.name+'（global_product.update_stock → '+d.models.map(g=>g.label+' '+Object.entries(globalLocs(g)).map(([k,v])=>k+' '+v).join('+')+'='+gTotal(g)).join('、')+'；同步 '+n+' 个站点）')
-  save();dialog.close();notify('已通过 global_product.update_stock 按仓库更新 '+d.name+' 库存，同步 '+n+' 个站点（各店按绑定仓取库存）')
-  if(gpCtx){const gid=gpCtx;render();return openGlobalDetail(gid)}
-  return render()
+  si.updatedAt=nowStr();n++
+  log(t.shopIdx,'同步多仓库存 · '+si.name+'（global_product.update_stock → '+si.models.map(m=>m.label+' '+Object.entries(m.locStocks||{}).map(([k,v])=>k+' '+v).join('+')+'='+m.stock).join('、')+'）')
+ })
+ log(stores.findIndex(s=>s.merchantId===d.merchantId),'更新全球多仓库存 · '+d.name+'（global_product.update_stock → '+d.models.map(g=>g.label+' '+Object.entries(globalLocs(g)).map(([k,v])=>k+' '+v).join('+')+'='+gTotal(g)).join('、')+'；同步 '+n+' 个站点）')
+ save();dialog.close();notify('已通过 global_product.update_stock 按仓库更新 '+d.name+' 库存，同步 '+n+' 个站点（各店按绑定仓取库存）')
+ if(gpCtx){const gid=gpCtx;render();return openGlobalDetail(gid)}
+ return render()
+}
+if(act==='globalStock'){
+ const d=getDraft(key);if(!d){if(gpCtx)return openGlobalDetail(gpCtx);return render()}
+ return globalStockModal(key)
+}
+if(act==='globalStockSave'){
+ const d=getDraft(key),hint=$('#gsHint');if(!d)return
+ const locs=merchantLocIds(d.merchantId),els=[...dialog.querySelectorAll('.gsLoc')]
+ const vals=d.models.map(()=>null)
+ let bad=els.length!==d.models.length*locs.length
+ els.forEach(el=>{const v=+el.value,gi=+el.dataset.gi;if(el.value===''||isNaN(v)||v<0||v!==Math.floor(v))bad=true;if(!vals[gi])vals[gi]={};vals[gi][el.dataset.loc]=v})
+ if(bad)return hint.textContent='每个仓库的库存都必须是不小于 0 的整数。'
+ const oldLocs=d.models.map(g=>globalLocs(g)),newLocs=d.models.map((g,i)=>Object.fromEntries(locs.map(l=>[l,vals[i][l]??0])))
+ const changed=d.models.map((g,i)=>JSON.stringify(oldLocs[i])!==JSON.stringify(newLocs[i]))
+ if(!changed.some(Boolean)){dialog.close();notify('未检测到修改，未调用任何 API');if(gpCtx){const gid=gpCtx;render();return openGlobalDetail(gid)}return render()}
+ const cnzChanged=changed.some((c,i)=>c&&(+oldLocs[i].CNZ||0)!==(+newLocs[i].CNZ||0))
+ const pubs=(d.targets||[]).filter(t=>t.status==='成功'&&t.itemId)
+ if(cnzChanged&&pubs.length>1){
+  gsPending={id:d.id,locs,vals}
+  const rows=pubs.map(t=>{
+   const s=stores[t.shopIdx],before=d.models.map(g=>sumVals(shopVisibleLocs(s,g))),after=newLocs.map(l=>sumVals(shopVisibleLocs(s,{loc:l})))
+   return [storeLabel(s),`${before.map((v,i)=>v===after[i]?`${v}`:`<b>${v}</b> → <b class="danger">${after[i]}</b>`).join(' / ')}`]
+  })
+  return modal('确认共享库存同步 · '+esc(d.name),`<div class="apiBanner warnBanner"><b>⚠ 你修改了中国跨境仓 CNZ，以下 ${pubs.length} 个站点会一起同步变化</b><span>库存是同一个全球商品（MTSKU）在全站点共享的，不是只改某一个国家；请核对下方受影响站点后再确认。</span></div>${table(['受影响站点 / 店铺','各 SKU 本店可见库存（修改前 → 修改后）'],rows)}<p class="hintTxt">确认后调用 <b>global_product.update_stock</b> 并同步以上站点；点「返回修改」可继续调整库存。</p><div class="actions">${btn('返回修改','globalStock',d.id)}<button class="primary" data-act="globalStockConfirm" data-key="${d.id}">确认同步 ${pubs.length} 个站点</button></div>`,true)
  }
+ return finishGlobalStockSave(d,locs,vals)
+}
+if(act==='globalStockConfirm'){
+ const p=gsPending;gsPending=null
+ const d=getDraft(key);if(!d||!p)return
+ return finishGlobalStockSave(d,p.locs,p.vals)
+}
  if(act==='siCostEdit')return siCostModal(key)
  if(act==='gpCostEdit'){_gpCostTmp=null;_gpCostSite=null;return gpCostModal(key)}
  if(act==='gpCostSite'){
@@ -3281,18 +3310,39 @@ function action(d){
   const locUse=Object.fromEntries(locs.map(id=>[id,sel.filter(d=>merchantLocIds(d.merchantId).includes(id)).length]))
   const merchants=[...new Set(sel.map(d=>d.merchantId))]
   return modal('批量改库存（全球商品 · 按仓库）',`<p>对选中的 <b>${sel.length}</b> 个全球商品按仓库统一设置库存（留空的仓库保持不变）${merchants.length>1?`；选中项跨 <b>${merchants.length}</b> 个 merchant（${merchants.join('、')}），各 merchant 拥有的仓不同，下面每个仓只作用于拥有该仓的草稿，不适用的仓自动忽略`:''}：</p>
+   ${(()=>{const sites=[...new Set(sel.flatMap(d=>locImpactShops(d,'CNZ')))];return sites.length?`<div class="apiBanner warnBanner"><b>⚠ 共享库存提醒 · 改 CNZ 会同步 ${sites.length} 个已发布站点</b><span>这些站点的店铺商品库存会一起变成新值：${sites.map(esc).join('、')}。改 3PF 本地仓只影响绑定它的店铺；保存前会先列出受影响站点供确认。</span></div>`:''})()}
    <div class="formGrid">${locs.map(id=>`<label>${esc(whShort(id))}<small class="muted">${esc(id)} · 适用 ${locUse[id]} / ${sel.length} 个草稿</small><input class="gbsLoc" data-loc="${esc(id)}" type="number" min="0" step="1" placeholder="留空不改"></label>`).join('')}</div>
    <div class="wrap"><table class="skuTable"><thead><tr><th>全球商品</th><th>merchant</th><th>SKU 数</th><th>当前各仓合计</th><th>已发布站点</th></tr></thead><tbody>${sel.map(d=>`<tr><td><b>${esc(d.name)}</b><small>${d.id}</small></td><td>${esc(d.merchantId)}<small>${merchantLocIds(d.merchantId).map(whShort).join(' / ')}</small></td><td>${d.models.length}</td><td>${sum(d.models.map(g=>gTotal(g)))}</td><td>${(d.targets||[]).filter(t=>t.status==='成功'&&t.itemId).length} 个</td></tr>`).join('')}</tbody></table></div>
    <p class="hintTxt">逐条调用 <code>global_product.update_stock</code>（seller_stock 按 location_id）；库存维护在同一个全球商品上，保存后按各店绑定仓（如 TH PFF = CNZ + 泰国本地仓）同步已发布 MPSKU。约束：SKU 多仓合计 ≤ merchant stock_limit；有活动预留的店铺，其绑定仓合计 ≥ 预留库存；不满足的全球商品会整条跳过并列出。</p>
    <p id="gpStockHint" class="danger"></p>
    <div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="gpBatchStockDo">应用到 ${sel.length} 个全球商品</button></div>`,true)
  }
- if(act==='gpBatchStockDo'){
-  const sel=pickedGlobals(),hint=$('#gpStockHint'),els=[...dialog.querySelectorAll('.gbsLoc')]
-  const patch={};let bad=false
-  els.forEach(el=>{if(el.value==='')return;const v=+el.value;if(!Number.isInteger(v)||v<0){bad=true;return}patch[el.dataset.loc]=v})
-  if(bad)return hint.textContent='每个仓库的库存都必须是不小于 0 的整数（留空表示不改）。'
-  if(!Object.keys(patch).length)return hint.textContent='请至少填写一个仓库的库存（留空的仓库保持不变）。'
+ if(act==='gpBatchStockDo'||act==='gpBatchStockConfirm'){
+  let sel,patch
+  if(act==='gpBatchStockDo'){
+   sel=pickedGlobals()
+   const hint=$('#gpStockHint'),els=[...dialog.querySelectorAll('.gbsLoc')]
+   patch={};let bad=false
+   els.forEach(el=>{if(el.value==='')return;const v=+el.value;if(!Number.isInteger(v)||v<0){bad=true;return}patch[el.dataset.loc]=v})
+   if(bad)return hint.textContent='每个仓库的库存都必须是不小于 0 的整数（留空表示不改）。'
+   if(!Object.keys(patch).length)return hint.textContent='请至少填写一个仓库的库存（留空的仓库保持不变）。'
+   if('CNZ' in patch){
+    const hits=sel.filter(d=>globalStockPatchModels(d,patch).changed&&globalStockIssues({...d,models:globalStockPatchModels(d,patch).models}).length===0)
+    const sites=[...new Set(hits.flatMap(d=>locImpactShops(d,'CNZ')))]
+    if(sites.length>1){
+     gpStockPending={ids:sel.map(d=>d.id),patch}
+     const rows=hits.filter(d=>(d.targets||[]).filter(t=>t.status==='成功'&&t.itemId).length).map(d=>{
+      const {models}=globalStockPatchModels(d,patch)
+      const pubs=(d.targets||[]).filter(t=>t.status==='成功'&&t.itemId)
+      return [`<b>${esc(d.name)}</b><small>${d.id}</small>`,pubs.map(t=>{const s=stores[t.shopIdx],before=sum(d.models.map(g=>sumVals(shopVisibleLocs(s,g)))),after=sum(models.map(g=>sumVals(shopVisibleLocs(s,g))));return `${s.code} ${esc(s.name)}：<b>${before}</b> → <b class="danger">${after}</b>`}).join('<br>')]
+     })
+     return modal('确认共享库存同步 · 批量改库存',`<div class="apiBanner warnBanner"><b>⚠ 你修改了中国跨境仓 CNZ，${sites.length} 个已发布站点会一起同步变化</b><span>${sites.map(esc).join('、')}。库存是同一个全球商品（MTSKU）全站点共享的，不是只改某一个国家。</span></div>${table(['全球商品','受影响站点 · 本店可见总库存（修改前 → 修改后）'],rows)}<p class="hintTxt">确认后逐条调用 <code>global_product.update_stock</code>；点「返回修改」可调整输入。</p><div class="actions">${btn('返回修改','gpBatchStock')}<button class="primary" data-act="gpBatchStockConfirm">确认同步 ${sites.length} 个站点</button></div>`,true)
+    }
+   }
+  }else{
+   const p=gpStockPending;gpStockPending=null;if(!p)return
+   sel=p.ids.map(getDraft).filter(Boolean);patch=p.patch
+  }
   let doneN=0,syncedN=0;const fails=[]
   sel.forEach(d=>{
    const {models,changed}=globalStockPatchModels(d,patch)
@@ -3462,7 +3512,7 @@ function growthPage(name){
    return header+cards([['广告花费',money(cost)],['广告成交额',money(sales)],['ROAS',(sales/cost).toFixed(2)],['ACOS',pct(cost/sales)]])+panel(['店铺',tab==='效果分析'?'推广商品':'市场','花费','广告成交额','ROAS','支付转化率'],rows.map(({s,r,v,c})=>[storeLabel(s),tab==='效果分析'?products[s.i].name:s.market,money(c),money(v),(v/c).toFixed(2),pct(r.orders[1]/r.traffic[1])]))
  }
  const live=i===3,plan=/计划|草稿|控制台/.test(tab)
- return header+(plan?'':cards([['内容成交额',money(sales)],['制作投入',money(cost)],['投入产出比',(sales/cost).toFixed(2)]]))+panel(['店铺',live?'直播场次':'视频标题',plan?'排期':'观看量',plan?'状态':'归因成交','素材'],rows.map(({s,r,v})=>[storeLabel(s),products[s.i].name+(live?' · 新品专场':' · 开箱'),plan?(tab==='草稿箱'?'未排期':'12/18 19:00'):number(r.traffic[2]*(live?2:4)),plan?(tab==='草稿箱'?'草稿':'待开始'):money(v),link('公共/素材生成','素材简报')]))
+ return header+(plan?'':cards([['内容成交额',money(sales)],['制作投入',money(cost)],['投入产出比',(sales/cost).toFixed(2)]]))+panel(['店铺',live?'直播场次':'视频标题',plan?'排期':'观看量',plan?'状态':'归因成交','素材'],rows.map(({s,r,v})=>[storeLabel(s),products[s.i].name+(live?' · 新品专场':' · 开箱'),plan?(tab==='草稿箱'?'未排期':'12/18 19:00'):number(r.traffic[2]*(live?2:4)),plan?(tab==='草稿箱'?'草稿':'待开始'):money(v),link('公共/素材创作','去创作')]))
 }
 function automation(){
  const tab=state.tab,list=queue(),done=list.filter(t=>t.done).length

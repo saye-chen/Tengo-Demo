@@ -801,6 +801,13 @@
   .amKpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* 窄屏下余额卡副说明允许折行，避免 5 列把页面撑出横向滚动 */
+  .amBalance > div {
+    min-width: 104px;
+  }
+  .amBalance strong + small {
+    white-space: normal;
+  }
 }
 @media (max-width: 600px) {
   .amFunnelRow {
@@ -811,3 +818,10 @@
     justify-content: center;
   }
 }
+.amShopPick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.amShopTag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 6px; background: #eef0f8; color: #55607a; font-size: 11.5px; font-weight: 600; vertical-align: 1px; }

@@ -21,6 +21,11 @@ const affiliatePage = (() => {
   const colors = ['#6756db', '#148e82', '#d78031', '#4570ba', '#b55283', '#548455']
   const addD = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10)
   const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5)
+  // 类目最低佣金率：演示按新加坡站 2026-08-28 起口径（手机数码 / 电脑 / 相机 2%，其余 6%），各站点以当地政策为准。
+  const minRate = (p) => (/手机与数码|3C数码/.test(p?.categoryName || '') ? 2 : 6)
+  // 定向活动终止后进入 7 天尾期：D+7 00:00 前产生的订单仍计佣金。
+  const TAIL_DAYS = 7
+  const tailEnd = (c) => (c.closed && c.closedAt ? addD(c.closedAt, TAIL_DAYS) : '')
   // 确定性扰动：同一店铺、同一序号每次生成同样的样本，避免刷新后数据跳动。
   const hsh = (n, salt) => {
     const x = Math.sin((n + 1) * 12.9898 + (salt + 1) * 78.233) * 43758.5453
@@ -162,6 +167,8 @@ const affiliatePage = (() => {
         start: '2026-12-01',
         end: '2026-12-25',
         closed: true,
+        // 已终止但仍在 7 天尾期内：尾期截至 2026-12-20（D+7 00:00 前订单仍计佣）。
+        closedAt: '2026-12-13',
         message: '库存清理专场',
         items: itemsOf([0], 8),
         people: [103, 106],
@@ -182,7 +189,6 @@ const affiliatePage = (() => {
     const ps = products(i)
     if (!ps.length) return []
     const unit = rates[cur(i)][1]
-    const live = campaigns.filter((c) => !c.closed && !c.managed)
     return Array.from({ length: 120 }, (_, n) => {
       const dayN = Math.floor(n / 4),
         dt = date(dayN),
@@ -194,7 +200,9 @@ const affiliatePage = (() => {
         id = p.itemId
       const cand = []
       if (open[id]) cand.push({ plan: '公开活动', rate: open[id] })
-      for (const c of live) if (c.start <= dt && c.end >= dt && c.items[id]) cand.push({ plan: c.name + ' · ' + c.id, rate: c.items[id] })
+      for (const c of campaigns)
+        if (!c.managed && c.start <= dt && c.end >= dt && (!c.closed || (c.closedAt && dt <= tailEnd(c))) && c.items[id])
+          cand.push({ plan: c.name + ' · ' + c.id, rate: c.items[id] })
       const pick = cand.length ? cand[Math.floor(h2 * cand.length) % cand.length] : { plan: '公开活动', rate: 10 }
       // 偏心分布：前段达人获得更多订单，尾部达人少量或没有订单，便于展示分层运营。
       const pt = partners[Math.floor(h3 * h3 * partners.length) % partners.length]
@@ -205,6 +213,9 @@ const affiliatePage = (() => {
         origin = h3 < 0.25 ? 'ShopeeManaged' : 'Seller',
         clicks = 8 + Math.floor(hsh(n, i + 29) * 55)
       const confirmed = !(dayN === 0 && h1 < 0.4)
+      // 归因：约 14% 为间接订单（按卖家直佣的 30% 计佣）；点击发生在首单前 1–6 天内，落在 7 天 last-click 窗口。
+      const attrib = hsh(n, i + 33) < 0.14 ? 'Indirect' : 'Direct',
+        click = addD(dt, -(1 + Math.floor(hsh(n, i + 37) * 6)))
       return {
         id: 'AM' + (i + 1) + (120000 + n),
         date: dt,
@@ -216,7 +227,9 @@ const affiliatePage = (() => {
         plan: pick.plan,
         rate,
         g,
-        fee: +((g * rate) / 100).toFixed(2),
+        fee: +((g * rate * (attrib === 'Indirect' ? 0.3 : 1)) / 100).toFixed(2),
+        attrib,
+        click,
         status,
         clicks,
         units,
@@ -251,13 +264,19 @@ const affiliatePage = (() => {
       pstate: {},
       pnotes: {},
       jobs: [],
-      schema: 4,
+      schema: 5,
     }
   }
   function init() {
     let first = !db.ams
     db.ams ??= {}
+    const off = db.disabled || []
     for (const s of stores) {
+      // 待授权店铺不进入联盟营销数据范围；模拟授权后再次进入会按最新商品补齐。
+      if (off.includes(s.i)) {
+        if (db.ams[s.i]) delete db.ams[s.i]
+        continue
+      }
       let d = db.ams[s.i]
       if (!d) d = db.ams[s.i] = seed(s.i)
       if (!d.schema || d.schema < 4) {
@@ -285,13 +304,24 @@ const affiliatePage = (() => {
         db.ams[s.i] = d = fresh
         first = true
       }
+      if (d.schema < 5) {
+        // v5：清仓样本改为「终止中 · 尾期计佣」；订单补归因类型（间接按直佣 30%）与点击日，重算佣金。
+        for (const c of d.campaigns) if (c.closed && !c.closedAt && /^T\d+-6$/.test(c.id)) c.closedAt = '2026-12-13'
+        for (const r of d.orders) {
+          if (!r.attrib) r.attrib = hsh(+r.id.slice(-3), s.i + 33) < 0.14 ? 'Indirect' : 'Direct'
+          if (!r.click) r.click = addD(r.date, -(1 + Math.floor(hsh(+r.id.slice(-3), s.i + 37) * 6)))
+          r.fee = +((r.g * r.rate * (r.attrib === 'Indirect' ? 0.3 : 1)) / 100).toFixed(2)
+        }
+        d.schema = 5
+        save()
+      }
       d.jobs ??= []
       d.managed ??= partnerManaged(s.i)
       d.periods ??= {}
       d.pstate ??= {}
       d.pnotes ??= {}
       d.stars ??= []
-      if (!d.schema) d.schema = 4
+      if (!d.schema) d.schema = 5
       for (const r of d.orders) {
         r.partnerId = partnerId(r)
         const cat = db.shopItems.find((p) => p.shopIdx === s.i && p.itemId === +r.item.split(' · ').at(-1))?.categoryName || '其他'
@@ -330,19 +360,32 @@ const affiliatePage = (() => {
     }
     if (first) save()
   }
-  let i = 0,
+  let i = -1,
     q = '',
     filter = '',
     dim = 2,
     pgStore = {},
     reportRows = [],
     context = '',
-    drill = null
+    drill = null,
+    attrib = ''
   const data = () => db.ams[i]
+  // 跨店（全部店铺）模式：聚合当前范围已授权店铺；AMS 接口为店铺级，跨店视图只读聚合，写操作点「进入店铺」下钻。
+  const allD = () =>
+    scoped().map((s) => ({
+      s,
+      d: db.ams[s.i] || { orders: [], campaigns: [], open: {}, periods: {}, stars: [], managed: [], pstate: {}, pnotes: {}, jobs: [], log: [] },
+    }))
+  const allOrders = () => allD().flatMap((x) => x.d.orders)
+  const allCampaigns = () => allD().flatMap((x) => x.d.campaigns.map((c) => ({ c, s: x.s, d: x.d })))
+  const pname = (si, id) => esc(db.shopItems.find((p) => p.shopIdx === si && p.itemId === +id)?.name || id)
   // 顶部周期按日期过滤（样本每天 4 笔，不再按下标截取）。
-  const orders = () => data().orders.filter((r) => r.date > date(state.days))
-  const phase = (c) =>
-    c.status || (c.closed ? '已终止' : c.start > today ? '未开始' : c.end < today ? '已结束' : '进行中')
+  const orders = () => (i === -1 ? allOrders() : data().orders).filter((r) => r.date > date(state.days))
+  const phase = (c) => {
+    if (c.status) return c.status
+    if (c.closed) return tailEnd(c) && today <= tailEnd(c) ? '终止中' : '已终止'
+    return c.start > today ? '未开始' : c.end < today ? '已结束' : '进行中'
+  }
   const match = (x) => String(x).toLowerCase().includes(q.toLowerCase())
   const good = (rs) => rs.filter((r) => r.status !== '已失效')
   const gross = (rs) => sum(good(rs), 'g')
@@ -480,6 +523,7 @@ const affiliatePage = (() => {
   const pair = (l, r) => box('between amPair', '<span>' + l + '</span><strong>' + r + '</strong>')
   const product = (id) => db.shopItems.find((p) => p.shopIdx === i && p.itemId === +id)
   const productName = (id) => esc(product(id)?.name || id)
+  const minRateOf = (id) => minRate(product(id))
   const catalog = () =>
     db.shopItems.filter((p) => p.shopIdx === i && (p.status === '在售' || data().open[p.itemId]))
   const rec = (id) => 9 + (id % 3)
@@ -491,7 +535,7 @@ const affiliatePage = (() => {
       true,
       !data().open[id],
       !!data().open[id] && data().open[id] < rec(id),
-      !!range(id).end && range(id).end <= '2026-12-23',
+      !!range(id).end && range(id).end <= addD(today, 7),
     ][j]
   const idMatch = (id, name, limit) =>
     /^[\d,，\s]+$/.test(q) && q
@@ -531,10 +575,19 @@ const affiliatePage = (() => {
     back = null
 
   // —— 联盟概览：KPI 环比 + 趋势对比 + 转化漏斗 + 渠道 / 活动类型对比 + 达人 TOP + 活动排行 ——
-  function overview(rs) {
-    const d = data(),
-      ps0 = products(i),
-      left = ps0.filter((x) => !d.open[x.itemId]).length,
+  function overview(rs, cx) {
+    const cross = !!cx,
+      crossD = cross ? allD() : null,
+      d = cross
+        ? {
+            orders: crossD.flatMap((x) => x.d.orders),
+            campaigns: crossD.flatMap((x) => x.d.campaigns.map((c) => ({ ...c, shopName: x.s.name }))),
+            stars: [...new Set(crossD.flatMap((x) => x.d.stars || []))],
+          }
+        : data(),
+      left = cross
+        ? crossD.reduce((n, x) => n + products(x.s.i).filter((p) => !x.d.open[p.itemId]).length, 0)
+        : products(i).filter((x) => !d.open[x.itemId]).length,
       len = state.days,
       fromD = date(len - 1),
       prevTo = addD(fromD, -1),
@@ -611,7 +664,13 @@ const affiliatePage = (() => {
         liveCs.length + ' 个进行中 · ' + d.campaigns.filter((c) => phase(c) === '未开始').length + ' 个未开始',
         b('go', '看排期 →', 2),
       ],
-      ['最近结束', nearest ? esc(nearest.name) + ' · ' + nearest.end + (leftDays >= 0 ? '（剩 ' + leftDays + ' 天）' : '') : '暂无进行中活动', b('go', '排期 →', 2)],
+      [
+        '最近结束',
+        nearest
+          ? (cross ? esc(nearest.shopName) + ' · ' : '') + esc(nearest.name) + ' · ' + nearest.end + (leftDays >= 0 ? '（剩 ' + leftDays + ' 天）' : '')
+          : '暂无进行中活动',
+        b('go', '排期 →', 2),
+      ],
       ['联盟伙伴', d.stars.length + ' 位已收藏', b('go', '达人库 →', 3)],
       ['佣金核对', pending(rs).length + ' 笔待核销', b('pending', '查订单 →')],
     ]
@@ -657,17 +716,18 @@ const affiliatePage = (() => {
           .map((x) => box('amLeader', avatar(x.id) + b('profile', esc(x.k.split(' · ')[0]), x.id) + `<small class="amLeaderN">${x.n} 笔</small>` + meter((100 * x.g) / s.g) + `<b>${amount(x.g)}</b>`))
           .join('') + pager(topP.length, 'overview', '位达人', 'ovLead')
       : '<small>本期暂无有效转化，可尝试提高佣金率或发起定向合作</small>'
-    const phRank = { 进行中: 0, 未开始: 1, 已结束: 2, 已终止: 3, 长期: 4 }
+    const phRank = { 进行中: 0, 未开始: 1, 已结束: 2, 终止中: 3, 已终止: 4, 长期: 5 }
     const rankRows = [
-      ...d.campaigns.map((c) => ({ id: c.id, name: c.name, ph: phase(c), rr: rs.filter((r) => r.plan.endsWith(' · ' + c.id)) })),
-      { id: '公开活动', name: '公开活动（全部已加入商品）', ph: '长期', rr: rs.filter((r) => r.plan === '公开活动') },
+      ...d.campaigns.map((c) => ({ id: c.id, name: c.name, shopName: c.shopName || '', ph: phase(c), rr: rs.filter((r) => r.plan.endsWith(' · ' + c.id)) })),
+      { id: '公开活动', name: cross ? '公开活动（跨店全部已加入商品）' : '公开活动（全部已加入商品）', ph: '长期', rr: rs.filter((r) => r.plan === '公开活动') },
     ].sort((x, y) => gross(y.rr) - gross(x.rr) || x.rr.length - y.rr.length || (phRank[x.ph] ?? 9) - (phRank[y.ph] ?? 9))
     const pgRank = slicePage(rankRows, 'overview', 'ovRank')
     const rankTable = rankRows.length
       ? table(
-          ['活动', '状态', '归因订单', '成交', '预估佣金', '成交占比', '操作'],
+          ['活动', ...(cross ? ['店铺'] : []), '状态', '归因订单', '成交', '预估佣金', '成交占比', '操作'],
           pgRank.rows.map((x) => [
             esc(x.name) + '<small>' + x.id + '</small>',
+            ...(cross ? [esc(x.shopName || '—')] : []),
             status(x.ph, !['进行中', '未开始'].includes(x.ph)),
             x.rr.length,
             `<b>${amount(gross(x.rr))}</b>`,
@@ -677,12 +737,44 @@ const affiliatePage = (() => {
           ]),
         ) + pager(rankRows.length, 'overview', '个活动', 'ovRank')
       : empty('本期暂无活动')
+    // 跨店概览额外给出「店铺表现排行」，单店下钻入口保留在每行右侧。
+    let shopRankSec = ''
+    if (cross) {
+      const shopRows = crossD
+        .map((x) => {
+          const rr = rs.filter((r) => r.shop === x.s.name)
+          return { s: x.s, d: x.d, st: stats(rr), open: Object.keys(x.d.open).length, live: x.d.campaigns.filter((c) => phase(c) === '进行中').length }
+        })
+        .sort((a, b) => b.st.g - a.st.g)
+      const pgS = slicePage(shopRows, 'overview', 'allShops')
+      shopRankSec = section(
+        '店铺表现排行（本期）',
+        shopRows.length
+          ? table(
+              ['店铺 / 站点', '公开推广', '定向活动', '归因订单', '成交', '预估佣金', '成交 / 佣金', '核销率', '操作'],
+              pgS.rows.map((x) => [
+                `<b>${esc(x.s.name)}</b><small>${x.s.code} · ${esc(x.s.owner || '—')}${x.s.type ? ' · ' + x.s.type : ''}</small>`,
+                `${x.open} / ${products(x.s.i).length}`,
+                `${x.live} 进行中 / ${x.d.campaigns.length}`,
+                x.st.orders + ' 笔',
+                `<b>${amount(x.st.g)}</b>`,
+                amount(x.st.f),
+                x.st.roas ? x.st.roas.toFixed(2) + ' 倍' : '—',
+                ratio(x.st.validated, x.st.f),
+                b('pickShop', '进入店铺 →', x.s.i),
+              ]),
+            ) + pager(shopRows.length, 'overview', '家店铺', 'allShops')
+          : empty('当前范围暂无店铺'),
+        '<small>按有效成交排序 · AMS 为店铺级口径，点「进入店铺」查看该店公开 / 定向 / 效果 / 账单</small>',
+      )
+    }
     return (
       box('amKpis', kpis.map(([l, v, dl, note]) => kpi(l, v, dl, note)).join('')) +
       box('amGrid', trendCard + section('今日待办', tasks.map(([t, v, a]) => box('between amTodo', `<div><b>${t}</b><small>${v}</small></div>` + a)).join(''))) +
       box('amGrid', section('转化漏斗', funnel) + section('渠道表现', chHtml || '<small>本期暂无渠道数据</small>')) +
       box('amGrid', section('达人贡献排行榜', leaderHtml, b('go', '效果分析 →', 4)) + section('公开活动 vs 定向活动', planCompare, `<small>本期有效成交合计 ${amount(s.g)}</small>`)) +
-      section('活动表现排行（本期）', rankTable, `<small>共 ${rankRows.length} 个活动（公开活动 + 定向活动）· 按本期有效成交排序</small>`)
+      section('活动表现排行（本期）', rankTable, `<small>共 ${rankRows.length} 个活动（公开活动 + 定向活动）· 按本期有效成交排序</small>`) +
+      shopRankSec
     )
   }
 
@@ -773,7 +865,7 @@ const affiliatePage = (() => {
             `<div class="prodCell"><span class="thumb has">${icon('Box', 18)}</span><div><b>${esc(p.name)}</b><small>${id} · ${fmtCur(Math.min(...p.models.map((m) => m.price)), cur(i))} 起</small></div></div>`,
             `<b>${amount(st.g)}</b><small>${st.orders} 笔 · 点击 ${st.clicks} · 转化 ${ratio(st.orders, st.clicks)}</small>`,
             amount(st.f) + `<small>${st.g ? '佣金率 ' + ratio(st.f, st.g) : '—'}</small>`,
-            `<b>${r ? r + '%' : '—'}</b><small>建议 ${suggest(id)}</small>`,
+            `<b>${r ? r + '%' : '—'}</b><small>最低 ${minRate(p)}% · 建议 ${suggest(id)}</small>`,
             r ? (v.start || '已生效') + '<small>至 ' + (v.end || '长期') + '</small>' : '—',
             status(
               p.status !== '在售'
@@ -852,6 +944,9 @@ const affiliatePage = (() => {
               line(
                 `<small>预估佣金 ${amount(rs.f)} · 成交/佣金 ${rs.roas ? rs.roas.toFixed(2) + ' 倍' : '—'} · 点击 ${rs.clicks} · 转化 ${ratio(rs.orders, rs.clicks)}</small>`,
               ) +
+              (phase(c) === '终止中'
+                ? line(`<small>已终止 · 尾期计佣至 ${tailEnd(c)}（D+7 00:00 前成交的订单仍计佣金，尾期结束后转「已终止」）</small>`)
+                : '') +
               box(
                 'between',
                 box(
@@ -1030,9 +1125,9 @@ const affiliatePage = (() => {
       prevTo = addD(fromD, -1),
       prevFrom = addD(prevTo, -(len - 1))
     const keep = (r) => campaign || ((!channel || r.channel === channel) && (!kind || r.confirmed))
-    const a = data()
-      .orders.filter((r) => r.date >= fromD && r.date <= toD && keep(r))
-    const prevA = data().orders.filter((r) => r.date >= prevFrom && r.date <= prevTo && keep(r))
+    const srcOrders = i === -1 ? allOrders() : data().orders
+    const a = srcOrders.filter((r) => r.date >= fromD && r.date <= toD && keep(r))
+    const prevA = srcOrders.filter((r) => r.date >= prevFrom && r.date <= prevTo && keep(r))
     const options = content ? ['短视频', '直播'] : ['全部渠道', ...channels]
     const controls = bar(
       chooser('amCycle', periods, cycle) +
@@ -1198,8 +1293,10 @@ const affiliatePage = (() => {
   const deducted = (r) => (r.status === '已核销' && r.pay === '已扣款' ? r.fee : 0)
   const totalPaid = (a) => a.reduce((s, r) => s + deducted(r), 0)
   function ledger(rs) {
-    if (drill) rs = data().orders.filter((r) => drill.ids.includes(r.id))
-    if (bills) rs = data().orders.filter((r) => r.status !== '待核销')
+    const src = i === -1 ? allOrders() : data().orders,
+      cross = i === -1
+    if (drill) rs = src.filter((r) => drill.ids.includes(r.id))
+    if (bills) rs = src.filter((r) => r.status !== '待核销')
     const categoryFilters = ['l1', 'l2', 'l3']
       .map((key, j) => {
         const choices = [
@@ -1226,6 +1323,7 @@ const affiliatePage = (() => {
         (!pay || pay === r.pay) &&
         (!origin || origin === r.origin) &&
         (!ledgerChannel || r.channel === ledgerChannel) &&
+        (!attrib || r.attrib === attrib) &&
         (!bills || !billMonth || billMon(r) === billMonth),
     ))
     const paid = totalPaid(a),
@@ -1290,7 +1388,16 @@ const affiliatePage = (() => {
             [['', '扣款状态'], ...['已扣款', '待扣款', '线下结算', '未扣款'].map((x) => [x, x])],
             pay,
           ) +
-          chooser('amCh', [['', '全部渠道'], ...channels.map((c) => [c, c])], ledgerChannel),
+          chooser('amCh', [['', '全部渠道'], ...channels.map((c) => [c, c])], ledgerChannel) +
+          chooser(
+            'amAttrib',
+            [
+              ['', '归因类型'],
+              ['Direct', '直接订单'],
+              ['Indirect', '间接订单（30%）'],
+            ],
+            attrib,
+          ),
       ) +
       (bills
         ? ''
@@ -1324,12 +1431,13 @@ const affiliatePage = (() => {
       return (
         h +
         list(
-          ['账单 / 月份', '活动来源', '方式', '订单 / 失效', '有效佣金', '已扣 / 待结算', '操作'],
+          ['账单 / 月份', ...(cross ? ['店铺'] : []), '活动来源', '方式', '订单 / 失效', '有效佣金', '已扣 / 待结算', '操作'],
           reportRows.map(([k, rr], j) => {
             const v = sum(good(rr), 'fee'),
               paid = totalPaid(rr)
             return [
               rr[0].bill + '<small>' + billMon(rr[0]) + '</small>',
+              ...(cross ? [esc(rr[0].shop)] : []),
               rr[0].origin,
               rr[0].origin === 'Seller' ? '线上' : '线下',
               rr.length + ' / ' + (rr.length - good(rr).length),
@@ -1344,12 +1452,13 @@ const affiliatePage = (() => {
     return (
       h +
       list(
-        ['订单 / 下单日', '商品 / 达人', '成交额', '原始佣金', '核销', '扣款状态', '操作'],
+        ['订单 / 下单日', ...(cross ? ['店铺'] : []), '商品 / 达人', '成交额', '原始佣金', '核销', '扣款状态', '操作'],
         a.map((r) => [
           r.id + '<small>' + r.date + '</small>',
+          ...(cross ? [esc(r.shop)] : []),
           esc(r.item) + '<small>' + r.partner + ' · ' + r.channel + '</small>',
           amount(r.g),
-          amount(r.fee),
+          amount(r.fee) + (r.attrib === 'Indirect' ? '<small>间接 · 直佣 × 30%</small>' : ''),
           status(r.status, r.status !== '已核销'),
           r.pay + '<small>' + r.origin + '</small>',
           b('order', '详情', r.id),
@@ -1362,6 +1471,7 @@ const affiliatePage = (() => {
     timeField = 'date'
     extra = {}
     q = filter = rank = kind = cycle = from = to = pay = origin = campaignDate = ''
+    attrib = ''
     channel = dim === 4 ? '短视频' : ''
     ledgerChannel = billMonth = ''
     pgStore = {}
@@ -1376,11 +1486,355 @@ const affiliatePage = (() => {
     back = drill = null
     bills = false
   }
+  // —— 跨店视图（全部店铺）：聚合当前范围已授权店铺，写操作点「进入店铺」下钻；AMS Open API 为店铺级授权 ——
+  const allOverview = (rs) => overview(rs, { cross: true })
+  function allOpen() {
+    const choices = ['全部商品', '新增机会', '建议提佣', '建议延长']
+    const rows = allD().flatMap(({ s, d }) =>
+      products(s.i).map((p) => {
+        const r = d.open[p.itemId],
+          v = (d.periods || {})[p.itemId] || {},
+          st = stats(d.orders.filter((x) => x.plan === '公开活动' && x.item.endsWith(' · ' + p.itemId))),
+          flags = [true, !r, !!r && r < rec(p.itemId), !!v.end && v.end <= addD(today, 7)]
+        return { s, d, p, r, v, st, flags }
+      }),
+    )
+    const cnt = choices.map((_, j) => rows.filter((x) => !j || x.flags[j]).length)
+    const listP = rows.filter(
+      (x) =>
+        idMatch(x.p.itemId, x.p.name + ' ' + x.s.name + ' ' + x.s.code, 50) &&
+        (!filter || filter === (x.r ? '已加入' : '未加入')) &&
+        (!scope || x.flags[scope]),
+    )
+    const st = (x) => x.st
+    if (rank)
+      listP.sort((a, b) => {
+        const sa = st(a),
+          sb = st(b)
+        if (rank === 'sales') return sb.g - sa.g
+        if (rank === 'orders') return sb.orders - sa.orders
+        if (rank === 'conv') return sb.conv - sa.conv
+        if (!a.r || !b.r) return (a.r ? 0 : 1) - (b.r ? 0 : 1)
+        return (rank === 'low' ? 1 : -1) * (a.r - b.r) || sa.g - sb.g
+      })
+    const pub = stats(orders().filter((r) => r.plan === '公开活动')),
+      on = rows.filter((x) => x.r).length,
+      addRows = rows.filter((x) => !x.r),
+      pg = slicePage(listP, 'open', 'allOpen')
+    return (
+      statBar([
+        ['跨店公开推广覆盖', `${on} / ${rows.length}`, meter(rows.length ? (100 * on) / rows.length : 0) + `${new Set(rows.map((x) => x.s.i)).size} 家店铺在售商品已加入公开推广`],
+        ['本期公开成交', amount(pub.g), `${pub.orders} 笔 · 转化 ${ratio(pub.orders, pub.clicks)}`],
+        ['公开预估佣金', amount(pub.f), `成交 / 佣金 ${pub.roas ? pub.roas.toFixed(2) + ' 倍' : '—'}`],
+        ['待加入商品', addRows.length + ' 件', `分布在 ${new Set(addRows.map((x) => x.s.i)).size} 家店铺 · 进店可批量加入`],
+      ]) +
+      box(
+        'between amTools',
+        bar(
+          segment(
+            'scope',
+            choices.map((x, j) => x + ' ' + cnt[j]),
+            scope,
+          ) +
+            chooser(
+              'amSort',
+              [
+                ['', '默认排序'],
+                ['sales', '成交从高到低'],
+                ['orders', '订单从多到少'],
+                ['conv', '转化率从高到低'],
+                ['high', '佣金从高到低'],
+                ['low', '佣金从低到高'],
+              ],
+              rank,
+            ),
+        ) +
+          '<small>公开推广的加入 / 调佣 / 移除按店铺生效，点「去加入 / 去调整」进入对应店铺操作</small>',
+      ) +
+      box('between amTools', search('商品名 / 站点 / 多个 ID 用逗号分隔', ['已加入', '未加入'])) +
+      (listP.length
+        ? table(
+            ['店铺 / 站点', '商品 / 售价', '联盟成交', '预估佣金', '当前 / 建议佣金', '推广周期', '状态', '操作'],
+            pg.rows.map((x) => {
+              const id = x.p.itemId,
+                r = x.r,
+                v = x.v
+              return [
+                `<b>${esc(x.s.name)}</b><small>${x.s.code} · ${esc(x.s.type || '跨境店')}</small>`,
+                `<div class="prodCell"><span class="thumb has">${icon('Box', 18)}</span><div><b>${esc(x.p.name)}</b><small>${id} · ${fmtCur(Math.min(...x.p.models.map((m) => m.price)), cur(x.s.i))} 起</small></div></div>`,
+                `<b>${amount(x.st.g)}</b><small>${x.st.orders} 笔 · 点击 ${x.st.clicks} · 转化 ${ratio(x.st.orders, x.st.clicks)}</small>`,
+                amount(x.st.f) + `<small>${x.st.g ? '佣金率 ' + ratio(x.st.f, x.st.g) : '—'}</small>`,
+                `<b>${r ? r + '%' : '—'}</b><small>最低 ${minRate(x.p)}% · 建议 ${suggest(id)}</small>`,
+                r ? (v.start || '已生效') + '<small>至 ' + (v.end || '长期') + '</small>' : '—',
+                status(!r ? '未加入' : v.start > today ? '未开始' : v.end && v.end < today ? '已结束' : '推广中', !r) + (r ? '<small>' + (v.cid || 'OC-' + id) + '</small>' : ''),
+                b('pickShop', r ? '去调整 →' : '去加入 →', x.s.i),
+              ]
+            }),
+          ) + pager(listP.length, 'open', '件商品', 'allOpen')
+        : empty('没有符合条件的商品 ' + b('reset', '重置')))
+    )
+  }
+  function allTargeted() {
+    const list = allCampaigns(),
+      dateOk = (c) => !campaignDate || (c.start <= campaignDate && c.end >= campaignDate),
+      rankOf = (c) => ({ 进行中: 0, 未开始: 1 }[phase(c)] ?? 2)
+    const cs = list
+      .filter(
+        ({ c, s }) =>
+          (!q ||
+            match(c.name + ' ' + c.id + ' ' + s.name) ||
+            q.split(/[,，]/).includes(c.id) ||
+            Object.keys(c.items).some((id) => match(id + pname(s.i, id)))) &&
+          (!filter || phase(c) === filter) &&
+          dateOk(c),
+      )
+      .sort(
+        (x, y) =>
+          rankOf(x.c) - rankOf(y.c) ||
+          (rankOf(x.c) === 1 ? x.c.start.localeCompare(y.c.start) : y.c.start.localeCompare(x.c.start)) ||
+          x.s.name.localeCompare(y.s.name),
+      )
+    const statAll = stats(orders().filter((r) => r.plan !== '公开活动')),
+      liveN = list.filter((x) => phase(x.c) === '进行中').length,
+      waitN = list.filter((x) => phase(x.c) === '未开始').length,
+      doneN = list.length - liveN - waitN
+    const pg = slicePage(cs, 'targeted', 'allTargeted')
+    const timeline = pg.rows
+      .map(({ c, s, d }) => {
+        const live = ['进行中', '未开始'].includes(phase(c)),
+          span = Math.max(1, daysBetween(c.start, c.end)),
+          pct = Math.max(0, Math.min(100, (100 * daysBetween(c.start, today)) / span)),
+          leftD = daysBetween(today, c.end),
+          rates = Object.values(c.items),
+          lo = Math.min(...rates),
+          hi = Math.max(...rates),
+          rr = d.orders.filter((r) => r.plan.endsWith(' · ' + c.id)),
+          rs = stats(rr),
+          used = c.budget ? (100 * rs.f) / c.budget : null
+        return box(
+          'amPlan card',
+          box('amDate', '<small>' + c.start.slice(0, 4) + '</small><strong>' + c.start.slice(5).replace('-', '/') + '</strong>' + status(phase(c), !live)) +
+            box(
+              'amBody',
+              box(
+                'between',
+                `<h3>${esc(c.name)} <small>${c.id} · ${c.managed ? '平台托管' : '卖家创建'}</small></h3>` +
+                  b('campaignOrders', '归因成交 ' + amount(rs.g) + ' · ' + rs.orders + ' 笔 →', c.id),
+              ) +
+                line(`<span class="amShopTag">${s.code} · ${esc(s.name)}</span>`) +
+                pair(c.start, c.end === '2999-12-31' ? '长期' : c.end + (phase(c) === '进行中' && leftD >= 0 ? '（剩 ' + leftD + ' 天）' : '')) +
+                meter(c.closed ? 0 : pct, c.closed ? '#b9c0cf' : '#148e82') +
+                line(
+                  `<b>${rates.length} 件商品</b> · ${c.people.length} 位达人　佣金 ${lo === hi ? lo + '%' : lo + '–' + hi + '%'}　预算 ${c.budget ? fmtCur(c.budget, cur(s.i)) : '不限'}${used != null ? '（已用 ' + used.toFixed(1) + '%）' : ''}`,
+                ) +
+                line(`<small>预估佣金 ${amount(rs.f)} · 成交/佣金 ${rs.roas ? rs.roas.toFixed(2) + ' 倍' : '—'} · 点击 ${rs.clicks} · 转化 ${ratio(rs.orders, rs.clicks)}</small>`) +
+                (phase(c) === '终止中'
+                  ? line(`<small>已终止 · 尾期计佣至 ${tailEnd(c)}（D+7 00:00 前成交的订单仍计佣金，尾期结束后转「已终止」）</small>`)
+                  : '') +
+                box(
+                  'between',
+                  box('amStack', c.people.slice(0, 6).map((id) => avatar(id)).join('')) +
+                    line(
+                      c.managed
+                        ? '<small>平台托管 · 仅列表信息</small>'
+                        : b('detail', '详情', c.id) + b('pickShop', '进入店铺管理 →', s.i),
+                    ),
+                ),
+            ),
+        )
+      })
+      .join('')
+    return (
+      statBar([
+        ['活动总数', list.length, `跨 ${new Set(list.map((x) => x.s.i)).size} 家店铺的定向活动`],
+        ['进行中', liveN, `占全部 ${ratio(liveN, list.length)}`],
+        ['未开始', waitN, '按开始日排期'],
+        ['已结束 / 已终止', doneN, '仅可查看'],
+        ['近 30 天定向成交', amount(statAll.g), `${statAll.orders} 笔 · 预估佣金 ${amount(statAll.f)}`],
+      ]) +
+      box('between amTools', `<h3>合作排期 · 跨店 <small>${cs.length} 个活动 · 按状态与开始日排序</small></h3>` + '<small>新建 / 编辑 / 终止按店铺生效，点卡片「进入店铺管理」操作</small>') +
+      box(
+        'between amTools',
+        search('活动、店铺、商品名称或编号', ['进行中', '未开始', '已终止', '已结束', '草稿', '已暂停', '已取消', '终止中']) +
+          `<label>查看日期 <input id="amDate" type="date" value="${campaignDate}"></label>`,
+      ) +
+      (timeline ? timeline + pager(cs.length, 'targeted', '个活动', 'allTargeted') : empty('没有符合条件的活动 ' + b('reset', '重置')))
+    )
+  }
+  function allPartners(rs) {
+    const list = allD(),
+      labels = ['推荐达人', '平台已管理', '本地收藏'],
+      starOf = (id) => list.filter((x) => (x.d.stars || []).includes(id)),
+      managedOf = (id) => list.filter((x) => (x.d.managed || []).includes(id)),
+      csOf = (id) => list.flatMap((x) => x.d.campaigns.filter((c) => c.people.includes(id)).map((c) => ({ c, s: x.s }))),
+      statusOf = (id) => {
+        const cs = csOf(id)
+        if (cs.some((x) => phase(x.c) === '进行中')) return '合作中'
+        if (cs.some((x) => phase(x.c) === '未开始')) return '已邀约'
+        return cs.length ? '历史合作' : '未合作'
+      }
+    const rows = partners.map((pt) => {
+      const rr = rs.filter((r) => r.partner === who(pt.id)),
+        s = stats(rr)
+      return { pt, rr, s, nShops: new Set(rr.filter((r) => r.status !== '已失效').map((r) => r.shop)).size }
+    })
+    const visible = rows.filter(({ pt }) => {
+      const f = starOf(pt.id).length > 0
+      if (source === 1 && !managedOf(pt.id).length) return false
+      if (source === 2 && !f) return false
+      if (filter && filter !== (f ? '已收藏' : '未收藏')) return false
+      if (pChannel && pt.channel !== pChannel) return false
+      if (pTier && pt.tier !== pTier) return false
+      if (pStatus && statusOf(pt.id) !== pStatus) return false
+      return q && /^[\d,，\s]+$/.test(q) ? idMatch(pt.id, '', 200) : match(pt.name + ' ' + pt.id + ' ' + pt.cat + ' ' + pt.channel)
+    })
+    const sorters = {
+      g: (x, y) => y.s.g - x.s.g || y.s.orders - x.s.orders,
+      orders: (x, y) => y.s.orders - x.s.orders || y.s.g - x.s.g,
+      fee: (x, y) => y.s.f - x.s.f,
+      conv: (x, y) => y.s.conv - x.s.conv,
+      fans: (x, y) => y.pt.fans - x.pt.fans,
+      eng: (x, y) => y.pt.eng - x.pt.eng,
+    }
+    visible.sort(sorters[pSort] || (() => 0))
+    const pg = slicePage(visible, 'partners', 'allPartners')
+    const active = rows.filter(({ pt }) => statusOf(pt.id) === '合作中').length,
+      invited = rows.filter(({ pt }) => statusOf(pt.id) === '已邀约').length,
+      brought = new Set(rs.filter((r) => r.status !== '已失效').map(partnerId)).size
+    const cards = pg.rows
+      .map(({ pt, s, nShops }) => {
+        const id = pt.id,
+          st = statusOf(id),
+          stars = starOf(id),
+          managed = managedOf(id)
+        return box(
+          'card amPartner',
+          box(
+            'between',
+            line(avatar(id) + `<div><h3>${esc(pt.name)}</h3><small>ID ${id} · ${pt.channel} · ${pt.tier}达人</small></div>`) + `<span class="amPill ${pStatusCls(st)}">${st}</span>`,
+          ) +
+            box('amBio', esc(pt.cat) + (managed.length ? '　· 平台已管理（' + managed.length + ' 家店铺）' : '') + '　· 期望 ' + pt.wish) +
+            box(
+              'amNumbers',
+              `<div><small>粉丝</small><b>${pt.fans} 万</b></div><div><small>平均播放</small><b>${pt.views} 万</b></div><div><small>互动率</small><b>${pt.eng}%</b></div>`,
+            ) +
+            box(
+              'amNumbers amNumbers2',
+              `<div><small>跨店成交</small><b>${amount(s.g)}</b></div><div><small>归因订单</small><b>${s.orders}</b></div><div><small>覆盖店铺</small><b>${nShops} 家</b></div>`,
+            ) +
+            box(
+              'between',
+              b('profile', '查看档案', id) + line(stars.length ? `<small>已收藏于 ${stars.length > 3 ? stars.length + ' 家店铺' : stars.map((x) => x.s.code).join(' / ')}</small>` : '<small>未收藏 · 进店可收藏与邀约</small>'),
+            ),
+        )
+      })
+      .join('')
+    return (
+      statBar([
+        ['达人库', partners.length, '平台推荐 · 跨店共用'],
+        ['平台已管理', rows.filter(({ pt }) => managedOf(pt.id).length).length, '任一店铺已管理即计入'],
+        ['本地收藏', rows.filter(({ pt }) => starOf(pt.id).length).length, '任一店铺已收藏即计入'],
+        ['合作中 / 已邀约', `${active} / ${invited}`, '按跨店定向活动推导'],
+        ['本期出单达人', brought, `共 ${rs.length} 笔跨店归因`],
+      ]) +
+      box(
+        'between amTools',
+        bar(
+          segment('source', labels, source) +
+            chooser('amPartnerCh', [['', '全部渠道'], ...channels.map((c) => [c, c])], pChannel) +
+            chooser('amTier', [['', '全部分层'], ...['头部', '肩部', '腰部', '成长'].map((x) => [x, x])], pTier) +
+            chooser('amPStatus', [['', '全部合作状态'], ...pStatuses.map((x) => [x, x])], pStatus) +
+            chooser(
+              'amPSort',
+              [
+                ['g', '按跨店成交'],
+                ['orders', '按归因订单'],
+                ['conv', '按下单转化率'],
+                ['fans', '按粉丝量'],
+                ['eng', '按互动率'],
+              ],
+              pSort,
+            ),
+        ),
+      ) +
+      box('between amTools', search('名称 / 达人 ID / 类目', ['已收藏', '未收藏'])) +
+      (cards ? box('amPeople', cards) + pager(visible.length, 'partners', '位达人', 'allPartners') : empty('未匹配到达人 ' + b('reset', '重置')))
+    )
+  }
+  function profileAll(id) {
+    const pt = pmap[id]
+    if (!pt) return notify('未找到该达人')
+    const list = allD(),
+      all = allOrders(),
+      rr = orders().filter((r) => r.partner === who(id)),
+      s = stats(rr),
+      cs = list.flatMap((x) => x.d.campaigns.filter((c) => c.people.includes(id)).map((c) => ({ c, s: x.s, d: x.d }))),
+      st = cs.some((x) => phase(x.c) === '进行中') ? '合作中' : cs.some((x) => phase(x.c) === '未开始') ? '已邀约' : cs.length ? '历史合作' : '未合作',
+      stars = list.filter((x) => (x.d.stars || []).includes(id)),
+      managedN = list.filter((x) => (x.d.managed || []).includes(id)).length,
+      shopsWith = [...new Set(rr.filter((r) => r.status !== '已失效').map((r) => r.shop))]
+    const contentRows = groups(rr, 'content')
+      .slice(0, 4)
+      .map(([k, r]) => [esc(k), r[0].channel, r[0].date, sum(r, 'clicks'), r.length, amount(gross(r))])
+    const itemRows = groups(rr, 'item')
+      .slice(0, 4)
+      .map(([k, r]) => [esc(k), r.length, amount(gross(r)), amount(fee(r))])
+    return show(
+      '达人档案 · ' + esc(pt.name),
+      box(
+        'amProfHead',
+        avatar(id) +
+          `<div><h3>${esc(pt.name)} <small>ID ${id} · 跨店档案（只读）</small></h3><small>${pt.channel} · ${pt.tier}达人 · ${esc(pt.cat)}</small></div>` +
+          `<span class="amPill ${pStatusCls(st)}">${st}</span>`,
+      ) +
+        box(
+          'amNumbers',
+          `<div><small>粉丝</small><b>${pt.fans} 万</b></div><div><small>近 30 天平均播放</small><b>${pt.views} 万</b></div><div><small>互动率</small><b>${pt.eng}%</b></div><div><small>期望佣金</small><b>${pt.wish}</b></div>`,
+        ) +
+        metrics(rr) +
+        pair('跨店点击（本期）', s.clicks) +
+        pair('下单转化率', ratio(s.orders, s.clicks)) +
+        pair('客单价', amount(s.aov)) +
+        pair('失效订单占比', ratio(s.invalid, s.orders)) +
+        pair('覆盖店铺（本期出单）', shopsWith.length + ' 家' + (shopsWith.length ? ' · ' + cardsShops(shopsWith) : '')) +
+        pair('历史累计订单（跨店）', all.filter((r) => r.partner === who(id)).length + ' 笔 · ' + amount(gross(all.filter((r) => r.partner === who(id))))) +
+        pair('平台关系', managedN ? `平台已管理（${managedN} 家店铺）` : '平台推荐') +
+        '<h4>合作活动（跨店）</h4>' +
+        (cs.length
+          ? table(
+              ['活动', '店铺', '状态', '周期', '订单', '成交'],
+              cs.map(({ c, s: sh, d }) => {
+                const cr = d.orders.filter((r) => r.plan.endsWith(' · ' + c.id))
+                return [
+                  esc(c.name) + '<small>' + c.id + '</small>',
+                  `<span class="amShopTag">${sh.code}</span>${esc(sh.name)}`,
+                  status(phase(c), phase(c) !== '进行中'),
+                  c.start + ' ~ ' + (c.end === '2999-12-31' ? '长期' : c.end),
+                  cr.length,
+                  amount(gross(cr)),
+                ]
+              }),
+            )
+          : '<small>暂未加入定向活动</small>') +
+        '<h4>代表内容（本期 · 跨店）</h4>' +
+        (contentRows.length ? table(['内容', '渠道', '最近日期', '点击', '订单', '成交'], contentRows) : '<small>本期暂无内容</small>') +
+        '<h4>带货商品（本期 · 跨店）</h4>' +
+        (itemRows.length ? table(['商品', '订单', '成交', '预估佣金'], itemRows) : '<small>本期暂无成交</small>') +
+        '<h4>收藏与跟进</h4>' +
+        `<small>跨店档案只读：收藏（${stars.length ? '已收藏于 ' + (stars.length > 3 ? stars.length + ' 家店铺' : stars.map((x) => esc(x.s.name)).join('、')) : '暂未收藏'}）、合作状态与备注按店铺保存，进入店铺后可编辑并邀约。</small>` +
+        box('amShopPick', list.map(({ s: sh }) => b('pickShop', sh.code + ' · ' + sh.name, sh.i)).join('')) +
+        bar(b('history', '查看全部转化', id)),
+      true,
+    )
+  }
+  function cardsShops(names) {
+    return esc(names.slice(0, 3).join('、')) + (names.length > 3 ? ' 等' : '')
+  }
   function view() {
     init()
     const shops = scoped()
     if (!shops.length) return empty('当前范围暂无店铺')
-    if (!shops.some((s) => s.i === i)) i = shops[0].i
+    if (i !== -1 && !shops.some((s) => s.i === i)) i = shops.length > 1 ? -1 : shops[0].i
     const t = Math.max(0, tabsA.indexOf(state.tab)),
       key = [i, t, state.days].join('/')
     if (context !== key) {
@@ -1390,16 +1844,16 @@ const affiliatePage = (() => {
     return (
       title(
         '联盟营销',
-        day(1 - state.days) + ' – ' + day(0) + ' · 单店演示 · ' + state.currency + ' · 数据截至 12/16',
+        day(1 - state.days) + ' – ' + day(0) + ' · ' + (i === -1 ? '跨店 · ' + shops.length + ' 家店铺' : '单店演示') + ' · ' + state.currency + ' · 数据截至 12/16',
         line(
           `<select id="amShop" aria-label="联盟店铺">${opt(
-            shops.map((s) => [s.i, s.code + ' · ' + s.name]),
+            [['-1', '全部店铺（' + shops.length + ' 家）· 跨店总览'], ...shops.map((s) => [s.i, s.code + ' · ' + s.name])],
             i,
           )}</select>` + b('api', '接口与口径'),
         ),
       ) +
       strip(pageTabs.联盟营销) +
-      [overview, openView, targeted, partnersView, analysis, ledger][t](orders())
+      (i === -1 ? [allOverview, allOpen, allTargeted, allPartners, analysis, ledger][t](orders()) : [overview, openView, targeted, partnersView, analysis, ledger][t](orders()))
     )
   }
   function jump(n, after) {
@@ -1453,32 +1907,54 @@ const affiliatePage = (() => {
     if (!whole && !rm && ps.some((p) => p?.status !== '在售')) return notify('请仅选择在售商品')
     const first = ids[0],
       allLive = ids.every((id) => d.open[id] && (!range(id).start || range(id).start <= today))
+    // 进行中的商品：已加入且已到开始日、未过结束日（含长期）——官方口径下只能升佣、延期。
+    const liveIds = ids.filter((id) => {
+      const v = range(id)
+      return !!d.open[id] && (!v.start || v.start <= today) && (!v.end || v.end >= today)
+    })
     const action = rm ? '移除' : a === 'add' ? '加入' : a === 'update' ? '调整' : '加入 / 调整'
     // 官方单品建议查询每次最多 20 个 ID，独立于写入批量限制。
     const suggestions = new Map()
     for (let j = 0; j < ids.length; j += 20)
       for (const id of ids.slice(j, j + 20)) suggestions.set(id, suggest(id))
     const preview = table(
-      ['商品', '提交标识', '当前佣金', '建议区间'],
+      ['商品', '提交标识', '当前佣金', '类目最低 / 建议区间'],
       ps.map((p, j) => [
         productName(ids[j]),
         d.open[ids[j]] ? cid(ids[j]) : ids[j],
         d.open[ids[j]] ? d.open[ids[j]] + '%' : '—',
-        suggestions.get(ids[j]),
+        `${minRate(p)}% · ${suggestions.get(ids[j])}`,
       ]),
     )
     form(
       (whole ? '全店' : '公开推广') + ' · ' + action + ' ' + ids.length + ' 件',
       preview +
         (rm
-          ? '<p>确认移除以上商品？历史归因记录保留。</p>'
-          : `<div class="formGrid"><label>统一佣金率（%）<input name="rate" value="${d.open[first] || rec(first)}"></label><label>开始日期<input type="date" name="start" ${allLive ? 'disabled' : ''} value="${ids.length === 1 && !allLive ? range(first).start || '' : ''}"></label><label>结束日期<input type="date" name="end" value="${ids.length === 1 ? range(first).end || '' : ''}"></label></div><label>${check('yes', false, 'forever')} 长期有效</label><small>开始日仅影响新增或未开始商品。日期留空保留原设置，新加入默认 10 分钟后开始、长期有效。建议区间为模拟值。</small>`),
+          ? '<p>确认移除以上商品？移除立即生效，历史归因记录保留；按官方口径，移除后 7 天内该商品成交的订单仍计佣金。</p>'
+          : `<div class="formGrid"><label>统一佣金率（%）<input name="rate" value="${d.open[first] || rec(first)}"></label><label>开始日期<input type="date" name="start" ${allLive ? 'disabled' : ''} value="${ids.length === 1 && !allLive ? range(first).start || '' : ''}"></label><label>结束日期<input type="date" name="end" value="${ids.length === 1 ? range(first).end || '' : ''}"></label></div><label>${check('yes', false, 'forever')} 长期有效</label><small>开始日仅影响新增或未开始商品；日期留空保留原设置，新加入默认 10 分钟后开始。${liveIds.length ? '进行中的商品：佣金率只能上调、周期只能延长。' : ''}佣金率不得低于类目最低（手机数码 / 电脑 / 相机 2%，其余 6%，演示口径）；建议区间为模拟值。</small>`),
       (f) => {
         const rate = f.get('rate'),
           start = f.get('start'),
           end = f.get('end'),
           forever = f.has('forever')
         if (!rm && !validRate(rate)) return '佣金率须大于 0 且不超过 100，最多两位小数'
+        if (!rm) {
+          const low = ids.find((id) => +rate < minRateOf(id))
+          if (low) return productName(low) + ' 所属类目最低佣金率为 ' + minRateOf(low) + '%，不能低于该值'
+          // 官方 Open Campaign 规则：进行中的商品只可上调佣金率、延长推广周期。
+          const down = liveIds.find((id) => +rate < d.open[id])
+          if (down) return '进行中商品的佣金率只能上调：' + productName(down) + ' 当前 ' + d.open[down] + '%'
+          const short = liveIds.find((id) => {
+            const cur = range(id).end
+            return cur ? !forever && !!end && end < cur : !forever && !!end
+          })
+          if (short)
+            return (
+              '进行中商品的推广周期只能延长：' +
+              productName(short) +
+              (range(short).end ? '（原结束 ' + range(short).end + '）' : '（原为长期有效，不能改回有到期日）')
+            )
+        }
         if ((start && start < today) || (end && end < today) || (forever && end))
           return '请检查日期，长期有效时请清空结束日'
         const changes = ids.map((id) => {
@@ -1607,11 +2083,13 @@ const affiliatePage = (() => {
         input('活动名称', 'name', (c?.name || '') + (copy ? ' · 副本' : '')) +
         (stores[i].code === 'TH'
           ? '<small>泰国站不支持预算</small>'
-          : input('预算（' + cur(i) + '，留空不限）', 'budget', c?.budget || '')) +
+          : started && !old.budget
+            ? '<label>预算<input type="text" name="budget" value="" disabled placeholder="进行中不可新增预算"></label><small>进行中活动只能上调已有预算</small>'
+            : input('预算（' + cur(i) + (started ? '，只可上调' : '，留空不限') + '）', 'budget', c?.budget || '')) +
         (started
-          ? `<label>开始日期<input type="date" name="start" value="${esc(old.start)}" disabled></label><small>活动已开始，开始日期不可修改</small>`
+          ? `<label>开始日期<input type="date" name="start" value="${esc(old.start)}" disabled></label><small>活动已开始：开始日期不可修改；结束日期只可延长、佣金只可上调、达人只可新增</small>`
           : input('开始日期', 'start', old?.start || today, 'date')) +
-        input('结束日期', 'end', old?.end || '2026-12-31', 'date') +
+        input('结束日期' + (started ? '（只可延长）' : ''), 'end', old?.end || '2026-12-31', 'date') +
         '<label>' +
         check('yes', old?.end === '2999-12-31', 'unlimited') +
         ' 长期有效</label>' +
@@ -1626,22 +2104,29 @@ const affiliatePage = (() => {
             stale.map(productName).join('、') +
             '</label>'
           : '') +
-        '<h4>选择商品与佣金率（%）</h4><input id="amFindItem" placeholder="筛选在售商品名称或 ID">' +
+        '<h4>选择商品与佣金率（%）' + (started ? ' <small>进行中：只可上调佣金、新增商品</small>' : '') + '</h4><input id="amFindItem" placeholder="筛选在售商品名称或 ID">' +
         table(
           ['加入', '在售商品', '佣金率'],
-          ps.map((p) => [
-            check(p.itemId, !!c?.items[p.itemId]),
-            esc(p.name) + '<small>' + p.itemId + '</small>',
-            `<input type="number" step=".01" min="0.01" max="100" name="r${p.itemId}" value="${c?.items[p.itemId] || 10}"><small>店铺建议 ${suggest(p.itemId)}</small>`,
-          ]),
+          ps.map((p) => {
+            const curR = c?.items[p.itemId],
+              lockTip = started && curR ? ' · 进行中只可上调（当前 ' + curR + '%）' : ' · 建议 ' + suggest(p.itemId)
+            return [
+              check(p.itemId, !!curR),
+              esc(p.name) + '<small>' + p.itemId + '</small>',
+              `<input type="number" step=".01" min="${started && curR ? curR : minRate(p)}" max="100" name="r${p.itemId}" value="${curR || Math.max(minRate(p), rec(p.itemId))}"><small>类目最低 ${minRate(p)}%${lockTip}</small>`,
+            ]
+          }),
         ) +
-        '<h4>选择联盟伙伴与达人筛选</h4><input id="amFindPerson" placeholder="按达人名称 / ID / 类目筛选">' +
+        '<h4>选择联盟伙伴与达人筛选' + (started ? ' <small>进行中：只可新增达人，已邀约达人不可移除</small>' : '') + '</h4><input id="amFindPerson" placeholder="按达人名称 / ID / 类目筛选">' +
         '<div class="formGrid amPickPeople">' +
         partners
-          .map(
-            (pt) =>
+          .map((pt) => {
+            const lock = started && c?.people.includes(pt.id)
+            return (
               '<label>' +
-              check(pt.id, person === pt.id || c?.people.includes(pt.id), 'person') +
+              (lock
+                ? '<input type="checkbox" checked disabled><input type="hidden" name="person" value="' + pt.id + '">'
+                : check(pt.id, person === pt.id || c?.people.includes(pt.id), 'person')) +
               esc(pt.name) +
               ' <small>· ' +
               pt.channel +
@@ -1649,8 +2134,9 @@ const affiliatePage = (() => {
               pt.tier +
               ' / ' +
               pt.fans +
-              ' 万粉</small></label>',
-          )
+              ' 万粉</small></label>'
+            )
+          })
           .join('') +
         '</div>',
       (f) => {
@@ -1668,9 +2154,21 @@ const affiliatePage = (() => {
           return '请检查推广周期：结束日期须晚于开始日期且不早于演示日，开始日期不得早于演示日'
         if (budget && (!Number.isFinite(+budget) || +budget <= 0)) return '预算必须为正数'
         if (!people.length || !f.getAll('item').length) return '请至少选择一件商品和一位达人'
+        if (started) {
+          // 官方 Target Campaign 规则：进行中只可上调预算、上调佣金、新增达人。
+          if (old.budget ? !budget || +budget < old.budget : !!budget)
+            return '进行中活动只能上调预算（当前 ' + (old.budget ? fmtCur(old.budget, cur(i)) : '不限') + '，不能取消或调低）'
+          if (end < old.end) return '进行中活动结束日期只能延长（当前 ' + (old.end === '2999-12-31' ? '长期有效' : old.end) + '）'
+          const removed = old.people.filter((x) => !people.includes(x))
+          if (removed.length) return '进行中活动只能新增达人，不能移除已邀约的达人：' + removed.map(who).join('、')
+        }
         for (const id of f.getAll('item')) {
-          if (!validRate(val('r' + id))) return '请检查所选商品的佣金率（大于 0，最多 100，两位小数）'
-          items[id] = +val('r' + id)
+          const rv = val('r' + id)
+          if (!validRate(rv)) return '请检查所选商品的佣金率（大于 0，最多 100，两位小数）'
+          if (+rv < minRateOf(+id)) return productName(id) + ' 所属类目最低佣金率为 ' + minRateOf(+id) + '%，不能低于该值'
+          if (started && old && old.items[id] && +rv < old.items[id])
+            return '进行中活动的佣金率只能上调：' + productName(id) + ' 当前 ' + old.items[id] + '%'
+          items[id] = +rv
         }
         const item = { name, message, start, end, budget: +budget, people, items }
         if (old) {
@@ -1702,7 +2200,10 @@ const affiliatePage = (() => {
     const csv = [
       [
         '订单',
+        ...(i === -1 ? ['店铺'] : []),
         '日期',
+        '归因类型',
+        '点击日',
         '商品',
         '达人',
         '活动',
@@ -1717,7 +2218,10 @@ const affiliatePage = (() => {
       ],
       ...exportRows.map((r) => [
         r.id,
+        ...(i === -1 ? [r.shop] : []),
         r.date,
+        r.attrib === 'Indirect' ? '间接（直佣×30%）' : '直接',
+        r.click || '',
         r.item,
         r.partner,
         r.plan,
@@ -1753,11 +2257,12 @@ const affiliatePage = (() => {
         { type: 'text/csv' },
       ),
     )
-    a.download = 'AMS-' + stores[i].shopId + '.csv'
+    a.download = 'AMS-' + (i === -1 ? 'ALL' : stores[i].shopId) + '.csv'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1500)
   }
   function profile(id) {
+    if (i === -1) return profileAll(id)
     const d = data(),
       pt = pmap[id]
     if (!pt) return notify('未找到该达人')
@@ -1822,8 +2327,9 @@ const affiliatePage = (() => {
     )
   }
   function act(a, k) {
-    const d = data(),
-      c = d.campaigns.find((x) => x.id === k)
+    const d = db.ams[i] || null,
+      hit = d ? (c0 => (c0 ? { c: c0, s: stores[i], d } : null))(d.campaigns.find((x) => x.id === k)) : allCampaigns().find((x) => x.c.id === k),
+      c = hit?.c
     if (c?.managed && ['detail', 'edit', 'end', 'copy'].includes(a)) return notify('平台托管活动仅可查看列表信息')
     switch (a) {
       case 'trend':
@@ -1861,7 +2367,8 @@ const affiliatePage = (() => {
         filter = ''
         break
       case 'campaignOrders': {
-        const rr = k === '公开活动' ? d.orders.filter((r) => r.plan === '公开活动') : d.orders.filter((r) => r.plan.endsWith(' · ' + k))
+        const srcOrders = i === -1 ? allOrders() : d.orders,
+          rr = k === '公开活动' ? srcOrders.filter((r) => r.plan === '公开活动') : srcOrders.filter((r) => r.plan.endsWith(' · ' + k))
         return toOrders(k === '公开活动' ? '公开活动' : c?.name || k, rr)
       }
       case 'back': {
@@ -1943,7 +2450,10 @@ const affiliatePage = (() => {
       case 'api':
         return show(
           '接口与口径',
-          '<p>AMS · 店铺级授权。官方目录 36 项，需核实应用权限及站点资格。所有操作仅更新浏览器本地数据。</p><p>归因成交不等于增量。预估佣金排除失效订单，核销金额不代表已打款。历史样本独立于经营看板，不能相加。</p><p>收藏、操作记录、达人档案、备注、CSV 与建议值均为本地演示。点击下列名称查阅官方文档。</p>' +
+          '<p>AMS · 店铺级授权。官方目录 36 项，需核实应用权限及站点资格。所有操作仅更新浏览器本地数据。</p><p>归因成交不等于增量。预估佣金排除失效订单，核销金额不代表已打款。历史样本独立于经营看板，不能相加。</p>' +
+            '<p>归因口径：买家点击推广链接后 7 天内下单（last-click）；买家点 A 店链接转买 C 店（间接订单）时按卖家直佣的 30% 计佣；取消 / 退货订单不计佣（已失效）。</p>' +
+            '<p>规则口径：进行中的活动只可上调佣金、延长周期、上调预算、新增达人；公开活动移除商品后 7 天内、定向活动终止后 D+7 00:00 前的订单仍计佣。最低佣金率按类目（手机数码 / 电脑 / 相机 2%，其余 6%，演示按新加坡站 2026-08-28 起口径，各站点以当地政策为准）。</p>' +
+            '<p>收藏、操作记录、达人档案、备注、CSV 与建议值均为本地演示。点击下列名称查阅官方文档。</p>' +
             amsGroups
               .map(
                 ([g, list]) =>
@@ -1959,6 +2469,9 @@ const affiliatePage = (() => {
               .join(''),
           true,
         )
+      case 'pickShop':
+        i = +k
+        return render()
       case 'go':
         return jump(+k)
       case 'pending':
@@ -2008,7 +2521,7 @@ const affiliatePage = (() => {
       case 'export':
         return download()
       case 'order': {
-        const r = d.orders.find((r) => r.id === k)
+        const r = (d ? d.orders : allOrders()).find((r) => r.id === k)
         return show(
           '转化明细 · ' + r.id,
           table(
@@ -2016,6 +2529,7 @@ const affiliatePage = (() => {
             [
               ['店铺', r.shop],
               ['下单日期', r.date],
+              ['归因', (r.attrib === 'Indirect' ? '间接订单（按直佣 30% 计）' : '直接订单') + ' · 点击 ' + (r.click || '—') + ' · 7 天 last-click 窗口'],
               ['订单完成 / 转化完成', (r.completed || '—') + ' / ' + (r.converted || '—')],
               ['扣款日期', r.charged || '—'],
               ['类目', esc([r.l1, r.l2, r.l3].filter(Boolean).join(' / '))],
@@ -2026,7 +2540,7 @@ const affiliatePage = (() => {
               ['商品', esc(r.item)],
               ['达人', r.partner],
               ['内容', r.content],
-              ['原始佣金', amount(r.g) + ' × ' + r.rate + '% ≈ ' + amount(r.fee)],
+              ['原始佣金', amount(r.g) + ' × ' + r.rate + '%' + (r.attrib === 'Indirect' ? ' × 30%（间接）' : '') + ' ≈ ' + amount(r.fee)],
               ['核销', r.status + (r.status === '待核销' ? '' : ' · ' + r.bill)],
               ['核销佣金', r.status === '已核销' ? amount(r.fee) : r.status === '已失效' ? '0 · 退款失效' : '待平台核销'],
             ],
@@ -2044,9 +2558,11 @@ const affiliatePage = (() => {
       case 'auto':
         return form(
           '新品自动加入',
-          `<label>${check('yes', !!d.auto, 'enabled')} 上架后自动加入公开推广</label><label>新品佣金率（%）<input name="rate" value="${d.auto || 8}"></label><small>仅处理开启后首次识别的在售商品，不追加入存量商品。</small>`,
+          `<label>${check('yes', !!d.auto, 'enabled')} 上架后自动加入公开推广</label><label>新品佣金率（%）<input name="rate" value="${d.auto || 8}"></label><small>仅处理开启后首次识别的在售商品，不追加入存量商品；佣金率不得低于在售商品类目最低（最高 ${Math.max(...catalog().map(minRate), 0)}%，演示口径）。</small>`,
           (f) => {
             if (f.has('enabled') && !validRate(f.get('rate'))) return '请输入有效佣金率'
+            const lo = Math.max(...catalog().map(minRate), 0)
+            if (f.has('enabled') && +f.get('rate') < lo) return '佣金率不得低于类目最低 ' + lo + '%'
             d.auto = f.has('enabled') ? +f.get('rate') : 0
             done('新品自动加入 · ' + (d.auto ? d.auto + '%' : '已关闭'))
           },
@@ -2061,25 +2577,27 @@ const affiliatePage = (() => {
       case 'end':
         return form(
           '终止定向活动',
-          '<p>确认终止「' + esc(c.name) + '」？终止后不可恢复，可复制为新活动。</p>',
+          '<p>确认终止「' + esc(c.name) + '」？终止后不可恢复，可复制为新活动。</p>' +
+            '<p>终止立即停止推广；按官方口径，终止后 7 天内（尾期至 ' + addD(today, TAIL_DAYS) + '，D+7 00:00 前）成交的订单仍计佣金，期间活动显示「终止中」。</p>',
           () => {
             c.closed = true
-            done('已终止 · ' + c.name)
+            c.closedAt = today
+            done('已终止 · ' + c.name + ' · 尾期计佣至 ' + tailEnd(c))
           },
           '确认终止',
         )
-      case 'detail':
+      case 'detail': {
+        const sh = hit?.s || stores[i],
+          si = sh.i
         return show(
           '活动详情 · ' + esc(c.name),
-          `<p>${phase(c)} · ${c.start} 至 ${c.end} · 预算 ${c.budget ? fmtCur(c.budget, cur(i)) : '不限'}</p><p>留言 · ${esc(c.message)}</p><p>达人 · ${c.people.map(who).join('、')}</p>` +
+          `<p>${phase(c)} · ${c.start} 至 ${c.end} · 预算 ${c.budget ? fmtCur(c.budget, cur(si)) : '不限'}</p><p>店铺 · ${esc(sh.code)} · ${esc(sh.name)}</p><p>留言 · ${esc(c.message)}</p><p>达人 · ${c.people.map(who).join('、')}</p>` +
             table(
               ['推广商品', '佣金率'],
-              Object.entries(c.items).map(([id, r]) => [
-                esc(db.shopItems.find((x) => x.shopIdx === i && x.itemId === +id)?.name || id),
-                r + '%',
-              ]),
+              Object.entries(c.items).map(([id, r]) => [pname(si, id), r + '%']),
             ),
         )
+      }
       case 'star':
         d.stars = d.stars.includes(+k) ? d.stars.filter((x) => x !== +k) : [...d.stars, +k]
         return done((d.stars.includes(+k) ? '已收藏 ' : '已取消收藏 ') + who(+k))
@@ -2154,6 +2672,7 @@ const affiliatePage = (() => {
       amOrigin: (v) => (origin = v),
       amPay: (v) => (pay = v),
       amCh: (v) => (ledgerChannel = v),
+      amAttrib: (v) => (attrib = v),
       amMonth: (v) => (billMonth = v),
       amPartnerCh: (v) => (pChannel = v),
       amTier: (v) => (pTier = v),

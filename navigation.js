@@ -11,7 +11,7 @@ const groups=[
 ]
 const details=['经营分析','店铺对比','经营诊断','待办中心']
 const common = [
- ['选品与采集','Compass 选品市场','ShoppingBag 选品商城','Inbox 产品采集','Library 选品库','Images 素材生成'],
+ ['选品与采集','Compass 选品市场','Globe 全球概览','ShoppingBag 选品商城','Inbox 素材库','Images 素材创作'],
  ['协作与管理','Store 平台店铺','ClipboardList 订单管理','Users 工作空间'],
  ['系统设置','Cpu 模型接入']
 ]
@@ -26,6 +26,9 @@ const routes = [
 
 // 保留上一版可操作页面的收藏链接。
 const legacyRoutes={
+ '公共/产品采集':'公共/素材库',
+ '公共/选品库':'公共/素材库',
+ '公共/素材生成':'公共/素材创作',
  '经营中心/经营总览':'经营概览/经营看板',
  '商品中心/采集箱':'商品管理/采集箱',
  '商品中心/在线商品':'商品管理/在线商品',

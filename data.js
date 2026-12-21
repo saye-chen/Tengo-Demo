@@ -80,6 +80,28 @@ const funnelTrait=[
 ]
 // 各渠道的曝光→点击、点击→访客画像（演示模拟）：自然搜索 / 付费广告 / 内容推荐 / 直接访问
 const CH_ARRIVE=[.78,.62,.70,.90],CH_CTR=[.036,.052,.028,.16]
+// 全球概览演示示例数据（外部市场大盘 · 本地虚构样本，不代表任何平台真实数据）；cats 类目名与 products 的 category 对齐，便于「去选品市场问问」直接命中
+const marketOverview={
+ updated:'2026-12-15',
+ sites:[
+  {code:'MY',name:'马来西亚',growth:'+18%',hot:'手机配件 · 家居照明',kw:'power bank / desk lamp',band:'RM 25–80',season:'双 12 · 开斋节（3 月）',ask:'马来站 手机配件 采购价 ≤ ¥45'},
+  {code:'PH',name:'菲律宾',growth:'+24%',hot:'数码音频 · 女装服饰',kw:'wireless earbuds / dress',band:'₱ 199–599',season:'双 12 · 圣诞季',ask:'菲律宾站 耳机 女装 采购价 ≤ ¥60'},
+  {code:'TH',name:'泰国',growth:'+15%',hot:'家居照明 · 家居厨房',kw:'lamps / tumbler',band:'฿ 129–450',season:'泼水节（4 月）· 双 12',ask:'泰国站 台灯 保温杯 采购价 ≤ ¥40'},
+  {code:'SG',name:'新加坡',growth:'+11%',hot:'摄影器材 · 电脑配件',kw:'digital camera / keyboard',band:'S$ 15–60',season:'双 12 · 农历新年',ask:'新加坡站 相机 键盘 采购价 ≤ ¥110'},
+  {code:'VN',name:'越南',growth:'+27%',hot:'女装服饰 · 户外箱包',kw:'t-shirt / backpack',band:'₫ 89k–299k',season:'Tet（1–2 月）· 双 12',ask:'越南站 女装 T恤 背包 采购价 ≤ ¥45'}
+ ],
+ cats:[
+  {name:'手机配件',heat:94,trend:'↑ 升温',comp:'高',gross:'55%–65%',note:'充电宝、快充头复购高，同质化竞争激烈，靠组合装与认证拉开差异',ask:'手机配件 充电宝 快充 采购价 ≤ ¥45'},
+  {name:'女装服饰',heat:90,trend:'↑ 升温',comp:'中',gross:'60%–70%',note:'T 恤、连衣裙上新快，旺季在双 12 与春节前',ask:'女装服饰 连衣裙 T恤 采购价 ≤ ¥60'},
+  {name:'家居照明',heat:82,trend:'→ 平稳',comp:'低',gross:'65%–72%',note:'台灯客单稳定、退货率低，适合新店起量',ask:'家居照明 台灯 高毛利'},
+  {name:'数码音频',heat:80,trend:'→ 平稳',comp:'高',gross:'50%–58%',note:'耳机、音箱需求稳定，注意 IPX5 防水等卖点表述',ask:'数码音频 耳机 音箱 采购价 ≤ ¥70'},
+  {name:'户外箱包',heat:74,trend:'↑ 升温',comp:'中',gross:'52%–60%',note:'通勤双肩包在越南、菲律宾增长明显',ask:'户外箱包 双肩背包 采购价 ≤ ¥45'},
+  {name:'家居厨房',heat:70,trend:'→ 平稳',comp:'低',gross:'50%–58%',note:'保温杯适合 POD 定制，节日礼品属性强',ask:'家居厨房 保温杯 采购价 ≤ ¥30'},
+  {name:'智能穿戴',heat:66,trend:'↓ 降温',comp:'高',gross:'45%–52%',note:'手表同质化重，新品需要健康监测等明确卖点',ask:'智能穿戴 手表 采购价 ≤ ¥60'},
+  {name:'电脑配件',heat:61,trend:'→ 平稳',comp:'中',gross:'48%–56%',note:'便携键盘、支架属于低退货刚需品类',ask:'电脑配件 键盘 采购价 ≤ ¥40'},
+  {name:'摄影器材',heat:48,trend:'→ 平稳',comp:'低',gross:'54%–62%',note:'复古 CCD 相机小众但客单高，需注意运输时效',ask:'摄影器材 相机 采购价 ≤ ¥110'}
+ ]
+}
 // 演示用类目树（对齐官方 get_category：支持多级层级；类目 ID 为演示值）。
 const categoryTree=[
  {id:10000,name:'手机与数码',children:[
@@ -409,11 +431,15 @@ function dayData(shop,t){
 // 订单中心与经营看板同源：取近 3 天（12/16 待发货、12/15 运输中、12/14 已完成）的支付订单样本。
 const orders=stores.flatMap(s=>[60,59,58].flatMap(t=>{
  const d=dayData(s,t),aov=97+s.i*9,dayLabel='12'+String(16-(60-t)).padStart(2,'0'),statusByAge={60:'待发货',59:'运输中',58:'已完成'}[t]
- return Array.from({length:d.paid},(_,k)=>({
-  shop:s,number:'SP26'+dayLabel+String(s.i+1).padStart(2,'0')+String(k+1).padStart(4,'0'),
-  product:products[carriedProduct(s.i,k)].name,status:statusByAge,amount:aov+((k*13+s.i*5)%7-3)*3,
-  after:statusByAge==='已完成'&&k<d.refunds
- }))
+ return Array.from({length:d.paid},(_,k)=>{
+  // 多件订单与 odOriginal 同口径（订单序号 5 为 2 件，序号 %4=1 为 3 件），订单金额按件数放大，保证单价 / 成本 / 利润口径自洽
+  const seq=k+1,qty=seq===5?2:seq%4===1?3:1
+  return {
+   shop:s,number:'SP26'+dayLabel+String(s.i+1).padStart(2,'0')+String(seq).padStart(4,'0'),
+   product:products[carriedProduct(s.i,k)].name,status:statusByAge,amount:(aov+((k*13+s.i*5)%7-3)*3)*qty,
+   after:statusByAge==='已完成'&&k<d.refunds
+  }
+ })
 }))
 // —— 商品域种子数据（对齐官方实体：global_item / publish_task / shop item）——
 function seedDrafts(){
@@ -429,27 +455,27 @@ function seedDrafts(){
   {id:'D1001',claimedBy:'u1',claimedAt:'2026-12-14 10:12',assignee:'u1',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:0,globalItemId:'G1001',name:'云感无线降噪耳机',categoryId:100001,categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',brand:'Tengo',description:'轻量主动降噪耳机，蓝牙 5.3，续航 30 小时。',
    attributes:{1001:'蓝牙 5.3',1002:'30 小时'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001001.html',productId:0,cost:68,collectedAt:'2026-12-10 10:10'},
    images:['img_ear_1','img_ear_2','img_ear_3'],tier:[{name:'颜色',options:['曜石黑','云雾白']}],models:[
-    {globalModelId:'GM1001-1',label:'曜石黑',tiers:['曜石黑'],sku:'BK-EAR-BLK',price:149,stock:220,loc:{CNZ:220},cost:68},
-    {globalModelId:'GM1001-2',label:'云雾白',tiers:['云雾白'],sku:'BK-EAR-WHT',price:149,stock:160,loc:{CNZ:160},cost:68}],
+    {globalModelId:'GM1001-1',label:'曜石黑',tiers:['曜石黑'],sku:'BK-EAR-BLK',price:149,stock:220,loc:{CNZ:220},cost:68,siteCost:{MY:68,PH:68}},
+    {globalModelId:'GM1001-2',label:'云雾白',tiers:['云雾白'],sku:'BK-EAR-WHT',price:149,stock:160,loc:{CNZ:160},cost:68,siteCost:{MY:68,PH:68}}],
    weight:.35,dim:{l:16,w:12,h:8},daysToShip:2,condition:'NEW',video:'vid_ear_1',warranty:12,origin:'中国',remark:'',
    targets:[{shopIdx:0,shopRegion:'MY',taskId:'PT1001',status:'成功',itemId:8801001,failReason:''},{shopIdx:1,shopRegion:'PH',taskId:'PT1002',status:'成功',itemId:8802001,failReason:''}],
    createdAt:'2026-12-10 10:20',updatedAt:'2026-12-14 16:05'},
   {id:'D1002',claimedBy:'u2',claimedAt:'2026-12-15 09:40',assignee:'u2',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:1,globalItemId:'G1002',name:'便携折叠蓝牙键盘',categoryId:100002,categoryName:'手机与数码 / 电脑外设 / 键盘鼠标',brand:'Tengo',description:'三折便携设计，支持三设备切换。',
    attributes:{1003:'蓝牙 + 2.4G'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001002.html',productId:1,cost:36,collectedAt:'2026-12-11 14:00'},
-   images:['img_key_1','img_key_2'],tier:[],models:[{globalModelId:'GM1002-1',label:'默认',tiers:[],sku:'BK-KEY-BLK',price:79,stock:300,loc:{CNZ:300},cost:36}],
+   images:['img_key_1','img_key_2'],tier:[],models:[{globalModelId:'GM1002-1',label:'默认',tiers:[],sku:'BK-KEY-BLK',price:79,stock:300,loc:{CNZ:300},cost:36,siteCost:{MY:36,PH:36}}],
    weight:.28,dim:{l:15,w:9,h:2},daysToShip:2,condition:'NEW',video:'vid_key_1',warranty:6,origin:'中国',remark:'',
    targets:[{shopIdx:4,shopRegion:'MY',taskId:'PT1003',status:'成功',itemId:8805001,failReason:''},{shopIdx:1,shopRegion:'PH',taskId:'PT1004',status:'待核实',itemId:null,failReason:'发布结果待确认（RESULT_UNKNOWN）：轮询超时，请重新查询发布任务结果'}],
    createdAt:'2026-12-11 14:10',updatedAt:'2026-12-15 09:42'},
   {id:'D1003',claimedBy:'u1',claimedAt:'2026-12-12 15:20',assignee:'u1',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:4,globalItemId:'G1003',name:'柔光阅读台灯',categoryId:100006,categoryName:'家居生活 / 灯具照明 / 阅读台灯',brand:'Tengo',description:'三档色温，无频闪阅读台灯。',
    attributes:{1008:'LED',1027:'触控'},source:{type:'公共采集',platform:'淘宝',url:'https://item.taobao.com/item.htm?id=7001005',productId:4,cost:24,collectedAt:'2026-12-09 10:50'},
-   images:['img_lamp_1','img_lamp_2'],tier:[],models:[{globalModelId:'GM1003-1',label:'默认',tiers:[],sku:'BM-LAMP-WHT',price:53,stock:180,loc:{CNZ:60,TH000001Z:120},cost:24}],
+   images:['img_lamp_1','img_lamp_2'],tier:[],models:[{globalModelId:'GM1003-1',label:'默认',tiers:[],sku:'BM-LAMP-WHT',price:53,stock:180,loc:{CNZ:60,TH000001Z:120},cost:24,siteCost:{TH:24,MY:24,PH:24}}],
    weight:.6,dim:{l:22,w:16,h:12},daysToShip:3,condition:'NEW',
    targets:[{shopIdx:2,shopRegion:'TH',taskId:'PT1005',status:'成功',itemId:8803001,failReason:''},{shopIdx:9,shopRegion:'MY',taskId:'PT1013',status:'成功',itemId:8811001,failReason:''},{shopIdx:10,shopRegion:'PH',taskId:'PT1011',status:'成功',itemId:8812001,failReason:''}],
    createdAt:'2026-12-09 11:05',updatedAt:'2026-12-14 10:20'},
   {id:'D1004',claimedBy:'u3',claimedAt:'2026-12-15 17:30',assignee:'u3',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:3,globalItemId:null,name:'城市通勤双肩背包',categoryId:null,categoryName:'',brand:'Tengo',description:'',
    attributes:{},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001004.html',productId:3,cost:39,collectedAt:'2026-12-15 17:25'},
    images:[],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'BM-BAG-BLK',price:86,stock:160,cost:39}],
-   weight:.7,dim:{l:30,w:20,h:45},daysToShip:2,condition:'NEW',targets:[{shopIdx:2,shopRegion:'TH',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-15 17:30',updatedAt:'2026-12-15 17:30'},
+   weight:.7,dim:{l:30,w:20,h:45},daysToShip:2,condition:'NEW',targets:[{shopIdx:2,shopRegion:'TH',taskId:null,status:'待发布',itemId:null,failReason:''},{shopIdx:9,shopRegion:'MY',taskId:null,status:'待发布',itemId:null,failReason:''},{shopIdx:10,shopRegion:'PH',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-15 17:30',updatedAt:'2026-12-16 09:30'},
   {id:'D1005',claimedBy:'u2',claimedAt:'2026-12-15 18:00',assignee:'u3',type:'standard',owner:'木棉贸易',merchantId:null,sourceProduct:2,globalItemId:null,shopIdx:3,name:'轻量运动智能手表',categoryId:100003,categoryName:'手机与数码 / 智能穿戴 / 智能手表',brand:'Tengo',description:'1.6 英寸 AMOLED 屏，心率与睡眠监测。',
    attributes:{1005:'1.6 英寸'},source:{type:'本地新建',productId:null,collectedAt:'2026-12-15 18:00'},
    images:['img_watch_1'],tier:[{name:'颜色',options:['午夜黑','雾银']}],models:[
@@ -463,7 +489,7 @@ function seedDrafts(){
     {globalModelId:null,label:'米白',tiers:['米白'],sku:'BK-DRESS-WHT',price:128,stock:80,cost:58},
     {globalModelId:null,label:'藏青',tiers:['藏青'],sku:'BK-DRESS-NVY',price:128,stock:60,cost:58}],
    weight:.28,dim:{l:30,w:22,h:3},daysToShip:3,condition:'NEW',warranty:0,origin:'中国',remark:'',
-   targets:[{shopIdx:0,shopRegion:'MY',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-15 16:00',updatedAt:'2026-12-15 16:05'},
+   targets:[{shopIdx:0,shopRegion:'MY',taskId:null,status:'待发布',itemId:null,failReason:''},{shopIdx:1,shopRegion:'PH',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-15 16:00',updatedAt:'2026-12-16 09:35'},
   {id:'D1007',claimedBy:'u1',claimedAt:'2026-12-15 14:15',assignee:'u1',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:5,globalItemId:'G1004',name:'复古便携数码相机',categoryId:100004,categoryName:'手机与数码 / 摄影摄像 / 数码相机',brand:'Tengo',description:'1600 万像素复古 CCD 风格便携相机，支持 1080P 视频与 32GB 存储扩展。',
    attributes:{1024:'1600',1006:'1200'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001006.html',productId:5,cost:106,collectedAt:'2026-12-15 14:10'},
    images:['img_cam_1'],tier:[],models:[{globalModelId:'GM1004-1',label:'默认',tiers:[],sku:'BK-CAM-RETRO',price:235,stock:90,loc:{CNZ:90},cost:106}],
@@ -480,34 +506,51 @@ function seedDrafts(){
     {globalModelId:null,label:'午夜黑',tiers:['午夜黑'],sku:'BM-POWER-BLK',price:92,stock:220,cost:42},
     {globalModelId:null,label:'云雾白',tiers:['云雾白'],sku:'BM-POWER-WHT',price:92,stock:180,cost:42}],
    weight:.42,dim:{l:15,w:10,h:3},daysToShip:3,condition:'NEW',warranty:12,origin:'中国',remark:'BM-POWER-20K',
-   targets:[{shopIdx:2,shopRegion:'TH',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-14 11:05',updatedAt:'2026-12-14 11:10'},
+   targets:[{shopIdx:2,shopRegion:'TH',taskId:null,status:'待发布',itemId:null,failReason:''},{shopIdx:9,shopRegion:'MY',taskId:null,status:'待发布',itemId:null,failReason:''},{shopIdx:10,shopRegion:'PH',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-14 11:05',updatedAt:'2026-12-16 09:40'},
   {id:'D1015',claimedBy:'u1',claimedAt:'2026-12-14 09:45',assignee:'u1',type:'standard',owner:'木棉贸易',merchantId:null,sourceProduct:7,globalItemId:null,shopIdx:3,name:'便携蓝牙音箱（SG 店）',categoryId:100017,categoryName:'手机与数码 / 音频设备 / 便携音箱',brand:'Tengo',description:'10W 双单元便携蓝牙音箱，IPX5 防水，续航 12 小时。',
    attributes:{1017:'5.3',1018:'IPX5'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001008.html',productId:7,cost:18,collectedAt:'2026-12-14 09:40'},
    images:['img_speaker_1'],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'SG-SPK-BLK',price:45,stock:35,cost:18}],
    weight:.34,dim:{l:15,w:10,h:8},daysToShip:2,condition:'NEW',warranty:6,origin:'中国',remark:'',
-   targets:[],createdAt:'2026-12-14 09:45',updatedAt:'2026-12-14 09:50'},
+   targets:[{shopIdx:3,shopRegion:'SG',taskId:'PT1019',status:'成功',itemId:8806008,failReason:''}],createdAt:'2026-12-14 09:45',updatedAt:'2026-12-14 10:10'},
   {id:'D1010',claimedBy:'u1',claimedAt:'2026-12-13 17:40',assignee:'u1',type:'standard',owner:'木棉贸易',merchantId:null,sourceProduct:10,globalItemId:null,shopIdx:5,name:'纯棉圆领女士T恤（VN 本土款）',categoryId:100023,categoryName:'女装与服饰 / 女装 / 女士T恤',brand:'Tengo',description:'100% 纯棉面料，宽松版型，透气亲肤，适合日常通勤与休闲穿搭。',
    attributes:{1111:'圆领',1112:'短袖',1113:'宽松',1114:'纯棉'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001011.html',productId:10,cost:22,collectedAt:'2026-12-13 17:35'},
    images:['img_tshirt_1','img_model_1'],tier:[{name:'颜色',options:['白色','黑色']}],models:[
     {globalModelId:null,label:'白色',tiers:['白色'],sku:'VN-TSHIRT-WHT',price:48,stock:60,cost:22},
     {globalModelId:null,label:'黑色',tiers:['黑色'],sku:'VN-TSHIRT-BLK',price:48,stock:40,cost:22}],
    weight:.18,dim:{l:30,w:22,h:2},daysToShip:4,condition:'NEW',warranty:0,origin:'中国',remark:'',
-   targets:[],createdAt:'2026-12-13 17:40',updatedAt:'2026-12-13 17:45'},
+   targets:[{shopIdx:5,shopRegion:'VN',taskId:'PT1020',status:'成功',itemId:8809005,failReason:''}],createdAt:'2026-12-13 17:40',updatedAt:'2026-12-13 18:05'},
   {id:'D1013',claimedBy:'u2',claimedAt:'2026-12-13 10:15',assignee:'u3',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:7,globalItemId:'G1007',name:'便携蓝牙音箱',categoryId:100017,categoryName:'手机与数码 / 音频设备 / 便携音箱',brand:'Tengo',description:'10W 双单元便携蓝牙音箱，IPX5 防水，续航 12 小时。',
    attributes:{1017:'5.3',1018:'IPX5'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001008.html',productId:7,cost:18,collectedAt:'2026-12-13 10:10'},
-   images:['img_speaker_1','img_speaker_2'],tier:[],models:[{globalModelId:'GM1007-1',label:'默认',tiers:[],sku:'BK-SPK-BLK',price:45,stock:80,loc:{CNZ:80},cost:18}],
+   images:['img_speaker_1','img_speaker_2'],tier:[],models:[{globalModelId:'GM1007-1',label:'默认',tiers:[],sku:'BK-SPK-BLK',price:45,stock:80,loc:{CNZ:80},cost:18,siteCost:{MY:18,PH:18}}],
    weight:.34,dim:{l:15,w:10,h:8},daysToShip:2,condition:'NEW',video:'vid_speaker_1',warranty:6,origin:'中国',remark:'BK-SPK-BLK',
    targets:[{shopIdx:0,shopRegion:'MY',taskId:'PT1009',status:'成功',itemId:8801002,failReason:''},{shopIdx:1,shopRegion:'PH',taskId:'PT1010',status:'失败',itemId:null,failReason:'系统繁忙，请稍后重试（CREATE_PUBLISH_TASK_FAILED）'}],createdAt:'2026-12-13 10:15',updatedAt:'2026-12-13 10:25'},
   {id:'D1012',claimedBy:'u1',claimedAt:'2026-12-12 10:20',assignee:'u1',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:10,globalItemId:'G1006',name:'纯棉圆领女士T恤',categoryId:100023,categoryName:'女装与服饰 / 女装 / 女士T恤',brand:'Tengo',description:'100% 纯棉面料，宽松版型，透气亲肤，适合日常通勤与休闲穿搭。',
    attributes:{1111:'圆领',1112:'短袖',1113:'宽松',1114:'纯棉'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001011.html',productId:10,cost:22,collectedAt:'2026-12-12 10:15'},
-   images:['img_tshirt_1','img_model_1'],tier:[],models:[{globalModelId:'GM1006-1',label:'默认',tiers:[],sku:'BM-TSHIRT-WHT',price:49,stock:200,loc:{CNZ:200},cost:22}],
+   images:['img_tshirt_1','img_model_1'],tier:[],models:[{globalModelId:'GM1006-1',label:'默认',tiers:[],sku:'BM-TSHIRT-WHT',price:49,stock:200,loc:{CNZ:200},cost:22,siteCost:{TH:22,MY:22,PH:22}}],
    weight:.18,dim:{l:30,w:22,h:2},daysToShip:4,condition:'NEW',warranty:0,origin:'中国',remark:'BM-TSHIRT-WHT',
    targets:[{shopIdx:2,shopRegion:'TH',taskId:'PT1008',status:'成功',itemId:8803002,failReason:''},{shopIdx:9,shopRegion:'MY',taskId:'PT1015',status:'成功',itemId:8811002,failReason:''},{shopIdx:10,shopRegion:'PH',taskId:'PT1016',status:'成功',itemId:8812002,failReason:''}],createdAt:'2026-12-12 10:20',updatedAt:'2026-12-12 10:30'},
   {id:'D1011',claimedBy:'u2',claimedAt:'2026-12-11 08:55',assignee:'u2',type:'standard',owner:'木棉贸易',merchantId:null,sourceProduct:3,globalItemId:null,shopIdx:5,name:'城市通勤双肩背包（VN 本土款）',categoryId:100005,categoryName:'户外运动 / 箱包 / 双肩背包',brand:'Tengo',description:'防泼水尼龙面料，20L 容量，独立笔记本隔层。',
    attributes:{1007:'20',1025:'3'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001004.html',productId:3,cost:39,collectedAt:'2026-12-11 08:50'},
    images:['img_bag_1'],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'VN-BAG-BLK',price:86,stock:30,cost:39}],
    weight:.7,dim:{l:30,w:20,h:45},daysToShip:3,condition:'NEW',warranty:0,origin:'中国',remark:'',
-   targets:[{shopIdx:5,shopRegion:'VN',taskId:'PT1007',status:'成功',itemId:8809001,failReason:''}],createdAt:'2026-12-11 08:55',updatedAt:'2026-12-11 09:05'}
+   targets:[{shopIdx:5,shopRegion:'VN',taskId:'PT1007',status:'成功',itemId:8809001,failReason:''}],createdAt:'2026-12-11 08:55',updatedAt:'2026-12-11 09:05'},
+  // 2026-12-21 数据完整性补齐：给只有 1 款在售商品的橙光优选店（1）与蓝鲸配件专营店（4）各补一个已发布的全球商品，套装 / 加购 / 选品不再缺样本
+  {id:'D1016',claimedBy:'u2',claimedAt:'2026-12-15 10:20',assignee:'u2',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:7,globalItemId:'G1008',name:'便携蓝牙音箱',categoryId:100017,categoryName:'手机与数码 / 音频设备 / 便携音箱',brand:'Tengo',description:'10W 双单元便携蓝牙音箱，IPX5 防水，续航 12 小时。',
+   attributes:{1017:'5.3',1018:'IPX5'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001008.html',productId:7,cost:18,collectedAt:'2026-12-15 10:15'},
+   images:['img_speaker_1','img_speaker_2'],tier:[],models:[{globalModelId:'GM1008-1',label:'默认',tiers:[],sku:'PH-SPK-BLK',price:45,stock:80,loc:{CNZ:80},cost:18,siteCost:{PH:18,MY:18}}],
+   weight:.34,dim:{l:15,w:10,h:8},daysToShip:3,condition:'NEW',video:'vid_speaker_1',warranty:6,origin:'中国',remark:'PH-SPK-BLK',
+   targets:[{shopIdx:1,shopRegion:'PH',taskId:'PT1017',status:'成功',itemId:8802101,failReason:''},{shopIdx:4,shopRegion:'MY',taskId:'PT1022',status:'成功',itemId:8804102,failReason:''}],createdAt:'2026-12-15 10:20',updatedAt:'2026-12-16 10:05'},
+  {id:'D1017',claimedBy:'u1',claimedAt:'2026-12-15 10:25',assignee:'u1',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:11,globalItemId:'G1009',name:'磁吸无线充电宝 10000mAh',categoryId:100008,categoryName:'手机与数码 / 手机配件 / 移动电源',brand:'Tengo',description:'10000mAh 磁吸无线充电宝，支持 MagSafe 与 20W 快充。',
+   attributes:{1011:'10000',1012:'20'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001012.html',productId:11,cost:42,collectedAt:'2026-12-15 10:20'},
+   images:['img_power_1'],tier:[],models:[{globalModelId:'GM1009-1',label:'默认',tiers:[],sku:'BK-PWR-10K-MY',price:68,stock:120,loc:{CNZ:120},cost:42,siteCost:{MY:42,PH:42}}],
+   weight:.26,dim:{l:12,w:8,h:3},daysToShip:2,condition:'NEW',warranty:12,origin:'中国',remark:'BK-PWR-10K-MY',
+   targets:[{shopIdx:4,shopRegion:'MY',taskId:'PT1018',status:'成功',itemId:8804101,failReason:''},{shopIdx:1,shopRegion:'PH',taskId:'PT1023',status:'成功',itemId:8802102,failReason:''}],createdAt:'2026-12-15 10:25',updatedAt:'2026-12-16 10:12'},
+  // 2026-12-21 多站点发布演示补齐：未升级 / 本土 / 3PF 非 PFF 店铺走 product 单店链路（全球商品接口不返回这些店铺），各补一条发布成功样本
+  {id:'D1018',claimedBy:'u2',claimedAt:'2026-12-15 12:20',assignee:'u2',type:'standard',owner:'木棉贸易',merchantId:null,sourceProduct:7,globalItemId:null,shopIdx:7,name:'便携蓝牙音箱（TH 3PF 店）',categoryId:100017,categoryName:'手机与数码 / 音频设备 / 便携音箱',brand:'Tengo',description:'10W 双单元便携蓝牙音箱，IPX5 防水，续航 12 小时，泰国本地仓发货。',
+   attributes:{1017:'5.3',1018:'IPX5'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001008.html',productId:7,cost:18,collectedAt:'2026-12-15 12:15'},
+   images:['img_speaker_1'],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'TH-SPK-BLK',price:45,stock:52,locStocks:{CNZ:40},shopeeStock:12,cost:18}],
+   weight:.34,dim:{l:15,w:10,h:8},daysToShip:3,condition:'NEW',warranty:6,origin:'中国',remark:'TH-SPK-BLK',
+   targets:[{shopIdx:7,shopRegion:'TH',taskId:'PT1021',status:'成功',itemId:8808001,failReason:''}],createdAt:'2026-12-15 12:20',updatedAt:'2026-12-15 12:30'}
  ]
 }
 function seedShopItems(){
@@ -521,18 +564,18 @@ function seedShopItems(){
   {itemId:8803001,shopIdx:2,globalItemId:'G1003',origin:'global',sourceProduct:4,name:'柔光阅读台灯',categoryName:'家居生活 / 灯具照明 / 阅读台灯',images:['img_lamp_1','img_lamp_2'],tier:[],status:'在售',
    models:[{modelId:7100401,globalModelId:'GM1003-1',label:'默认',sku:'BM-LAMP-WHT',price:254.4,stock:180,locStocks:{CNZ:60,TH000001Z:120},ifSaleable:true}],updatedAt:'2026-12-12 15:20'},
   {itemId:8806001,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:2,name:'轻量运动智能手表（SG 本地款）',categoryName:'手机与数码 / 智能穿戴 / 智能手表',images:['img_watch_1'],tier:['颜色'],status:'在售',
-   models:[{modelId:7100501,label:'午夜黑',sku:'SG-WATCH-BLK',price:21.66,stock:45},{modelId:7100502,label:'雾银',sku:'SG-WATCH-SLV',price:21.66,stock:20}],updatedAt:'2026-12-13 10:15'},
+   models:[{modelId:7100501,label:'午夜黑',sku:'SG-WATCH-BLK',price:21.66,stock:45,cost:52},{modelId:7100502,label:'雾银',sku:'SG-WATCH-SLV',price:21.66,stock:20,cost:52}],updatedAt:'2026-12-13 10:15'},
   {itemId:8806002,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:5,name:'复古便携数码相机（SG 本地款）',categoryName:'3C数码 / 摄影器材',images:['img_cam_1'],tier:[],status:'下架',
    models:[{modelId:7100601,label:'默认',sku:'SG-CAM-BLK',price:44.27,stock:12}],updatedAt:'2026-12-08 12:00'},
   {itemId:8809001,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:3,name:'城市通勤双肩背包（VN 本地款）',categoryName:'户外运动 / 箱包 / 双肩背包',images:['img_bag_1'],tier:[],status:'在售',
-   models:[{modelId:7100701,label:'默认',sku:'VN-BAG-BLK',price:301000,stock:30}],updatedAt:'2026-12-11 09:00'},
+   models:[{modelId:7100701,label:'默认',sku:'VN-BAG-BLK',price:301000,stock:30,cost:39}],updatedAt:'2026-12-11 09:00'},
   {itemId:8801002,shopIdx:0,globalItemId:'G1007',origin:'global',sourceProduct:7,name:'便携蓝牙音箱',categoryName:'手机与数码 / 音频设备 / 便携音箱',images:['img_speaker_1','img_speaker_2'],tier:[],status:'在售',
    models:[{modelId:7100801,globalModelId:'GM1007-1',label:'默认',sku:'BK-SPK-BLK',price:27.9,stock:80,locStocks:{CNZ:80}}],updatedAt:'2026-12-13 10:26'},
   {itemId:8803002,shopIdx:2,globalItemId:'G1006',origin:'global',sourceProduct:10,name:'纯棉圆领女士T恤',categoryName:'女装与服饰 / 女装 / 女士T恤',images:['img_tshirt_1','img_model_1'],tier:[],status:'在售',
    models:[{modelId:7100901,globalModelId:'GM1006-1',label:'默认',sku:'BM-TSHIRT-WHT',price:235.2,stock:200,locStocks:{CNZ:200}}],updatedAt:'2026-12-12 10:30'},
   // 2026-12-17 补充：给「新建广告」预留未在投商品（商品全站推广要求商品不与其它全站推广互斥）
   {itemId:8801003,shopIdx:0,origin:'local',sourceProduct:11,name:'磁吸无线充电宝 10000mAh',categoryName:'手机与数码 / 数码配件 / 移动电源',images:['img_power_1'],tier:[],status:'在售',
-   models:[{modelId:7101101,label:'默认',sku:'BK-PWR-10K',price:59.9,stock:150,locStocks:{CNZ:150}}],updatedAt:'2026-12-15 11:20'},
+   models:[{modelId:7101101,label:'默认',sku:'BK-PWR-10K',price:59.9,stock:150,locStocks:{CNZ:150},cost:42}],updatedAt:'2026-12-15 11:20'},
   {itemId:8806003,shopIdx:3,origin:'local',sourceProduct:12,name:'氮化镓快充充电器 65W',categoryName:'手机与数码 / 数码配件 / 充电器',images:['img_power_1'],tier:[],status:'在售',
    models:[{modelId:7101201,label:'默认',sku:'SG-GAN-65W',price:29.9,stock:90}],updatedAt:'2026-12-15 11:25'},
   // 2026-12-17 数据充足度补充：让每家店都有多个在售商品，商品分析 / 联盟营销 / 营销工具 / 广告选品不再只有 1 个样本
@@ -546,33 +589,47 @@ function seedShopItems(){
   {itemId:8812002,shopIdx:10,globalItemId:'G1006',origin:'global',sourceProduct:10,name:'纯棉圆领女士T恤',categoryName:'女装与服饰 / 女装 / 女士T恤',images:['img_tshirt_1','img_model_1'],tier:[],status:'在售',
    models:[{modelId:7102202,globalModelId:'GM1006-1',label:'默认',sku:'BM-TSHIRT-WHT',price:392,stock:200,locStocks:{CNZ:200}}],updatedAt:'2026-12-14 10:23'},
   {itemId:8806004,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:0,name:'云感无线降噪耳机（SG 本地款）',categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',images:['img_ear_1','img_ear_2'],tier:['颜色'],status:'在售',
-   models:[{modelId:7101301,label:'曜石黑',sku:'SG-EAR-BLK',price:39.9,stock:40},{modelId:7101302,label:'云雾白',sku:'SG-EAR-WHT',price:39.9,stock:25}],updatedAt:'2026-12-15 09:10'},
+   models:[{modelId:7101301,label:'曜石黑',sku:'SG-EAR-BLK',price:39.9,stock:40,cost:68},{modelId:7101302,label:'云雾白',sku:'SG-EAR-WHT',price:39.9,stock:25,cost:68}],updatedAt:'2026-12-15 09:10'},
   {itemId:8806005,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:1,name:'便携折叠蓝牙键盘（SG 本地款）',categoryName:'手机与数码 / 电脑外设 / 键盘鼠标',images:['img_key_1'],tier:[],status:'在售',
-   models:[{modelId:7101401,label:'默认',sku:'SG-KEY-BLK',price:16.9,stock:60}],updatedAt:'2026-12-15 09:12'},
+   models:[{modelId:7101401,label:'默认',sku:'SG-KEY-BLK',price:16.9,stock:60,cost:36}],updatedAt:'2026-12-15 09:12'},
   {itemId:8809002,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:11,name:'磁吸无线充电宝 10000mAh（VN 本地款）',categoryName:'手机与数码 / 数码配件 / 移动电源',images:['img_power_1'],tier:[],status:'在售',
-   models:[{modelId:7101501,label:'默认',sku:'VN-PWR-10K',price:420000,stock:25}],updatedAt:'2026-12-14 16:40'},
+   models:[{modelId:7101501,label:'默认',sku:'VN-PWR-10K',price:420000,stock:25,cost:42}],updatedAt:'2026-12-14 16:40'},
   {itemId:8809003,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:4,name:'柔光阅读台灯（VN 本地款）',categoryName:'家居生活 / 灯具照明 / 阅读台灯',images:['img_lamp_1'],tier:[],status:'在售',
-   models:[{modelId:7101601,label:'默认',sku:'VN-LAMP-WHT',price:165000,stock:18}],updatedAt:'2026-12-14 16:45'},
+   models:[{modelId:7101601,label:'默认',sku:'VN-LAMP-WHT',price:165000,stock:18,cost:24}],updatedAt:'2026-12-14 16:45'},
   // 补齐 13 个商品池里此前没有任何在售映射的 3 款（保温杯 6 / 移动电源 8 / 连衣裙 9），商品分析不再有「零曝光」行
   {itemId:8806006,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:6,name:'POD 定制保温杯 450ml（SG 本地款）',categoryName:'家居生活 / 厨房餐具 / 保温杯',images:['art_cup_1'],tier:['颜色'],status:'在售',
-   models:[{modelId:7101701,label:'雾白',sku:'SG-CUP-WHT',price:18.9,stock:50},{modelId:7101702,label:'墨绿',sku:'SG-CUP-GRN',price:18.9,stock:35}],updatedAt:'2026-12-15 14:20'},
+   models:[{modelId:7101701,label:'雾白',sku:'SG-CUP-WHT',price:18.9,stock:50,cost:22},{modelId:7101702,label:'墨绿',sku:'SG-CUP-GRN',price:18.9,stock:35,cost:22}],updatedAt:'2026-12-15 14:20'},
   {itemId:8806007,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:8,name:'20000mAh 移动电源（SG 本地款）',categoryName:'手机与数码 / 手机配件 / 移动电源',images:['img_power_1'],tier:[],status:'在售',
-   models:[{modelId:7101801,label:'默认',sku:'SG-POWER-20K',price:27.9,stock:70}],updatedAt:'2026-12-15 14:22'},
+   models:[{modelId:7101801,label:'默认',sku:'SG-POWER-20K',price:27.9,stock:70,cost:42}],updatedAt:'2026-12-15 14:22'},
   {itemId:8809004,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:9,name:'法式碎花连衣裙（VN 本地款）',categoryName:'女装与服饰 / 女装 / 连衣裙',images:['img_dress_1'],tier:['颜色'],status:'在售',
-   models:[{modelId:7101901,label:'米白',sku:'VN-DRESS-WHT',price:285000,stock:28},{modelId:7101902,label:'藏青',sku:'VN-DRESS-NVY',price:285000,stock:22}],updatedAt:'2026-12-15 14:25'},
+   models:[{modelId:7101901,label:'米白',sku:'VN-DRESS-WHT',price:285000,stock:28,cost:58},{modelId:7101902,label:'藏青',sku:'VN-DRESS-NVY',price:285000,stock:22,cost:58}],updatedAt:'2026-12-15 14:25'},
   // 新场景店铺的在售商品：SIP 附属店（随主店同步上架）/ 3PF 非 PFF 店 / 待授权店
   {itemId:8807001,shopIdx:6,globalItemId:null,origin:'local',sourceProduct:0,name:'云感无线降噪耳机（SIP 附属店）',categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',images:['img_ear_1'],tier:['颜色'],status:'在售',
-   models:[{modelId:7102001,label:'曜石黑',sku:'MY-EAR-BLK',price:92.9,stock:36},{modelId:7102002,label:'云雾白',sku:'MY-EAR-WHT',price:92.9,stock:20}],updatedAt:'2026-12-15 10:05'},
+   models:[{modelId:7102001,label:'曜石黑',sku:'MY-EAR-BLK',price:92.9,stock:36,cost:68},{modelId:7102002,label:'云雾白',sku:'MY-EAR-WHT',price:92.9,stock:20,cost:68}],updatedAt:'2026-12-15 10:05'},
   {itemId:8807002,shopIdx:6,globalItemId:null,origin:'local',sourceProduct:1,name:'便携折叠蓝牙键盘（SIP 附属店）',categoryName:'手机与数码 / 电脑外设 / 键盘鼠标',images:['img_key_1'],tier:[],status:'在售',
-   models:[{modelId:7102003,label:'默认',sku:'MY-KEY-BLK',price:45.9,stock:44}],updatedAt:'2026-12-15 10:08'},
+   models:[{modelId:7102003,label:'默认',sku:'MY-KEY-BLK',price:45.9,stock:44,cost:36}],updatedAt:'2026-12-15 10:08'},
   {itemId:8808001,shopIdx:7,globalItemId:null,origin:'local',sourceProduct:7,name:'便携蓝牙音箱（3PF 本地款）',categoryName:'手机与数码 / 音频设备 / 蓝牙音箱',images:['img_speaker_1'],tier:[],status:'在售',
-   models:[{modelId:7102004,label:'默认',sku:'TH-SPK-BLK',price:590,stock:52,locStocks:{CNZ:40},shopeeStock:12}],updatedAt:'2026-12-15 12:30'},
+   models:[{modelId:7102004,label:'默认',sku:'TH-SPK-BLK',price:590,stock:52,locStocks:{CNZ:40},shopeeStock:12,cost:18}],updatedAt:'2026-12-15 12:30'},
   {itemId:8808002,shopIdx:7,globalItemId:null,origin:'local',sourceProduct:2,name:'轻量运动智能手表（3PF 本地款）',categoryName:'手机与数码 / 智能穿戴 / 智能手表',images:['img_watch_1'],tier:[],status:'在售',
-   models:[{modelId:7102005,label:'默认',sku:'TH-WATCH-BLK',price:1120,stock:34,locStocks:{CNZ:26},shopeeStock:8}],updatedAt:'2026-12-15 12:35'},
+   models:[{modelId:7102005,label:'默认',sku:'TH-WATCH-BLK',price:1120,stock:34,locStocks:{CNZ:26},shopeeStock:8,cost:52}],updatedAt:'2026-12-15 12:35'},
   {itemId:8810001,shopIdx:8,globalItemId:null,origin:'local',sourceProduct:4,name:'柔光阅读台灯（待授权店铺）',categoryName:'家居生活 / 灯具照明 / 阅读台灯',images:['img_lamp_1'],tier:[],status:'在售',
    models:[{modelId:7102006,label:'默认',sku:'PH-LAMP-WHT',price:520,stock:30}],updatedAt:'2026-12-16 09:00'},
   {itemId:8810002,shopIdx:8,globalItemId:null,origin:'local',sourceProduct:0,name:'云感无线降噪耳机（待授权店铺）',categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',images:['img_ear_1'],tier:['颜色'],status:'在售',
-   models:[{modelId:7102007,label:'曜石黑',sku:'PH-EAR-BLK',price:1090,stock:22},{modelId:7102008,label:'云雾白',sku:'PH-EAR-WHT',price:1090,stock:14}],updatedAt:'2026-12-16 09:05'}
+   models:[{modelId:7102007,label:'曜石黑',sku:'PH-EAR-BLK',price:1090,stock:22},{modelId:7102008,label:'云雾白',sku:'PH-EAR-WHT',price:1090,stock:14}],updatedAt:'2026-12-16 09:05'},
+  // 2026-12-21 数据完整性补齐：橙光优选店（1）与蓝鲸配件专营店（4）第 2 款在售商品（对应草稿 D1016 G1008 / D1017 G1009），成本继承全球商品站点成本
+  {itemId:8802101,shopIdx:1,globalItemId:'G1008',origin:'global',sourceProduct:7,name:'便携蓝牙音箱',categoryName:'手机与数码 / 音频设备 / 便携音箱',images:['img_speaker_1','img_speaker_2'],tier:[],status:'在售',
+   models:[{modelId:7120001,globalModelId:'GM1008-1',label:'默认',sku:'PH-SPK-BLK',price:360,stock:80,locStocks:{CNZ:80}}],updatedAt:'2026-12-15 10:30'},
+  {itemId:8804101,shopIdx:4,globalItemId:'G1009',origin:'global',sourceProduct:11,name:'磁吸无线充电宝 10000mAh',categoryName:'手机与数码 / 手机配件 / 移动电源',images:['img_power_1'],tier:[],status:'在售',
+   models:[{modelId:7120002,globalModelId:'GM1009-1',label:'默认',sku:'BK-PWR-10K-MY',price:42.16,stock:120,locStocks:{CNZ:120}}],updatedAt:'2026-12-15 10:35'},
+  // 2026-12-21 多站点发布演示补齐：G1008 追加 4 号店（MY）、G1009 追加 1 号店（PH）；3 / 5 / 7 号店（未升级 / 本土 / 3PF 非 PFF）走 product 单店发布
+  {itemId:8804102,shopIdx:4,globalItemId:'G1008',origin:'global',sourceProduct:7,name:'便携蓝牙音箱',categoryName:'手机与数码 / 音频设备 / 便携音箱',images:['img_speaker_1','img_speaker_2'],tier:[],status:'在售',
+   models:[{modelId:7120011,globalModelId:'GM1008-1',label:'默认',sku:'MY-SPK-BLK',price:27.9,stock:80,locStocks:{CNZ:80}}],updatedAt:'2026-12-16 10:05'},
+  {itemId:8802102,shopIdx:1,globalItemId:'G1009',origin:'global',sourceProduct:11,name:'磁吸无线充电宝 10000mAh',categoryName:'手机与数码 / 手机配件 / 移动电源',images:['img_power_1'],tier:[],status:'在售',
+   models:[{modelId:7120012,globalModelId:'GM1009-1',label:'默认',sku:'PH-PWR-10K',price:544,stock:120,locStocks:{CNZ:120}}],updatedAt:'2026-12-16 10:12'},
+  {itemId:8806008,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:7,name:'便携蓝牙音箱（SG 店）',categoryName:'手机与数码 / 音频设备 / 蓝牙音箱',images:['img_speaker_1'],tier:[],status:'在售',
+   models:[{modelId:7120013,label:'默认',sku:'SG-SPK-BLK',price:45,stock:35,cost:18}],updatedAt:'2026-12-14 10:10'},
+  {itemId:8809005,shopIdx:5,globalItemId:null,origin:'local',sourceProduct:10,name:'纯棉圆领女士T恤（VN 本土款）',categoryName:'女装与服饰 / 女装 / 女士T恤',images:['img_tshirt_1','img_model_1'],tier:['颜色'],status:'在售',
+   models:[{modelId:7120014,label:'白色',sku:'VN-TSHIRT-WHT',price:168000,stock:60,cost:22},{modelId:7120015,label:'黑色',sku:'VN-TSHIRT-BLK',price:168000,stock:40,cost:22}],updatedAt:'2026-12-13 18:05'}
  ]
 }
 function seedPublishTasks(){
@@ -592,7 +649,14 @@ function seedPublishTasks(){
   {taskId:'PT1012',pipeline:'global',draftId:'D1006',productName:'POD 定制保温杯 450ml',globalItemId:null,shopIdx:0,shopRegion:'MY',status:'失败',itemId:null,failReason:'店铺授权失效，第 1 步「创建全球商品」没有提交成功',errorCode:'AUTH_TOKEN_INVALID',attempt:1,createdAt:'2026-12-16 09:45',updatedAt:'2026-12-16 09:45',operator:'u1',shopType:'跨境店',merchantId:'M1001'},
   {taskId:'PT1013',pipeline:'global',draftId:'D1003',productName:'柔光阅读台灯',globalItemId:'G1003',shopIdx:9,shopRegion:'MY',status:'成功',itemId:8811001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-14 10:17',updatedAt:'2026-12-14 10:18',operator:'u1',shopType:'跨境店'},
   {taskId:'PT1015',pipeline:'global',draftId:'D1012',productName:'纯棉圆领女士T恤',globalItemId:'G1006',shopIdx:9,shopRegion:'MY',status:'成功',itemId:8811002,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-12 10:21',updatedAt:'2026-12-12 10:22',operator:'u1',shopType:'跨境店'},
-  {taskId:'PT1016',pipeline:'global',draftId:'D1012',productName:'纯棉圆领女士T恤',globalItemId:'G1006',shopIdx:10,shopRegion:'PH',status:'成功',itemId:8812002,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-12 10:22',updatedAt:'2026-12-12 10:23',operator:'u1',shopType:'跨境店'}
+  {taskId:'PT1016',pipeline:'global',draftId:'D1012',productName:'纯棉圆领女士T恤',globalItemId:'G1006',shopIdx:10,shopRegion:'PH',status:'成功',itemId:8812002,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-12 10:22',updatedAt:'2026-12-12 10:23',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1017',pipeline:'global',draftId:'D1016',productName:'便携蓝牙音箱',globalItemId:'G1008',shopIdx:1,shopRegion:'PH',status:'成功',itemId:8802101,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-15 10:26',updatedAt:'2026-12-15 10:28',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1018',pipeline:'global',draftId:'D1017',productName:'磁吸无线充电宝 10000mAh',globalItemId:'G1009',shopIdx:4,shopRegion:'MY',status:'成功',itemId:8804101,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-15 10:31',updatedAt:'2026-12-15 10:33',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1019',pipeline:'product',draftId:'D1015',productName:'便携蓝牙音箱（SG 店）',globalItemId:null,shopIdx:3,shopRegion:'SG',status:'成功',itemId:8806008,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-14 09:55',updatedAt:'2026-12-14 10:10',operator:'u1',shopType:'SIP 主店'},
+  {taskId:'PT1020',pipeline:'product',draftId:'D1010',productName:'纯棉圆领女士T恤（VN 本土款）',globalItemId:null,shopIdx:5,shopRegion:'VN',status:'成功',itemId:8809005,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-13 17:50',updatedAt:'2026-12-13 18:05',operator:'u1',shopType:'本土店'},
+  {taskId:'PT1021',pipeline:'product',draftId:'D1018',productName:'便携蓝牙音箱（TH 3PF 店）',globalItemId:null,shopIdx:7,shopRegion:'TH',status:'成功',itemId:8808001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-15 12:24',updatedAt:'2026-12-15 12:30',operator:'u2',shopType:'3PF 店'},
+  {taskId:'PT1022',pipeline:'global',draftId:'D1016',productName:'便携蓝牙音箱',globalItemId:'G1008',shopIdx:4,shopRegion:'MY',status:'成功',itemId:8804102,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 10:02',updatedAt:'2026-12-16 10:05',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1023',pipeline:'global',draftId:'D1017',productName:'磁吸无线充电宝 10000mAh',globalItemId:'G1009',shopIdx:1,shopRegion:'PH',status:'成功',itemId:8802102,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 10:09',updatedAt:'2026-12-16 10:12',operator:'u1',shopType:'跨境店'}
  ]
 }
 // 商品模板 / 物流模板 / 定价模板均为 Tengo 本地模板（Shopee Open Platform 没有模板级 CRUD 接口）：
@@ -670,7 +734,7 @@ function seedLog(){
 // 平台活动（活动报名）没有完整的公开 Open API，本 Demo 用本地 campaigns + registrations 模拟 CNSC 卖家中心的三类报名：自主提报 / 商品议价 / 商品确认。
 function seedMarketing(){
  return {
-  seq:{discount:5008,flash:6008,bundle:7008,addon:8008,voucher:9009,follow:3007,topPicks:4007,shopCat:1009,reg:2400,gd:5004,st:3120},
+  seq:{discount:5011,flash:6011,bundle:7012,addon:8012,voucher:9011,follow:3012,topPicks:4011,shopCat:1015,reg:2410,gd:5004,st:3120},
   discounts:[
    {id:'DC5001',shopIdx:0,name:'年终耳机直降 · 9 折',startAt:'2026-12-15 00:00',endAt:'2026-12-21 23:59',purchaseLimit:5,items:[{itemId:8801001,models:[{modelId:7100101,price:83.14},{modelId:7100102,price:83.14}]}],createdAt:'2026-12-14 10:20',ended:false},
    {id:'DC5002',shopIdx:2,name:'台灯暖冬 85 折',startAt:'2026-12-18 00:00',endAt:'2026-12-25 23:59',purchaseLimit:3,items:[{itemId:8803001,models:[{modelId:7100401,price:216.24}]}],createdAt:'2026-12-16 09:10',ended:false},
@@ -679,7 +743,11 @@ function seedMarketing(){
    {id:'DC5005',shopIdx:6,name:'SIP 附属店 · 耳机 85 折',startAt:'2026-12-16 00:00',endAt:'2026-12-23 23:59',purchaseLimit:5,items:[{itemId:8807001,models:[{modelId:7102001,price:78.97},{modelId:7102002,price:78.97}]}],createdAt:'2026-12-15 10:30',ended:false},
    // 木棉贸易跨境店（木棉优选·马来店 9 / 木棉优选·菲律宾店 10）
    {id:'DC5006',shopIdx:9,name:'台灯新品直降 · 9 折',startAt:'2026-12-15 00:00',endAt:'2026-12-24 23:59',purchaseLimit:3,items:[{itemId:8811001,models:[{modelId:7102101,price:29.57}]}],createdAt:'2026-12-14 11:00',ended:false},
-   {id:'DC5007',shopIdx:10,name:'T恤新品直降 · 85 折',startAt:'2026-12-16 00:00',endAt:'2026-12-25 23:59',purchaseLimit:3,items:[{itemId:8812002,models:[{modelId:7102202,price:333.2}]}],createdAt:'2026-12-15 11:10',ended:false}
+   {id:'DC5007',shopIdx:10,name:'T恤新品直降 · 85 折',startAt:'2026-12-16 00:00',endAt:'2026-12-25 23:59',purchaseLimit:3,items:[{itemId:8812002,models:[{modelId:7102202,price:333.2}]}],createdAt:'2026-12-15 11:10',ended:false},
+   // 2026-12-21 店铺营销覆盖补齐：橙光优选店（1）/ 岛屿数码店（3）/ 越南本土店（5）
+   {id:'DC5008',shopIdx:1,name:'降噪耳机直降 · 9 折',startAt:'2026-12-15 00:00',endAt:'2026-12-24 23:59',purchaseLimit:3,items:[{itemId:8802001,models:[{modelId:7100201,price:1072.8},{modelId:7100202,price:1072.8}]}],createdAt:'2026-12-14 10:00',ended:false},
+   {id:'DC5009',shopIdx:3,name:'本地款耳机年末直降 · 85 折',startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',purchaseLimit:2,items:[{itemId:8806004,models:[{modelId:7101301,price:33.92},{modelId:7101302,price:33.92}]}],createdAt:'2026-12-15 15:20',ended:false},
+   {id:'DC5010',shopIdx:5,name:'法式连衣裙直降 · 9 折',startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',purchaseLimit:2,items:[{itemId:8809004,models:[{modelId:7101901,price:256500},{modelId:7101902,price:256500}]}],createdAt:'2026-12-16 09:00',ended:false}
   ],
   flashSales:[
    {id:'FS6001',shopIdx:0,slotId:'TS20261217-3',slotLabel:'12-17 12:00–18:00',startAt:'2026-12-17 12:00',endAt:'2026-12-17 18:00',items:[{itemId:8801002,models:[{modelId:7100801,promoPrice:22.9,promoStock:50,purchaseLimit:3}]}],createdAt:'2026-12-16 11:00',ended:false},
@@ -688,7 +756,11 @@ function seedMarketing(){
    {id:'FS6004',shopIdx:6,slotId:'TS20261218-3',slotLabel:'12-18 12:00–18:00',startAt:'2026-12-18 12:00',endAt:'2026-12-18 18:00',items:[{itemId:8807001,models:[{modelId:7102001,promoPrice:84.9,promoStock:12,purchaseLimit:2},{modelId:7102002,promoPrice:84.9,promoStock:8,purchaseLimit:2}]}],createdAt:'2026-12-16 15:10',ended:false},
    {id:'FS6005',shopIdx:7,slotId:'TS20261219-1',slotLabel:'12-19 06:00–12:00',startAt:'2026-12-19 06:00',endAt:'2026-12-19 12:00',items:[{itemId:8808001,models:[{modelId:7102004,promoPrice:520,promoStock:20,purchaseLimit:3}]}],createdAt:'2026-12-16 16:20',ended:false},
    {id:'FS6006',shopIdx:9,slotId:'TS20261219-2',slotLabel:'12-19 06:00–12:00',startAt:'2026-12-19 06:00',endAt:'2026-12-19 12:00',items:[{itemId:8811001,models:[{modelId:7102101,promoPrice:28.9,promoStock:20,purchaseLimit:2}]}],createdAt:'2026-12-16 09:30',ended:false},
-   {id:'FS6007',shopIdx:10,slotId:'TS20261220-1',slotLabel:'12-20 06:00–12:00',startAt:'2026-12-20 06:00',endAt:'2026-12-20 12:00',items:[{itemId:8812001,models:[{modelId:7102201,promoPrice:379,promoStock:20,purchaseLimit:2}]}],createdAt:'2026-12-16 10:10',ended:false}
+   {id:'FS6007',shopIdx:10,slotId:'TS20261220-1',slotLabel:'12-20 06:00–12:00',startAt:'2026-12-20 06:00',endAt:'2026-12-20 12:00',items:[{itemId:8812001,models:[{modelId:7102201,promoPrice:379,promoStock:20,purchaseLimit:2}]}],createdAt:'2026-12-16 10:10',ended:false},
+   // 2026-12-21：补齐 1 / 4 / 5 号店，并补一条「进行中 · 即将结束」场次（12-17 12:00–18:00）
+   {id:'FS6008',shopIdx:1,slotId:'TS20261218-4',slotLabel:'12-18 18:00–23:59',startAt:'2026-12-18 18:00',endAt:'2026-12-18 23:59',items:[{itemId:8802101,models:[{modelId:7120001,promoPrice:299,promoStock:30,purchaseLimit:2}]}],createdAt:'2026-12-16 10:40',ended:false},
+   {id:'FS6009',shopIdx:4,slotId:'TS20261217-3',slotLabel:'12-17 12:00–18:00',startAt:'2026-12-17 12:00',endAt:'2026-12-17 18:00',items:[{itemId:8804101,models:[{modelId:7120002,promoPrice:34.9,promoStock:40,purchaseLimit:3}]}],createdAt:'2026-12-16 11:00',ended:false},
+   {id:'FS6010',shopIdx:5,slotId:'TS20261218-1',slotLabel:'12-18 06:00–12:00',startAt:'2026-12-18 06:00',endAt:'2026-12-18 12:00',items:[{itemId:8809004,models:[{modelId:7101901,promoPrice:249000,promoStock:15,purchaseLimit:2},{modelId:7101902,promoPrice:249000,promoStock:10,purchaseLimit:2}]}],createdAt:'2026-12-16 11:20',ended:false}
   ],
   bundleDeals:[
    {id:'BD7001',shopIdx:0,name:'耳机 + 音箱 满 2 件 85 折',ruleType:2,discountPercentage:15,minAmount:2,purchaseLimit:3,startAt:'2026-12-14 00:00',endAt:'2026-12-24 23:59',items:[8801001,8801002],createdAt:'2026-12-13 15:00',ended:false},
@@ -697,7 +769,12 @@ function seedMarketing(){
    {id:'BD7004',shopIdx:6,name:'耳机 + 键盘 满 2 件 9 折',ruleType:2,discountPercentage:10,minAmount:2,purchaseLimit:2,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',items:[8807001,8807002],createdAt:'2026-12-15 15:00',ended:false},
    {id:'BD7005',shopIdx:7,name:'音箱 + 手表 满 2 件 88 折',ruleType:2,discountPercentage:12,minAmount:2,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',items:[8808001,8808002],createdAt:'2026-12-16 11:00',ended:false},
    {id:'BD7006',shopIdx:9,name:'台灯 + T恤 满 2 件 9 折',ruleType:2,discountPercentage:10,minAmount:2,purchaseLimit:2,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',items:[8811001,8811002],createdAt:'2026-12-15 14:00',ended:false},
-   {id:'BD7007',shopIdx:10,name:'台灯 + T恤 满 2 件 88 折',ruleType:2,discountPercentage:12,minAmount:2,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',items:[8812001,8812002],createdAt:'2026-12-16 12:00',ended:false}
+   {id:'BD7007',shopIdx:10,name:'台灯 + T恤 满 2 件 88 折',ruleType:2,discountPercentage:12,minAmount:2,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',items:[8812001,8812002],createdAt:'2026-12-16 12:00',ended:false},
+   // 2026-12-21：补齐 1 / 3 / 4 / 5 号店（各含 2 个在售商品）
+   {id:'BD7008',shopIdx:1,name:'耳机 + 音箱 满 2 件 88 折',ruleType:2,discountPercentage:12,minAmount:2,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',items:[8802001,8802101],createdAt:'2026-12-16 10:30',ended:false},
+   {id:'BD7009',shopIdx:3,name:'本地款耳机 + 键盘 满 2 件 9 折',ruleType:2,discountPercentage:10,minAmount:2,purchaseLimit:3,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',items:[8806004,8806005],createdAt:'2026-12-15 15:30',ended:false},
+   {id:'BD7010',shopIdx:4,name:'键盘 + 充电宝 固定套装价 RM85',ruleType:1,fixPrice:85,minAmount:2,purchaseLimit:2,startAt:'2026-12-15 00:00',endAt:'2026-12-25 23:59',items:[8805001,8804101],createdAt:'2026-12-14 16:00',ended:false},
+   {id:'BD7011',shopIdx:5,name:'台灯 + 连衣裙 满 2 件立减 ₫30000',ruleType:3,discountValue:30000,minAmount:2,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',items:[8809003,8809004],createdAt:'2026-12-16 11:00',ended:false}
   ],
   addOnDeals:[
    {id:'AO8001',shopIdx:0,name:'买耳机加购音箱享 9 折',ruleType:2,discountPercentage:10,purchaseLimit:2,startAt:'2026-12-15 00:00',endAt:'2026-12-25 23:59',mainItems:[8801001],subItems:[{itemId:8801002,addOnPrice:25.11}],createdAt:'2026-12-14 14:10',ended:false},
@@ -706,7 +783,12 @@ function seedMarketing(){
    {id:'AO8004',shopIdx:6,name:'买耳机加购键盘 RM32',ruleType:1,purchaseLimit:1,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',mainItems:[8807001],subItems:[{itemId:8807002,addOnPrice:32}],createdAt:'2026-12-15 16:00',ended:false},
    {id:'AO8005',shopIdx:7,name:'买音箱加购手表享 9 折',ruleType:2,discountPercentage:10,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',mainItems:[8808001],subItems:[{itemId:8808002,addOnPrice:1008}],createdAt:'2026-12-16 11:30',ended:false},
    {id:'AO8006',shopIdx:9,name:'买 T恤加购台灯 RM26.9',ruleType:1,purchaseLimit:1,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',mainItems:[8811002],subItems:[{itemId:8811001,addOnPrice:26.9}],createdAt:'2026-12-15 15:00',ended:false},
-   {id:'AO8007',shopIdx:10,name:'买台灯加购 T恤享 9 折',ruleType:2,discountPercentage:10,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',mainItems:[8812001],subItems:[{itemId:8812002,addOnPrice:352.8}],createdAt:'2026-12-16 13:00',ended:false}
+   {id:'AO8007',shopIdx:10,name:'买台灯加购 T恤享 9 折',ruleType:2,discountPercentage:10,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',mainItems:[8812001],subItems:[{itemId:8812002,addOnPrice:352.8}],createdAt:'2026-12-16 13:00',ended:false},
+   // 2026-12-21：补齐 1 / 3 / 4 / 5 号店
+   {id:'AO8008',shopIdx:1,name:'买耳机加购音箱 ₱299',ruleType:1,purchaseLimit:1,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',mainItems:[8802001],subItems:[{itemId:8802101,addOnPrice:299}],createdAt:'2026-12-15 11:00',ended:false},
+   {id:'AO8009',shopIdx:3,name:'买本地款耳机加购键盘 S$12',ruleType:1,purchaseLimit:1,startAt:'2026-12-16 00:00',endAt:'2026-12-26 23:59',mainItems:[8806004],subItems:[{itemId:8806005,addOnPrice:12}],createdAt:'2026-12-15 15:40',ended:false},
+   {id:'AO8010',shopIdx:4,name:'买键盘加购充电宝 RM29',ruleType:1,purchaseLimit:1,startAt:'2026-12-15 00:00',endAt:'2026-12-25 23:59',mainItems:[8805001],subItems:[{itemId:8804101,addOnPrice:29}],createdAt:'2026-12-14 16:20',ended:false},
+   {id:'AO8011',shopIdx:5,name:'买连衣裙加购台灯享 85 折',ruleType:2,discountPercentage:15,purchaseLimit:2,startAt:'2026-12-17 00:00',endAt:'2026-12-27 23:59',mainItems:[8809004],subItems:[{itemId:8809003,addOnPrice:140250}],createdAt:'2026-12-16 11:10',ended:false}
   ],
   vouchers:[
    {id:'VC9001',shopIdx:0,name:'店铺满减 · 满 RM150 减 RM15',code:'TENGO',voucherType:1,rewardType:1,discountAmount:15,percentage:null,maxPrice:null,minBasketPrice:150,usageQuantity:500,claimed:312,used:88,startAt:'2026-12-10 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[],createdAt:'2026-12-09 10:00',ended:false},
@@ -716,7 +798,10 @@ function seedMarketing(){
    {id:'VC9005',shopIdx:6,name:'店铺满减 · 满 RM120 减 RM10',code:'SIP10',voucherType:1,rewardType:1,discountAmount:10,percentage:null,maxPrice:null,minBasketPrice:120,usageQuantity:150,claimed:26,used:5,startAt:'2026-12-15 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[],createdAt:'2026-12-14 14:20',ended:false},
    {id:'VC9006',shopIdx:7,name:'音箱商品券 · 9 折最高减 ฿80',code:'SPK10',voucherType:2,rewardType:2,discountAmount:null,percentage:10,maxPrice:80,minBasketPrice:500,usageQuantity:120,claimed:18,used:3,startAt:'2026-12-16 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[8808001],createdAt:'2026-12-15 17:00',ended:false},
    {id:'VC9007',shopIdx:9,name:'店铺满减 · 满 RM60 减 RM5',code:'MYM60',voucherType:1,rewardType:1,discountAmount:5,percentage:null,maxPrice:null,minBasketPrice:60,usageQuantity:150,claimed:24,used:6,startAt:'2026-12-15 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[],createdAt:'2026-12-14 16:00',ended:false},
-   {id:'VC9008',shopIdx:10,name:'T恤商品券 · 9 折最高减 ₱40',code:'TEE10',voucherType:2,rewardType:2,discountAmount:null,percentage:10,maxPrice:40,minBasketPrice:300,usageQuantity:100,claimed:12,used:2,startAt:'2026-12-16 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[8812002],createdAt:'2026-12-15 16:30',ended:false}
+   {id:'VC9008',shopIdx:10,name:'T恤商品券 · 9 折最高减 ₱40',code:'TEE10',voucherType:2,rewardType:2,discountAmount:null,percentage:10,maxPrice:40,minBasketPrice:300,usageQuantity:100,claimed:12,used:2,startAt:'2026-12-16 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[8812002],createdAt:'2026-12-15 16:30',ended:false},
+   // 2026-12-21：补齐 4 / 5 号店
+   {id:'VC9009',shopIdx:4,name:'店铺满减 · 满 RM80 减 RM8',code:'ACC8',voucherType:1,rewardType:1,discountAmount:8,percentage:null,maxPrice:null,minBasketPrice:80,usageQuantity:150,claimed:30,used:6,startAt:'2026-12-16 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[],createdAt:'2026-12-15 18:00',ended:false},
+   {id:'VC9010',shopIdx:5,name:'连衣裙商品券 · 9 折最高减 ₫30000',code:'VNTE10',voucherType:2,rewardType:2,discountAmount:null,percentage:10,maxPrice:30000,minBasketPrice:200000,usageQuantity:120,claimed:18,used:4,startAt:'2026-12-17 00:00',endAt:'2026-12-31 23:59',displayChannels:[1],items:[8809004],createdAt:'2026-12-16 10:00',ended:false}
   ],
   followPrizes:[
    {id:'FP3001',shopIdx:0,name:'关注店铺领 RM5 券',rewardType:1,discountAmount:5,percentage:null,maxPrice:null,minBasketPrice:30,usageQuantity:200,claimed:145,startAt:'2026-12-12 00:00',endAt:'2027-02-28 23:59',createdAt:'2026-12-11 10:00',ended:false},
@@ -724,7 +809,13 @@ function seedMarketing(){
    {id:'FP3003',shopIdx:6,name:'关注店铺领 RM5 券',rewardType:1,discountAmount:5,percentage:null,maxPrice:null,minBasketPrice:30,usageQuantity:100,claimed:22,startAt:'2026-12-15 00:00',endAt:'2027-02-28 23:59',createdAt:'2026-12-14 16:00',ended:false},
    {id:'FP3004',shopIdx:7,name:'关注领 9 折券（最高 ฿60）',rewardType:2,discountAmount:null,percentage:10,maxPrice:60,minBasketPrice:100,usageQuantity:80,claimed:11,startAt:'2026-12-16 00:00',endAt:'2027-01-31 23:59',createdAt:'2026-12-15 17:30',ended:false},
    {id:'FP3005',shopIdx:9,name:'关注店铺领 RM3 券',rewardType:1,discountAmount:3,percentage:null,maxPrice:null,minBasketPrice:20,usageQuantity:100,claimed:16,startAt:'2026-12-15 00:00',endAt:'2027-02-28 23:59',createdAt:'2026-12-14 17:00',ended:false},
-   {id:'FP3006',shopIdx:10,name:'关注领 9 折券（最高 ₱40）',rewardType:2,discountAmount:null,percentage:10,maxPrice:40,minBasketPrice:100,usageQuantity:80,claimed:9,startAt:'2026-12-16 00:00',endAt:'2027-01-31 23:59',createdAt:'2026-12-15 17:40',ended:false}
+   {id:'FP3006',shopIdx:10,name:'关注领 9 折券（最高 ₱40）',rewardType:2,discountAmount:null,percentage:10,maxPrice:40,minBasketPrice:100,usageQuantity:80,claimed:9,startAt:'2026-12-16 00:00',endAt:'2027-01-31 23:59',createdAt:'2026-12-15 17:40',ended:false},
+   // 2026-12-21：补齐 1 / 2 / 4 / 5 号店，并补一条「即将开始」（FP3011）
+   {id:'FP3007',shopIdx:1,name:'关注店铺领 ₱20 券',rewardType:1,discountAmount:20,percentage:null,maxPrice:null,minBasketPrice:200,usageQuantity:150,claimed:45,startAt:'2026-12-16 00:00',endAt:'2027-02-28 23:59',createdAt:'2026-12-15 11:00',ended:false},
+   {id:'FP3008',shopIdx:2,name:'关注领 9 折券（最高 ฿50）',rewardType:2,discountAmount:null,percentage:10,maxPrice:50,minBasketPrice:100,usageQuantity:100,claimed:28,startAt:'2026-12-15 00:00',endAt:'2027-01-31 23:59',createdAt:'2026-12-14 12:00',ended:false},
+   {id:'FP3009',shopIdx:4,name:'关注配件专营店领 RM3 券',rewardType:1,discountAmount:3,percentage:null,maxPrice:null,minBasketPrice:20,usageQuantity:100,claimed:12,startAt:'2026-12-17 00:00',endAt:'2027-02-28 23:59',createdAt:'2026-12-16 09:30',ended:false},
+   {id:'FP3010',shopIdx:5,name:'关注领 95 折券（最高 ₫20000）',rewardType:2,discountAmount:null,percentage:5,maxPrice:20000,minBasketPrice:100000,usageQuantity:100,claimed:7,startAt:'2026-12-17 00:00',endAt:'2027-01-31 23:59',createdAt:'2026-12-16 10:20',ended:false},
+   {id:'FP3011',shopIdx:3,name:'关注领 9 折券（圣诞专场 · 即将开始）',rewardType:2,discountAmount:null,percentage:10,maxPrice:12,minBasketPrice:30,usageQuantity:80,claimed:0,startAt:'2026-12-20 00:00',endAt:'2027-01-31 23:59',createdAt:'2026-12-16 16:00',ended:false}
   ],
   topPicks:[
    {id:'TP4001',shopIdx:0,name:'年末热卖精选',items:[8801001,8801002],updatedAt:'2026-12-15 10:00'},
@@ -732,7 +823,12 @@ function seedMarketing(){
    {id:'TP4003',shopIdx:6,name:'SIP 附属店 · 耳机 + 键盘精选',items:[8807001,8807002],updatedAt:'2026-12-16 09:30'},
    {id:'TP4004',shopIdx:7,name:'本地仓好物',items:[8808001,8808002],updatedAt:'2026-12-16 10:00'},
    {id:'TP4005',shopIdx:9,name:'木棉优选·马来店 · 台灯 + T恤精选',items:[8811001,8811002],updatedAt:'2026-12-16 10:30'},
-   {id:'TP4006',shopIdx:10,name:'木棉优选·菲律宾店 · 家居好物',items:[8812001,8812002],updatedAt:'2026-12-16 10:40'}
+   {id:'TP4006',shopIdx:10,name:'木棉优选·菲律宾店 · 家居好物',items:[8812001,8812002],updatedAt:'2026-12-16 10:40'},
+   // 2026-12-21：补齐 1 / 3 / 4 / 5 号店
+   {id:'TP4007',shopIdx:1,name:'橙光优选 · 音频好物',items:[8802001,8802101],updatedAt:'2026-12-16 11:00'},
+   {id:'TP4008',shopIdx:3,name:'新加坡站 · 穿戴与数码',items:[8806001,8806004,8806003],updatedAt:'2026-12-16 11:10'},
+   {id:'TP4009',shopIdx:4,name:'配件专营 · 常用配件',items:[8805001,8804101],updatedAt:'2026-12-16 11:20'},
+   {id:'TP4010',shopIdx:5,name:'越南站 · 家居与穿搭',items:[8809001,8809003,8809004],updatedAt:'2026-12-16 11:30'}
   ],
   shopCategories:[
    {id:'CT1001',shopIdx:0,name:'降噪耳机',sortWeight:1,itemIds:[8801001],updatedAt:'2026-12-12 09:00'},
@@ -742,7 +838,14 @@ function seedMarketing(){
    {id:'CT1005',shopIdx:6,name:'音频设备',sortWeight:1,itemIds:[8807001],updatedAt:'2026-12-16 11:00'},
    {id:'CT1006',shopIdx:7,name:'本地仓音箱',sortWeight:1,itemIds:[8808001],updatedAt:'2026-12-16 11:20'},
    {id:'CT1007',shopIdx:9,name:'家居照明',sortWeight:1,itemIds:[8811001],updatedAt:'2026-12-16 11:30'},
-   {id:'CT1008',shopIdx:10,name:'家居照明',sortWeight:1,itemIds:[8812001],updatedAt:'2026-12-16 11:35'}
+   {id:'CT1008',shopIdx:10,name:'家居照明',sortWeight:1,itemIds:[8812001],updatedAt:'2026-12-16 11:35'},
+   // 2026-12-21：补齐 1 / 3 / 4 / 5 号店
+   {id:'CT1009',shopIdx:1,name:'音频设备',sortWeight:1,itemIds:[8802001,8802101],updatedAt:'2026-12-16 11:40'},
+   {id:'CT1010',shopIdx:3,name:'智能穿戴',sortWeight:1,itemIds:[8806001],updatedAt:'2026-12-16 11:45'},
+   {id:'CT1013',shopIdx:3,name:'数码配件',sortWeight:2,itemIds:[8806003,8806007],updatedAt:'2026-12-16 11:50'},
+   {id:'CT1011',shopIdx:4,name:'外设配件',sortWeight:1,itemIds:[8805001,8804101],updatedAt:'2026-12-16 11:55'},
+   {id:'CT1012',shopIdx:5,name:'家居生活',sortWeight:1,itemIds:[8809003],updatedAt:'2026-12-16 12:00'},
+   {id:'CT1014',shopIdx:5,name:'服饰箱包',sortWeight:2,itemIds:[8809004,8809001],updatedAt:'2026-12-16 12:05'}
   ],
   campaigns:[
    {id:'CP2001',name:'跨境年终大促返场 · 马来站',kind:'自主提报',site:'MY',signStart:'2026-12-10 10:00',signEnd:'2026-12-17 23:00',startAt:'2026-12-20 00:00',endAt:'2026-12-23 23:59',rule:'活动价 ≤ 近 30 天最低价 9 折；活动库存 ≥ 20；每人限购 1–5 件',minDiscount:10,minStock:20,maxLimit:5},
@@ -817,7 +920,12 @@ function seedMarketing(){
    {id:'RG2147',campaignId:'CP2020',shopIdx:7,itemId:8808002,price:129,stock:60,purchaseLimit:5,status:'已报价',submittedAt:'2026-12-16 12:10',note:'已报价 ฿129，等待平台审核'},
    {id:'RG2148',campaignId:'CP2018',shopIdx:2,itemId:8803002,price:209,stock:60,purchaseLimit:2,status:'已确认',submittedAt:'2026-12-17 11:22',note:'已确认参加秒杀活动'},
    {id:'RG2149',campaignId:'CP2001',shopIdx:9,itemId:8811001,price:29.5,stock:30,purchaseLimit:2,status:'待审核',submittedAt:'2026-12-16 15:20',note:'已提交，等待平台审核'},
-   {id:'RG2150',campaignId:'CP2002',shopIdx:10,itemId:8812001,price:379,stock:25,purchaseLimit:2,status:'待审核',submittedAt:'2026-12-16 15:40',note:'已提交，等待平台审核'}
+   {id:'RG2150',campaignId:'CP2002',shopIdx:10,itemId:8812001,price:379,stock:25,purchaseLimit:2,status:'待审核',submittedAt:'2026-12-16 15:40',note:'已提交，等待平台审核'},
+   // 2026-12-21：补齐越南本土店（5 号店）平台活动报名样本
+   {id:'RG2151',campaignId:'CP2016',shopIdx:5,itemId:8809001,price:270000,stock:20,purchaseLimit:2,status:'已通过',submittedAt:'2026-12-06 10:30',note:'审核通过，活动已结束',effect:{exposure:9800,clicks:460,orders:39,units:41,gmv:11070000}},
+   {id:'RG2152',campaignId:'CP2017',shopIdx:5,itemId:8809004,price:256500,stock:30,purchaseLimit:2,status:'待审核',submittedAt:'2026-12-16 16:10',note:'已提交，等待平台审核'},
+   {id:'RG2153',campaignId:'CP2017',shopIdx:5,itemId:8809001,price:290000,stock:20,purchaseLimit:2,status:'需改价',submittedAt:'2026-12-16 16:20',note:'活动价需 ≤ ₫270,900（原价 ₫301,000 的 9 折）；请修改后重新提交'},
+   {id:'RG2154',campaignId:'CP2005',shopIdx:5,itemId:8809003,price:145000,stock:15,purchaseLimit:3,status:'已通过',submittedAt:'2026-12-04 09:40',note:'审核通过，活动已结束',effect:{exposure:7200,clicks:310,orders:22,units:24,gmv:3480000}}
   ],
   // 批量活动策略：固定活动集合 + 价格底线 / 库存规则 + 轮询（CNSC 卖家中心本地模拟，无公开 Open API）
   strategies:[
@@ -1053,13 +1161,33 @@ function seedAds(){
 
 // —— 财务模块种子：只持久化「已核销记录」与「报表生成任务」，订单级收入 / 拨款单 / 钱包流水由 dayData() 同源派生（见 finance.js） ——
 function seedFinance(){return {recon:{},statements:[],seq:{st:1000}}}
-const defaultDb=()=>({library:[0,1,3],box:[1,3],disabled:[8],drafts:seedDrafts(),shopItems:seedShopItems(),publishTasks:seedPublishTasks(),templates:seedTemplates(),sizeCharts:seedSizeCharts(),scSync:{},log:seedLog(),steps:{},tasks:[],marketing:seedMarketing(),ads:seedAds(),finance:seedFinance(),seq:{task:2000,item:8820000,model:7120000,global:2000,draft:2000,tpl:100,ad:1100,en:1100}})
+// 售后单处理状态样本（已完成且有售后的订单）：覆盖 待处理（默认）/ 争议处理 / 售后记录 三个筛选页
+const seedOrderCases=()=>{const st=['售后记录','争议处理','待处理','售后记录','争议处理','待处理'],out={};orders.filter(o=>o.after).forEach((o,k)=>{if(st[k%st.length]!=='待处理')out[o.number]=st[k%st.length]});return out}
+// 素材库种子（第 34 轮：选品库 + 产品采集合并为公共工作台「素材库」）：来源分 采集 / AI选品 / 商城选中
+const seedMaterials=()=>[
+ {pi:1,src:'采集',at:'2026-12-16 09:10',note:'1688 货源页采集 · 三折便携键盘'},
+ {pi:3,src:'采集',at:'2026-12-16 09:25',note:'1688 货源页采集 · 城市通勤背包'},
+ {pi:0,src:'AI选品',at:'2026-12-15 16:40',note:'马来站 降噪耳机 采购价 ≤ ¥70'},
+ {pi:4,src:'AI选品',at:'2026-12-15 17:05',note:'家居照明 台灯 高毛利'},
+ {pi:8,src:'商城选中',at:'2026-12-15 18:20',note:'选品商城 · 20000mAh 移动电源'},
+ {pi:10,src:'商城选中',at:'2026-12-15 18:26',note:'选品商城 · 纯棉圆领女士T恤'}
+]
+const defaultDb=()=>({materials:seedMaterials(),pickAi:{msgs:[]},disabled:[8],drafts:seedDrafts(),shopItems:seedShopItems(),publishTasks:seedPublishTasks(),templates:seedTemplates(),sizeCharts:seedSizeCharts(),scSync:{},log:seedLog(),orderCases:seedOrderCases(),steps:{},tasks:[],marketing:seedMarketing(),ads:seedAds(),finance:seedFinance(),seq:{task:2000,item:8820000,model:7120100,global:2000,draft:2000,tpl:100,ad:1100,en:1100}})
 const state={days:14,metric:'sales',owner:'',market:'',shop:'',open:'经营中心',tab:'',query:'',q:'',fSite:'',fShop:'',fState:'',fCat:'',fSrc:'',fOwner:'',fTgt:'',fGlobal:'',fPlatform:'',fAssignee:'',fSort:'',fDir:'',page:1,user:'u1',pendingTab:'',fTplShop:'',fTplState:'',mSt:'',mShop:'',mQ:'',cType:'',cSite:'',cSt:'',rSt:'',eTool:'',eShop:'',eSt:'',efCamp:'',efShop:'',efSt:'',mkPg:{},adType:'',adStatus:'',adDim:'店铺',adQ:'',adLedger:'',adMetric:'gmv',adHour:'spend',adShopView:'',adOpt:'',adSort:'',adPageSize:10,adPg:{},finSt:'',finQ:'',finPage:1,finWt:'',finWtPage:1,finReconSt:''}
 // Shopee 模块统一数据范围：已授权店铺（db.disabled = 未完成授权，不进入筛选 / 统计 / 列表，只用于公共/平台店铺授权）
 function scoped(){const off=db.disabled||[];return stores.filter(s=>!off.includes(s.i)&&(!state.owner||state.owner===s.owner)&&(!state.market||state.market===s.market)&&(!state.shop||state.shop===s.name))}
 const storageKey='tengo.shopee.v17'
 try{const _u=localStorage.getItem('tengo.user');if(_u&&members.some(m=>m.id===_u))state.user=_u}catch(_){}
 let db={...defaultDb(),...JSON.parse(localStorage.getItem(storageKey)||'{}')}
+// 兼容旧版本地数据：选品库 + 产品采集（公共采集箱）合并为「素材库」——旧采集箱记为「采集」、旧选品库收藏记为「AI选品」，再按商品去重补齐种子素材；旧的 box / library 字段清理掉
+if(!Array.isArray(db.materials)){
+ db.materials=[]
+ ;(Array.isArray(db.box)?db.box:[]).forEach((pi,i)=>db.materials.push({pi,src:'采集',at:'2026-12-16 09:1'+Math.min(9,i),note:'旧公共采集箱迁移'}))
+ ;(Array.isArray(db.library)?db.library:[]).forEach((pi,i)=>{if(products[pi]&&!db.materials.some(m=>m.pi===pi))db.materials.push({pi,src:'AI选品',at:'2026-12-15 16:4'+Math.min(9,i),note:'旧选品库收藏迁移'})})
+ seedMaterials().forEach(m=>{if(!db.materials.some(x=>x.pi===m.pi))db.materials.push({...m})})
+}
+delete db.box;delete db.library
+if(!db.pickAi||!Array.isArray(db.pickAi.msgs))db.pickAi={msgs:[]}
 // 兼容旧版本地数据：12-17 新增的 3 家店铺（SIP 附属店 / 3PF 非 PFF / 待授权店）补在售商品与待授权状态（老缓存里没有这些店铺商品）
 if(!Array.isArray(db.shopItems))db.shopItems=[]
 if(!db.shopItems.some(si=>si.itemId===8807001)){
@@ -1096,6 +1224,16 @@ if(!Array.isArray(db.sizeCharts))db.sizeCharts=seedSizeCharts()
 if(!db.scSync)db.scSync={}
 if(!db.seq)db.seq={task:2000,item:8820000,model:7120000,global:2000,draft:2000,tpl:100}
 if(!db.seq.tpl)db.seq.tpl=100
+// 2026-12-21 兼容旧缓存：D1016/D1017/D1018 与新增店铺商品按 id 补入；已有草稿按 shopIdx 补 targets；seq.model 抬到 7120100 避免新建 model_id 撞号
+{const _sd=seedDrafts(),_si=seedShopItems();_sd.forEach(d=>{if(!(db.drafts||[]).some(x=>x.id===d.id))(db.drafts??=[]).push(JSON.parse(JSON.stringify(d)))})
+ ;(db.drafts||[]).forEach(d=>{const sd=_sd.find(x=>x.id===d.id);if(!sd)return;(sd.targets||[]).forEach(st=>{d.targets=d.targets||[];const cur=d.targets.find(x=>x.shopIdx===st.shopIdx);if(!cur)d.targets.push({...st});else if(!cur.taskId&&st.taskId){cur.taskId=st.taskId;cur.status=st.status;cur.itemId=st.itemId;cur.failReason=st.failReason||''}})})
+ _si.filter(si=>[8802101,8804101,8802102,8804102,8806008,8809005].includes(si.itemId)).forEach(si=>{if(!(db.shopItems||[]).some(x=>x.itemId===si.itemId))(db.shopItems??=[]).push(JSON.parse(JSON.stringify(si)))})
+ // 在线商品成本绑定补种：全球商品草稿补 siteCost（按站点补缺、不覆盖已有站点价），店铺商品补本店成本 cost（只补空值，不覆盖用户已填写的成本）
+ _sd.forEach(s=>{const d=(db.drafts||[]).find(x=>x.id===s.id);if(d)(d.models||[]).forEach(m=>{const sm=(s.models||[]).find(x=>x.sku===m.sku||(x.globalModelId&&x.globalModelId===m.globalModelId));if(sm&&sm.siteCost)m.siteCost={...sm.siteCost,...(m.siteCost||{})};if(sm&&+sm.cost>0&&!(+m.cost>0))m.cost=sm.cost})})
+ _si.forEach(s=>{const si=(db.shopItems||[]).find(x=>x.itemId===s.itemId);if(si)(si.models||[]).forEach(m=>{const sm=(s.models||[]).find(x=>x.modelId===m.modelId);if(sm&&+sm.cost>0&&!(+m.cost>0))m.cost=sm.cost})})
+ if(!db.seq.model||db.seq.model<7120100)db.seq.model=7120100
+}
+if(!db.orderCases)db.orderCases=seedOrderCases()
 if(!db.marketing||!Array.isArray(db.marketing.campaigns))db.marketing=seedMarketing()
 if(!db.ads||!Array.isArray(db.ads.campaigns))db.ads=seedAds()
 if(!db.seq.ad)db.seq.ad=1100

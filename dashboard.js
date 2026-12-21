@@ -82,7 +82,7 @@ function dashboard(name){
   `<b>${esc(r.p.name)}</b><br><small>${esc(r.p.category)}</small>`,fmtN(r.imp),fmtN(r.clicks),pct(r.ctr),fmtN(r.pv),fmtN(r.units),pct(r.cvr),money(r.sales),growth(r.sales,r.psales),opButton('prodDrill',r.i,'分析 →')]))}
  <p class="hintTxt">曝光 / 点击为演示模拟数据；点「分析 →」看该商品的转化漏斗、诊断建议，并直达在线商品、广告投放或平台活动。</p></article>`
  const todoStrip=`<article class="card todoStrip"><div class="between"><h3>今日待办 <small>异常与待处理事项 · 点击直达对应页面</small></h3>${link('经营中心/待办中心','待办中心 ↗')}</div>
- <div class="todoRow">${tasks.map(([ic,label,v,id],i)=>`<button class="task" data-go="${id}"><i class="badge c${i}">${icon(ic)}</i>${label}<b>${v}</b>${icon('ChevronRight',15)}</button>`).join('')}<button class="quick" data-go="公共/产品采集">${icon('Layers')} 从公共采集箱认领 ${icon('ArrowRight',16)}</button></div></article>`
+ <div class="todoRow">${tasks.map(([ic,label,v,id],i)=>`<button class="task" data-go="${id}"><i class="badge c${i}">${icon(ic)}</i>${label}<b>${v}</b>${icon('ChevronRight',15)}</button>`).join('')}<button class="quick" data-go="公共/素材库">${icon('Layers')} 去素材库认领货源 ${icon('ArrowRight',16)}</button></div></article>`
  const rows=shops.map(s=>{const {now:x,prev:p}=report([s]);return {s,x,p}}).sort((m,q)=>(q.x[selected.key]??0)-(m.x[selected.key]??0))
  // —— 图表区：数型结合（复用广告模块的 SVG 图表组件：双轴柱线图 / 环形图 / 排行条形图，悬停看每日明细） ——
  const dNow=daily.slice(-n),dPrev=daily.slice(0,n),labels=dNow.map((d,i)=>day(1-n+i))

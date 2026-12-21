@@ -48,6 +48,7 @@ function render(){
  <button class="search" data-action="search" aria-label="搜索菜单">${icon('Search',16)}<span>搜索菜单　⌘ K</span></button><small class="demo">演示数据</small>`
 
  $('#page').innerHTML=content(current)
+ const pkChat=document.getElementById('pkChat');if(pkChat)pkChat.scrollTop=pkChat.scrollHeight
  // 表头全选 / 半选态：每个带勾选的表格按 tbody 已勾选比例设置 indeterminate
  document.querySelectorAll('#page thead input[type=checkbox]').forEach(h=>{
   const tbl=h.closest('table');if(!tbl)return
@@ -67,6 +68,7 @@ function route(){
  state.open=current.group
  state.tab=current.name==='AI 自动化'?'任务中心':(state.pendingTab||'')
  state.pendingTab=''
+ if(current.id==='公共/选品市场'&&state.pendingAsk){const ask=state.pendingAsk;state.pendingAsk='';pickAsk(ask)}
  state.page=1
  document.body.classList.remove('mobile')
  render()
@@ -122,9 +124,11 @@ function claim(id){
 }
 // —— 角色权限（软权限 · 本机演示）：管理员全部；运营不可删除 / 授权 / 财务核销；只读仅可查看与导航 ——
 const roleOf=id=>(members.find(m=>m.id===(id||state.user))||members[0]).role||'只读'
-const RO_ACTS=new Set(['adApi','adRule','adDetail','adRoaDetail','adScope','adScopeReset','adClearF','adQClr','adShopGo','adTab','adOptimize','adPage','adPageSize','adSort','api','catClose','catL1','catL2','catOpen','catPick','clearFilter','clearFilters','clearPick','clearTplFilter','detail','draftHistory','draftSource','fCatL1','fCatL2','fCatOpen','fCatPick','fieldPerm','filter','finApi','finApiTab','finDownload','finExport','finGoShop','finGoStatus','finOrderDetail','finPage','finPayoutDetail','finReconSt','finStPreview','finWt','finWtPage','gTab','globalView','goPublishRecords','history','inOnline','logs','more','next','prev','page','scView','siDetail','siTab','taskDetail','tplPreview','tplCalc','tplBack','tplEditCancel','view','viewGlobalTab','viewShopItem','mktStratView','mktCampDetail','mktCampOffers','mktRegDetail','mktGoPending','mktGoTool','mktView','mktPage','mktGdView','mktStatPick','mktNewAny','mktNewPick','mediaTab','mediaOpen','mediaBack','draftCancel','batchClose','batchExport','attrMs','toggleSku','formStepNext','formStepPrev','owMore','siMore','gMore','dMore','draftMore','tkChart','profitBreak'])
+const RO_ACTS=new Set(['adApi','adRule','adDetail','adRoaDetail','adScope','adScopeReset','adClearF','adQClr','adShopGo','adTab','adOptimize','adPage','adPageSize','adSort','api','catClose','catL1','catL2','catOpen','catPick','clearFilter','clearFilters','clearPick','clearTplFilter','creGo','detail','draftHistory','draftSource','fCatL1','fCatL2','fCatOpen','fCatPick','fieldPerm','filter','finApi','finApiTab','finDownload','finExport','finGoShop','finGoStatus','finOrderDetail','finPage','finPayPage','finPayoutDetail','finReconPage','finReconSelAll','finReconSt','finStPreview','finWt','finWtPage','gTab','globalView','goPublishRecords','history','inOnline','logs','more','next','prev','page','scView','siDetail','siTab','taskDetail','tplPreview','tplCalc','tplBack','tplEditCancel','view','viewGlobalTab','viewShopItem','mktStratView','mktCampDetail','mktCampOffers','mktRegDetail','mktGoPending','mktGoTool','mktView','mktPage','mktGdView','mktStatPick','mktNewAny','mktNewPick','mediaTab','mediaOpen','mediaBack','draftCancel','batchClose','batchExport','attrMs','toggleSku','formStepNext','formStepPrev','owMore','siMore','gMore','dMore','draftMore','tkChart','profitBreak','todoPage','schedPage','queuePage','rankPage','layout','week','channel','sort','nav','expand','mtab','mpage','mview','aiOut','aiKwOk','aiMode'])
 const RO_OPS=new Set(['inspect','info','rules','all','jobs','adPlan','adOpt','prodDrill','prodOnline'])
-const RO_AMS=new Set(['all','api','back','campaignOrders','cancel','chart','day','detail','dim','drill','export','go','history','ledger','next','order','page','pending','poll','prev','profile','receipt','reset','scope','search','size','source','statement','tasks','trend','whole','ametric','asort'])
+const RO_AMS=new Set(['api','back','campaignOrders','cancel','chart','day','detail','dim','drill','export','go','history','ledger','next','order','page','pending','pickShop','prev','profile','receipt','reset','scope','search','size','source','statement','tasks','trend','whole','ametric','asort'])
+// 订单模块按钮统一 data-act="ord"，按 data-key 区分读写：详情 / 翻页 / 筛选 / 导出 / 总览分页切换属于只读可用的查看动作
+const ORD_RO=/^(detail|prev|next|filter|reset|metric|jump|definitions|shop|logs|api|ordPg|ordExport|csv|rankPg|rankDim|clearPick)(:|$)/
 const MUT_TEXT=/新建|创建|新增|添加|保存|发布|编辑|修改|删除|移除|提交|确认|撤回|取消|结束|停用|启用|上架|下架|改价|调价|批量|上传|生成|套用|转交|认领|接管|修复|重发|重试|同步|申请|报名|议价|报价|核销|提现|充值|授权|断开|转让|设为|置顶|完成|处理|跟进|指派|邀请|复制|重置|清空|刷新|重算|换绑|设为主图|开通|暂停|恢复|续投|优化|下线|上线|开始|存为|接入|加入|收藏/
 const OPS_MUT=/(Delete|Remove|^finRecon)/, OPS_MUT_TXT=/删除|移除|核销/
 document.addEventListener('click',e=>{
@@ -137,8 +141,8 @@ document.addEventListener('click',e=>{
  if(role==='运营'){
   if(d.auth!==undefined||OPS_MUT.test(act)||OPS_MUT_TXT.test(label)||(act==='siBatchDo'&&/删除/.test(label))||d.action==='reset'||act==='wsReset'||act==='wsResetDo')msg='当前角色（运营）无权执行删除 / 店铺授权 / 财务核销 / 重置演示数据操作'
  }else{
-  const viewOnly=RO_ACTS.has(act)||!!d.adview||(d.op&&(Object.hasOwn(ops,d.op)||RO_OPS.has(d.op)))||d.days||d.metric||d.go||d.group||['toggle','search','close'].includes(d.action)||(d.ams&&RO_AMS.has(d.ams))||d.tab!==undefined
-  if(!viewOnly||d.confirm||d.add||d.box||d.library||d.auth!==undefined||(MUT_TEXT.test(label)&&d.tab===undefined&&!RO_ACTS.has(act)&&!(d.ams&&RO_AMS.has(d.ams))))msg='当前角色（只读）仅可查看与导出，写操作已被拦截'
+  const viewOnly=RO_ACTS.has(act)||(act==='ord'&&ORD_RO.test(d.key||''))||!!d.adview||(d.op&&(Object.hasOwn(ops,d.op)||RO_OPS.has(d.op)))||d.days||d.metric||d.go||d.group||['toggle','search','close'].includes(d.action)||(d.ams&&RO_AMS.has(d.ams))||d.tab!==undefined
+  if(!viewOnly||d.confirm||d.mat||d.matdel||d.matdo||d.matnew||d.pick||d.ovask||d.auth!==undefined||(MUT_TEXT.test(label)&&d.tab===undefined&&!RO_ACTS.has(act)&&!(act==='ord'&&ORD_RO.test(d.key||''))&&!(d.ams&&RO_AMS.has(d.ams))))msg='当前角色（只读）仅可查看与导出，写操作已被拦截'
  }
  if(msg){e.preventDefault();e.stopPropagation();notify(msg+(label?'：'+label.split(/\s+/)[0]:''))}
 },true)
@@ -147,6 +151,7 @@ document.addEventListener('click',e=>{
  const button=e.target.closest('button')
  if(!button)return
  const d=button.dataset
+ if(d.act==='creGo'){state.creKw=((document.getElementById('creKw')||{}).value||'').trim();return render()}
  if(d.act)return action(d)
  if(d.op)return handleOps(d)
  if(d.go)return go(d.go)
@@ -209,18 +214,40 @@ document.addEventListener('click',e=>{
    notify('草稿已更新：新建 '+created+' 份，追加 '+added+' 个店铺'+(skipped?'，跳过同站点重复 '+skipped+' 个':''))
    return go('商品管理/采集箱')
  }
- if(d.brief){
-   const p=products[d.brief]
-   return modal('素材简报 · 本地模板',`<p>${p.name} · ${p.category}</p><p>主图：居中展示商品全貌，使用浅色背景。<br>细节图：展示实际材质与结构。<br>场景图：展示使用方式，避免添加未经核实的功能。</p>`)
+ if(d.ask!==undefined){const ta=document.getElementById('pkInput');if(ta){ta.value=d.ask;ta.focus()}return}
+ if(d.ovask){state.pendingAsk=d.ovask;return go('公共/选品市场')}
+ if(d.pick){
+  if(d.pick==='clear'){db.pickAi={msgs:[]};save();return render()}
+  if(d.pick==='send'){
+   const ta=document.getElementById('pkInput'),text=((ta&&ta.value)||'').trim()
+   if(!text){notify('先说说你想选什么品，例如：马来站 降噪耳机 采购价 ≤ ¥70');return}
+   pickAsk(text);return render()
+  }
  }
- if(d.add){
-   if(db.box.includes(+d.add))return go('公共/产品采集')
-   db.box.push(+d.add);save();notify('已加入公共采集箱')
+ if(d.mat){
+  const [pi,src]=String(d.mat).split(':'),p=products[+pi]
+  if(!p)return
+  if(matAdd(+pi,src,d.note||''))notify('已加入素材库（来源：'+src+'）')
+  else notify('该货源已在素材库中')
+  return render()
  }
- for(const key of ['box','library','auth']){
-   if(!d[key])continue
-   const list=db[key==='auth'?'disabled':key],at=list.indexOf(+d[key])
-   if(at<0)list.push(+d[key])
+ if(d.matdel){
+  const pi=+d.matdel,p=products[pi]
+  db.materials=(db.materials||[]).filter(m=>m.pi!==pi);save()
+  if(p)log(-1,'从素材库移除 · '+p.name)
+  notify('已从素材库移除');return render()
+ }
+ if(d.matnew)return matNewModal()
+ if(d.matdo){
+  const pi=+document.getElementById('matProd').value,note=(document.getElementById('matNote').value||'').trim()
+  matAdd(pi,'采集',note||'货源页模拟采集')
+  dialog.close();notify('已采集并进入素材库');return render()
+ }
+ if(d.matmake){state.crePi=+d.matmake;state.tab='';state.creSite='';state.creKw='';return go('公共/素材创作')}
+ if(d.crsel){state.crePi=+d.crsel;return render()}
+ if(d.auth!==undefined){
+   const list=db.disabled,at=list.indexOf(+d.auth)
+   if(at<0)list.push(+d.auth)
    else list.splice(at,1)
    save();notify('已更新本地演示数据')
  }
@@ -273,6 +300,7 @@ document.addEventListener('change',e=>{
  if(sp){if(e.target.checked)siPicked.add(sp);else siPicked.delete(sp);return render()}
  const fkey=e.target.dataset.filter
  if(fkey){state[fkey]=e.target.value;state.page=1;return render()}
+ if(e.target.dataset.cresite!==undefined){state.creSite=e.target.value;return render()}
  if(e.target.dataset.q!==undefined){const v=e.target.value;if(state.q===v)return;state.q=v;state.page=1;state._qFocus=true;return render()}
  const key=e.target.dataset.scope
  if(!key)return
@@ -315,7 +343,12 @@ function handleUpload(files){
  })
 }
 document.addEventListener('input',e=>{const c=e.target.dataset.count;if(!c)return;const t=dialog.querySelector('[data-cnt="'+c+'"]');if(t)t.textContent=e.target.value.length})
-document.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.classList||!e.target.classList.contains('tierOptInput'))return;e.preventDefault();const b=e.target.parentElement&&e.target.parentElement.querySelector('.valAdd');if(b)b.click()})
+document.addEventListener('keydown',e=>{
+ if(e.target.classList&&e.target.classList.contains('tierOptInput')&&e.key==='Enter'){e.preventDefault();const b=e.target.parentElement&&e.target.parentElement.querySelector('.valAdd');if(b)b.click()}
+ // 选品对话 / 素材创作：回车提交（Shift+Enter 换行）
+ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.target.id==='pkInput'){e.preventDefault();const b=document.querySelector('[data-pick="send"]');if(b)b.click()}
+ if(e.key==='Enter'&&!e.isComposing&&e.target.id==='creKw'){e.preventDefault();const b=document.querySelector('[data-act="creGo"]');if(b)b.click()}
+})
 document.addEventListener('keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();search()}
  if(e.key==='Escape')document.body.classList.remove('mobile')

@@ -932,8 +932,12 @@ document.addEventListener('input',e=>{
  if(e.target.id==='stSkuQ'){stSkuQ=e.target.value;return mktStratSkuRefresh()}
  if(e.target.closest&&e.target.closest('dialog')&&/^st(Disc|Margin|Cap|Ratio|Limit)$/.test(e.target.id||''))mktStratPreview()
 })
-// 成本底价：取全球商品对应 SKU 的采购成本（CNY）按站点汇率折算，再按最低毛利率反推底价
+// 成本底价：优先取在线商品已绑定的真实 SKU 成本（本店填写 / 继承全球商品站点成本，见 siCostInfo），未绑定再回退草稿 / 选品库采购成本；按站点汇率折算，再按最低毛利率反推底价
 function mktItemCostCny(si){
+ if(typeof siCostInfo==='function'){
+  const real=(si.models||[]).map(m=>siCostInfo(si,m).cost).filter(v=>v>0)
+  if(real.length)return Math.min(...real)
+ }
  const gs=(db.drafts||[]).filter(d=>d.type==='global')
  const g=(si.globalItemId&&gs.find(d=>d.globalItemId===si.globalItemId))||gs.find(d=>d.sourceProduct===si.sourceProduct)
  if(g){

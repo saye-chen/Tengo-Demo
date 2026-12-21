@@ -286,6 +286,7 @@ function finOverviewPage(){
  </article>`
  const stats=`<div class="stats finStats">
   ${finStat('成交额',money(a.sales),finCmp(a.sales,b.sales))}
+  ${finStat('订单结算金额',money(a.net),'<small>占成交额 '+pct(a.sales?a.net/a.sales:0)+'</small>'+finCmp(a.net,b.net))}
   ${finStat('退款扣减',money(a.refundCost),'<small>退款率 '+pct(a.refundRate)+'</small>'+finCmp(a.refundCost,b.refundCost,false))}
   ${finStat('平台费用',money(a.fees),'<small>占成交额 '+pct(a.sales?a.fees/a.sales:0)+' · 佣金 '+money(a.commission)+'</small>'+finCmp(a.fees,b.fees,false))}
   ${finStat('物流费',money(a.shipping),'<small>占成交额 '+pct(a.sales?a.shipping/a.sales:0)+'</small>'+finCmp(a.shipping,b.shipping,false))}
@@ -390,11 +391,15 @@ function finPayoutTab(){
   ${finStat('含调整批次',batches.filter(p=>p.diffLocal).length+' 笔','<small>offline_adjustment_list 或未解释差额</small>')}
   ${finStat('待核查',pend+' 笔',pend?'<small><em class="negative">存在未核销差异</em></small>':'<small>全部已核销或一致</small>')}
  </div>`
- const rows=batches.map(p=>{
-  const s=stores[p.shop],adj=p.adjustments
-  return [`<b class="finSn">${p.id}</b>`,storeLabel(s),p.time,finCur(p.bookLocal,p.fromCurrency),finCur(p.payoutAmount,'USD'),`<span class="finMuted">${p.exchangeRate}</span>`,p.orders.length+' 单',adj.length?`${adj.length} 笔 · <span class="${adj.reduce((n,a)=>n+a.adj,0)<0?'negative':''}">${finCur(adj.reduce((n,a)=>n+a.adj,0),p.fromCurrency)}</span>`:(p.unexplained?'<span class="negative">未解释差额</span>':'—'),`${finReconPill(p)}<div class="hintTxt">${p.payService} · ${p.payeeId}</div>`,`<button class="finBtn" data-act="finPayoutDetail" data-key="${p.id}">查看拨款单</button>`]
+ const per=state.finPer||12,pages=Math.max(1,Math.ceil(batches.length/per)),pg=Math.min(Math.max(1,state.finPayoutPage||1),pages)
+ const pageRows=batches.slice((pg-1)*per,pg*per)
+ const rows=pageRows.map(p=>{
+  const s=stores[p.shop],adj=p.adjustments,adjSum=adj.reduce((n,a)=>n+a.adj,0)
+  return [`<b class="finSn">${p.id}</b>`,`${storeLabel(s)}<div class="hintTxt">${p.payService} · ${p.payeeId}</div>`,p.time,`<b>${finCur(p.payoutAmount,'USD')}</b><div class="hintTxt">${finCur(p.bookLocal,p.fromCurrency)} · 汇率 ${p.exchangeRate}</div>`,p.orders.length+' 单',adj.length?`${adj.length} 笔 · <span class="${adjSum<0?'negative':''}">${finCur(adjSum,p.fromCurrency)}</span>`:(p.unexplained?'<span class="negative">未解释差额</span>':'—'),finReconPill(p),`<button class="finBtn" data-act="finPayoutDetail" data-key="${p.id}">查看拨款单</button>`]
  })
- const table=finCard(batches.length?finTable(['拨款单号','店铺','打款时间','原币结算 from_amount','打款金额 payout_amount','汇率','订单数','线下调整','状态','操作'],rows,'finScroll',batches.map(p=>`data-finrow="payout" data-finkey="${p.id}"`))+`<p class="hintTxt">打款金额按 payout_currency=USD 演示；from_amount / exchange_rate / pay_service / payee_id 对应 payout_info 字段。点击「查看拨款单」查看 escrow_list 与 offline_adjustment_list。</p>`:empty('近周期内没有已放款的拨款批次（订单完成后约 7 天进入拨款批次）'))
+ const table=finCard(batches.length?finTable(['拨款单号','店铺 / 收款账户','打款时间','打款金额 payout_amount','订单数','线下调整','状态','操作'],rows,'finScroll',pageRows.map(p=>`data-finrow="payout" data-finkey="${p.id}"`))
+  +finPager(pg,pages,batches.length,'finPayPage',per)
+  +`<p class="hintTxt">打款金额按 payout_currency=USD 演示，下方小字为原币结算 from_amount 与 exchange_rate；pay_service / payee_id 对应 payout_info 字段。点击行或「查看拨款单」查看 escrow_list 与 offline_adjustment_list。</p>`:empty('近周期内没有已放款的拨款批次（订单完成后约 7 天进入拨款批次）'))
  return banner+stats+table
 }
 function finWalletTab(){
@@ -458,16 +463,18 @@ function finReconPage(){
   ${finStat('差异合计',money(diffCNY),counts.pending?'<small><em class="negative">待核查 '+counts.pending+' 笔</em></small>':'<small>全部已核销或一致</small>')}
  </div>`
  const segBtns=[['','全部 '+all.length],['pending','待核查 '+counts.pending],['done','已核销 '+counts.done],['ok','一致 '+counts.ok]].map(([k,l])=>`<button data-act="finReconSt" data-key="${k}" class="${st===k?'active':''}">${l}</button>`).join('')
+ const per=state.finPer||12,pages=Math.max(1,Math.ceil(list.length/per)),pg=Math.min(Math.max(1,state.finReconPage||1),pages)
+ const pageRows=list.slice((pg-1)*per,pg*per)
  const sel=state.finSel||{},pendAll=all.filter(p=>cat(p)==='pending'),selIds=pendAll.filter(p=>sel[p.id]).map(p=>p.id),allSel=pendAll.length>0&&selIds.length===pendAll.length
- const rows=list.map(p=>{
+ const rows=pageRows.map(p=>{
   const reason=p.adjustments.length?p.adjustments.map(a=>a.module).join('、'):(p.unexplained?'未解释差额':'—')
   const rc=cat(p),rec=db.finance?.recon?.[p.id]
   const ck=rc==='pending'?`<label class="finCk" title="勾选后可批量核销"><input type="checkbox" data-finsel="${p.id}" ${sel[p.id]?'checked':''} aria-label="勾选 ${p.id}"></label>`:''
   const pill=finReconPill(p)+(rc==='done'&&rec?`<div class="hintTxt">核销：${esc(userName(rec.by))} · ${esc(rec.time)}</div>`:'')
   const ops=`<div class="finOps"><button class="finBtn" data-act="finPayoutDetail" data-key="${p.id}">差异明细</button>`+(rc==='pending'?`<button class="finBtn finBtnP" data-act="finReconMark" data-key="${p.id}">核销</button>`:rc==='done'?`<button class="finBtn" data-act="finReconUndo" data-key="${p.id}">撤销</button>`:'')+'</div>'
-  return [ck,`<b class="finSn">${p.id}</b>`,storeLabel(stores[p.shop]),p.date,`<span class="finMuted">${p.fromCurrency}</span>`,finCur(p.fromAmountLocal,p.fromCurrency),finCur(p.bookLocal,p.fromCurrency),`<b class="${p.diffLocal<0?'negative':p.diffLocal>0?'finIn':''}">${p.diffLocal?finCur(p.diffLocal,p.fromCurrency):'—'}</b>${p.diffLocal?`<div class="hintTxt">≈ ${money(p.diffCNY)}</div>`:''}`,`<div class="finWrw">${esc(reason)}</div>`,pill,ops]
+  return [ck,`<b class="finSn">${p.id}</b>`,storeLabel(stores[p.shop]),p.date,finCur(p.fromAmountLocal,p.fromCurrency),finCur(p.bookLocal,p.fromCurrency),`<b class="${p.diffLocal<0?'negative':p.diffLocal>0?'finIn':''}">${p.diffLocal?finCur(p.diffLocal,p.fromCurrency):'—'}</b>${p.diffLocal?`<div class="hintTxt">≈ ${money(p.diffCNY)}</div>`:''}`,`<div class="finWrw">${esc(reason)}</div>`,pill,ops]
  })
- const table=finCard(finTable(['','对账单号','店铺','打款日期','原币','账单金额','账面应结算','差异','差异原因','状态','操作'],rows,'finScroll',list.map(p=>`data-finrow="payout" data-finkey="${p.id}"`))+`<p class="hintTxt">${locals.length?'本土店（'+locals.map(s=>s.name).join('、')+'）走钱包流水，不进入拨款对账。':'当前范围不含本土店。'} 对账口径：差异 = 账单金额 − 账面应结算；核销只写本机记录（操作人 / 时间）并记操作日志，可撤销。</p>`)
+ const table=finCard(list.length?finTable(['','对账单号','店铺','打款日期','账单金额','账面应结算','差异','差异原因','状态','操作'],rows,'finScroll',pageRows.map(p=>`data-finrow="payout" data-finkey="${p.id}"`))+finPager(pg,pages,list.length,'finReconPage',per)+`<p class="hintTxt">${locals.length?'本土店（'+locals.map(s=>s.name).join('、')+'）走钱包流水，不进入拨款对账。':'当前范围不含本土店。'} 对账口径：差异 = 账单金额 − 账面应结算；核销只写本机记录（操作人 / 时间）并记操作日志，可撤销。</p>`:empty('当前筛选条件下没有对账单'))
  // 收入报表
  const stmts=db.finance?.statements||[]
  const sRows=stmts.map(x=>[`<b class="finSn">${x.id}</b>`,esc(x.name),esc(x.kind==='report'?'Income Report · 按放款时间':'Income Statement · '+(x.kind==='weekly'?'周报':'月报')),esc(x.range),x.createdAt,x.status==='READY'?'<span class="finPill p-green">已生成</span>':'<span class="finPill p-amber">生成中…</span>',x.status==='READY'?`<button class="finBtn" data-act="finStPreview" data-key="${x.id}">预览</button><button class="finBtn" data-act="finDownload" data-key="${x.id}">下载 CSV</button>`:'—'])
@@ -478,7 +485,7 @@ function finReconPage(){
    <small class="hintTxt">generate_income_statement / get_income_statement · generate_income_report / get_income_report —— 异步生成后凭 ID 取文件链接（Demo 1.2s 后变为已生成）</small>
   </div>`+(stmts.length?finTable(['报表编号','报表名称','类型 / 接口','覆盖范围','生成时间','状态','操作'],sRows):'<p class="hintTxt">还没有生成过报表。点击上方按钮生成，常用于财务归档 / 代账 / 税务核对。</p>'))
  const batchBtns=pendAll.length?`<button class="finBtn finBtnP" data-act="finReconBatch" ${selIds.length?'':'disabled'}>批量核销${selIds.length?'（'+selIds.length+'）':''}</button><button class="finBtn" data-act="finReconSelAll" ${(!st||st==='pending')?'':'disabled'}>${allSel?'取消全选':'全选待核查'}</button>`:''
- return header+banner+stats+`<div class="filters finFilters"><div class="segment finSeg">${segBtns}</div>${batchBtns}<span class="scope">当前显示 ${list.length} / ${all.length} 笔</span></div>`+table+reportSec
+ return header+banner+stats+`<div class="filters finFilters"><div class="segment finSeg">${segBtns}</div>${batchBtns}<span class="scope">筛选 ${list.length} / ${all.length} 笔</span></div>`+table+reportSec
 }
 
 // ================= ⑤ 利润分析 =================
@@ -492,7 +499,7 @@ function finProfitPage(){
  const adjDone=batches.filter(p=>finReconCat(p)!=='pending').reduce((n,p)=>n+p.diffCNY,0)
  const real=a.profit+adjDone
  const header=title('利润分析',`近 ${days} 天 · ${shops.length} 家店铺 · CNY · 预估利润 = 成交额 − 退款 − 平台费用 − 物流费 − 采购成本 − 广告花费；调整后利润 = 预估利润 + 已核销账单差异`,finToolsHtml('profit:'+tab,'导出'+tab))+strip('店铺利润 市场利润 商品利润 费用结构',tab)
- const stats=`<div class="stats finStats">
+ const stats=`<div class="stats finStats finStats3">
   ${finStat('成交额',money(a.sales),finCmp(a.sales,b.sales))}
   ${finStat('订单结算金额',money(a.net),'<small>占成交额 '+pct(a.sales?a.net/a.sales:0)+'</small>'+finCmp(a.net,b.net))}
   ${finStat('预估利润',money(a.profit),'<small>利润率 '+pct(a.margin)+'</small>'+finCmp(a.profit,b.profit))}
@@ -504,11 +511,11 @@ function finProfitPage(){
  if(tab==='店铺利润'){
   const wf=finWaterfall([{label:'成交额',v:a.sales,type:'total'},{label:'退款扣减',v:-a.refundCost,type:'neg'},{label:'平台费用',v:-a.fees,type:'neg'},{label:'物流费',v:-a.shipping,type:'neg'},{label:'订单结算金额',v:a.net,type:'sub'},{label:'采购成本',v:-a.goods,type:'neg'},{label:'广告花费',v:-a.ads,type:'neg'},{label:'预估利润',v:a.profit,type:'total'}])
   body=section('利润形成 · 从成交额到预估利润',wf,'<small>未含账单差异；差异在「结算对账」核销后计入调整后利润</small>')
-   +finCard(`<div class="between"><h3>店铺利润 <small>按预估利润排序</small></h3>${link('财务管理/结算对账','对账核销 →')}</div>`+finTable(['店铺','市场','成交额','退款','平台费用','物流费','订单结算金额','采购成本','广告花费','预估利润','利润率','环比','账单调整','调整后利润'],shops.map(s=>{
+   +finCard(`<div class="between"><h3>店铺利润 <small>按预估利润排序</small></h3>${link('财务管理/结算对账','对账核销 →')}</div>`+finTable(['店铺','市场','成交额','订单结算金额','采购成本','广告花费','预估利润','利润率','环比','账单调整','调整后利润'],shops.map(s=>{
     const rep=report([s]),bs=batches.filter(p=>p.shop===s.i)
     const done=bs.filter(p=>finReconCat(p)!=='pending').reduce((n,p)=>n+p.diffCNY,0),pend=bs.filter(p=>finReconCat(p)==='pending').length
     return {s,r:rep.now,pr:rep.prev,done,pend}
-   }).sort((x,y)=>y.r.profit-x.r.profit).map(({s,r,pr,done,pend})=>[storeLabel(s),s.market,money(r.sales),money(r.refundCost),money(r.fees),money(r.shipping),money(r.net),money(r.goods),money(r.ads),`<b>${money(r.profit)}</b>`,pct(r.margin),finCmp(r.profit,pr.profit),pend?`<span class="finPill p-red">待核销 ${pend}</span>`:(done?money(done):'—'),`<b>${money(r.profit+done)}</b>`]),'finScroll')+`<p class="hintTxt">利润率 = 预估利润 ÷ 成交额；账单调整为已核销的账单差异（CNY），待核销差异未计入调整后利润。</p>`)
+   }).sort((x,y)=>y.r.profit-x.r.profit).map(({s,r,pr,done,pend})=>[storeLabel(s),s.market,money(r.sales),money(r.net),money(r.goods),money(r.ads),`<b>${money(r.profit)}</b>`,pct(r.margin),finCmp(r.profit,pr.profit),pend?`<span class="finPill p-red">待核销 ${pend}</span>`:(done?money(done):'—'),`<b>${money(r.profit+done)}</b>`]),'finScroll')+`<p class="hintTxt">利润率 = 预估利润 ÷ 成交额；账单调整为已核销的账单差异（CNY），待核销差异未计入调整后利润。</p>`)
  }
  if(tab==='市场利润'){
   const markets=[...new Set(shops.map(s=>s.market))]
@@ -736,7 +743,7 @@ function finReconBatch(){
  if(!list.length)return notify('请先勾选待核查的拨款单')
  const fin=db.finance=db.finance||seedFinance()
  list.forEach(p=>{fin.recon[p.id]={by:state.user,time:nowStr()};log(p.shop,'核销账单差异 · '+p.id+' · 差异 '+finCur(p.diffLocal,p.fromCurrency)+'（≈'+money(p.diffCNY)+'）')})
- state.finSel={}
+ state.finSel={};state.finReconPage=1
  save();render()
  notify('已批量核销 '+list.length+' 笔（本地记录，已写入操作日志）')
 }
@@ -869,9 +876,11 @@ function finAction(d){
  if(act==='finGoStatus'){state.finSt=key||'';state.finQ='';state.finPage=1;go('财务管理/收入明细');return}
  if(act==='finStatus'){state.finSt=key;state.finPage=1;return render()}
  if(act==='finPage'){state.finPage=+key||1;return render()}
+ if(act==='finPayPage'){state.finPayoutPage=+key||1;return render()}
+ if(act==='finReconPage'){state.finReconPage=+key||1;return render()}
  if(act==='finWt'){state.finWt=key;state.finWtPage=1;return render()}
  if(act==='finWtPage'){state.finWtPage=+key||1;return render()}
- if(act==='finReconSt'){state.finReconSt=key;state.finSel={};return render()}
+ if(act==='finReconSt'){state.finReconSt=key;state.finSel={};state.finReconPage=1;return render()}
  if(act==='finReconUndo')return finReconUndo(key)
  if(act==='finReconBatch')return finReconBatch()
  if(act==='finReconSelAll')return finReconSelAll()
@@ -911,7 +920,7 @@ document.addEventListener('change',e=>{
  const t=e.target
  if(!t||!t.matches)return
  if(t.matches('input[data-finsel]')){state.finSel=state.finSel||{};if(t.checked)state.finSel[t.dataset.finsel]=true;else delete state.finSel[t.dataset.finsel];render();return}
- if(t.matches('select[data-finper]')){state.finPer=+t.value||12;state.finPage=1;state.finWtPage=1;render()}
+ if(t.matches('select[data-finper]')){state.finPer=+t.value||12;state.finPage=1;state.finWtPage=1;state.finPayoutPage=1;state.finReconPage=1;render()}
 })
 document.addEventListener('compositionstart',e=>{if(e.target.matches&&e.target.matches('input[data-finq]'))finComposing=true})
 document.addEventListener('compositionend',e=>{if(!e.target.matches||!e.target.matches('input[data-finq]'))return;finComposing=false;clearTimeout(finQTimer);finQTimer=setTimeout(()=>finSetQ(e.target.value),60)})

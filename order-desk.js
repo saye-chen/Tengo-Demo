@@ -1,5 +1,5 @@
 // 报表按支付日汇总，实时待办使用近三日订单快照，二者不混算。
-let ordMetric='paid',ordJump=null
+let ordMetric='paid',ordJump=null,ordRankPg=1,ordRankDim='shop',ordRankScope=''
 const ordMetrics={paid:'支付订单',sales:'成交金额',aov:'客单价',rate:'支付率',refundRate:'退款率'}
 const ordKpi=(k,value)=>['rate','refundRate'].includes(k)?value.toFixed(1)+'%':['aov','sales'].includes(k)?money(value):number(value)
 function ordAggregate(data){
@@ -39,14 +39,35 @@ function ordOverview(){
   const diff=pct?Math.abs(delta).toFixed(1)+' 个百分点':b[k]?(100*Math.abs(delta)/b[k]).toFixed(1)+'%':'—'
   return ordBtn(`<span>${name}</span><strong>${ordKpi(k,a[k])}</strong><small>较上期 <em class="${!delta?'':(delta>0)!==(k==='refundRate')?'good':'bad'}">${delta>0?'↑':delta<0?'↓':''} ${diff}</em></small>`,'metric:'+k,k===ordMetric?'chosen':'')
  }).join('')
+ // 店铺表现：按当前指标降序分页；可切「按站点」把 10 家店收成 5 个站点汇总。口径与联盟营销店铺表现排行一致（5/10/20，默认 5）。
  const shops=ss.map(s=>({s,...ordAggregate(dates.map(t=>dayData(s,t)))})).sort((x,y)=>y[ordMetric]-x[ordMetric])
+ const sites=[...new Set(ss.map(s=>s.code))].map(code=>{
+  const list=ss.filter(s=>s.code===code)
+  const agg=ordAggregate(dates.map(t=>list.reduce((o,s)=>{const d=dayData(s,t);return {paid:o.paid+d.paid,sales:o.sales+d.sales,placed:o.placed+d.placed,refunds:o.refunds+d.refunds}},{paid:0,sales:0,placed:0,refunds:0})))
+  return {key:code,label:(list[0].market||code)+' · '+code,sub:list.length+' 家店铺',...agg}
+ }).sort((x,y)=>y[ordMetric]-x[ordMetric])
+ const rankList=ordRankDim==='site'?sites:shops.map(r=>({key:r.s.i,label:storeLabel(r.s),sub:r.s.code+' · '+r.s.type,...r}))
+ const rankScope=ss.map(s=>s.i).join(',')+'|'+days+'|'+ordRankDim
+ if(ordRankScope!==rankScope){ordRankScope=rankScope;ordRankPg=1}
+ const rankPages=Math.max(1,Math.ceil(rankList.length/ordRankSize));ordRankPg=Math.min(Math.max(1,ordRankPg),rankPages)
+ const rankFrom=(ordRankPg-1)*ordRankSize,rankVis=rankList.slice(rankFrom,rankFrom+ordRankSize)
+ const rankHead=['#',ordRankDim==='site'?'站点':'店铺','支付订单','成交金额','客单价','支付率','退款率']
+ const rankRows=rankVis.map((r,i)=>[`<span class="odRankNo${rankFrom+i===0?' top':''}">${rankFrom+i+1}</span>`,
+  ordRankDim==='site'?`<b>${esc(r.label)}</b><small>${r.sub}</small>`:ordBtn(r.label,'shop:'+r.key)+`<small>${r.sub}</small>`,
+  ...Object.keys(ordMetrics).map(k=>`<div class="${k===ordMetric?'odBar':''}" style="--share:${100*r[k]/(rankList[0][k]||1)}%">${ordKpi(k,r[k])}</div>`)])
+ const rankPager=rankPages>1?`<div class="ordFoot odRankFoot"><span class="ordSnap">第 ${rankFrom+1}–${rankFrom+rankVis.length} ${ordRankDim==='site'?'个站点':'家店铺'} / 共 ${rankList.length} ${ordRankDim==='site'?'个站点':'家'} · 按${ordMetrics[ordMetric]}降序</span>
+ <div class="ordPager">${ordPgBtn('上一页','rankPg:'+(ordRankPg-1),ordRankPg<=1)}${ordPageNums(ordRankPg,rankPages).map(p=>p==='…'?'<i class="ordDots">…</i>':p===ordRankPg?`<span class="ordPgOn" aria-current="page">${p}</span>`:ordPgBtn(p,'rankPg:'+p)).join('')}${ordPgBtn('下一页','rankPg:'+(ordRankPg+1),ordRankPg>=rankPages)}</div>
+ <select class="ordSel" aria-label="每页显示数量" data-ordsel="ranksize">${ordRankSizes.map(n=>`<option value="${n}" ${ordRankSize===n?'selected':''}>每页 ${n} ${ordRankDim==='site'?'个站点':'家'}</option>`).join('')}</select></div>`:
+ `<div class="ordFoot odRankFoot"><span class="ordSnap">共 ${rankList.length} ${ordRankDim==='site'?'个站点':'家店铺'} · 按${ordMetrics[ordMetric]}降序</span><select class="ordSel" aria-label="每页显示数量" data-ordsel="ranksize">${ordRankSizes.map(n=>`<option value="${n}" ${ordRankSize===n?'selected':''}>每页 ${n} ${ordRankDim==='site'?'个站点':'家'}</option>`).join('')}</select></div>`
  return title('订单总览',day(1-days)+' – '+day(0)+' · 与前 '+days+' 天对比',`<div class="odHead">${ordBtn('指标说明','definitions')+link('订单管理/我的订单','查看订单 '+icon('ArrowRight',15),'primary')}</div>`)+
  `<section class="odOverview"><article class="card odMetrics">${metrics}</article><div class="odGrid"><article class="card"><div class="between"><h3>${ordMetrics[ordMetric]}趋势</h3><div class="odLegend">本期 <span>上期</span></div></div>${ordTrend(now,prev)}<div class="odCaption">下单 ${number(a.placed)} 单　·　支付 ${number(a.paid)} 单　·　退款 ${number(a.refunds)} 单</div></article>
  <article class="card odTasks"><div class="between"><h3>优先处理</h3><small>近 3 天快照</small></div>${tasks.map(([ic,t,c],i)=>ordBtn(`<i>${icon(ic,16)}</i>${t}<b>${c}</b>${icon('ChevronRight',15)}`,'jump:'+i,'')).join('')}</article></div>
- <article class="card odRank"><div class="between"><h3>店铺表现</h3><small>按${ordMetrics[ordMetric]}降序 · 点击店铺查看明细快照</small></div>${table(['店铺','支付订单','成交金额','客单价','支付率','退款率'],shops.map(r=>[ordBtn(storeLabel(r.s),'shop:'+r.s.i),...Object.keys(ordMetrics).map(k=>`<div class="${k===ordMetric?'odBar':''}" style="--share:${100*r[k]/(shops[0][k]||1)}%">${ordKpi(k,r[k])}</div>`)]))}</article></section>`
+ <article class="card odRank"><div class="between odRankHead"><div><h3>店铺表现</h3><div class="segment"><button class="${ordRankDim==='shop'?'active':''}" data-act="ord" data-key="rankDim:shop">按店铺</button><button class="${ordRankDim==='site'?'active':''}" data-act="ord" data-key="rankDim:site">按站点</button></div></div><small>按${ordMetrics[ordMetric]}降序 · 点击店铺查看明细快照</small></div>${table(rankHead,rankRows)}${rankPager}</article></section>`
 }
 function ordNavigate(act,n){
  if(act==='metric'){ordMetric=n;return render()}
+ if(act==='rankPg'){ordRankPg=Math.max(1,+n||1);return render()}
+ if(act==='rankDim'){ordRankDim=n==='site'?'site':'shop';ordRankPg=1;return render()}
  if(act==='definitions')return modal('订单指标说明','<p>支付订单与成交金额按经营看板的每日模拟数据统计。客单价为成交金额除以支付订单数，支付率为支付订单数除以下单数，退款率为退款单数除以支付订单数。</p><p>上期为紧邻所选区间的等长周期。优先处理与订单列表只含近三日快照，处理结果不改写历史报表。面单与物流按包裹统计，售后按售后单统计。</p>')
  if(act==='shop'){state.shop=stores[n].name;ordJump={filter:''};return go('订单管理/我的订单')}
  const [,,,name,tab,filter]=orderPage.tasks[n]
@@ -57,8 +78,8 @@ const odRoot=o=>o.parent?orders.find(r=>r.number===o.parent):o
 const odOriginal=o=>o.status!=='待发货'?1:ordIndex(odRoot(o))===5?2:ordIndex(odRoot(o))%4===1?3:1
 const odQty=o=>odOriginal(o)-(db.sellerCancel?.[ordSN(o)]?.qty||0)
 const odValue=o=>o.amount*odQty(o)/odOriginal(o)
-// v2.order.cancel_order 仅可在安排出货（ship_order / READY_TO_SHIP）之前调用：全部包裹仍在「待安排出货」才允许取消。
-const odCanCancel=o=>ordStatus(o)==='待发货'&&ordPackages(o).every(x=>shipping.indexOf(stage(x))===0)
+// v2.order.cancel_order 仅可在安排出货（ship_order / READY_TO_SHIP）之前调用：待付款、待发货订单且全部包裹仍在「待安排出货」才允许取消。
+const odCanCancel=o=>['待发货','待付款'].includes(ordStatus(o))&&ordPackages(o).every(x=>shipping.indexOf(stage(x))===0)
 const odError=msg=>{$('#ordError').textContent=msg;$('#ordError').scrollIntoView({block:'nearest'});return false}
 const odSummary=o=>`<div class="odSummary"><i>${icon(products.find(p=>p.name===o.product).icon,22)}</i><div><b>${esc(o.product)} × ${odQty(o)||odOriginal(o)}</b><small>${esc(o.shop.name)} · ${ordSN(o)}</small></div><strong>${money(odQty(o)?odValue(o):o.amount)}</strong></div>`
 function odForm(label,list,html,submit,method=label,destructive=false,api=''){
@@ -107,7 +128,7 @@ function odSellerCancel(o){
  function preview(){
   const reason=$('#odCancelReason').value,stock=reason==='OUT_OF_STOCK',q=stock?Number($('#odUnits').value):qty
   $('#odShortage').hidden=!stock
-  $('#odImpact').textContent=q===qty?'整单关闭后停止出货。已生成的面单请勿使用。':'取消 '+q+' 件，剩余 '+(qty-q)+' 件仍需按时发货。预计保留金额 '+money(o.amount*(qty-q)/odOriginal(o))
+  $('#odImpact').textContent=q===qty?(o.status==='待付款'?'订单仍处于未付款（UNPAID），取消后关闭订单，买家无法继续付款。':'整单关闭后停止出货。已生成的面单请勿使用。'):'取消 '+q+' 件，剩余 '+(qty-q)+' 件仍需按时发货。预计保留金额 '+money(o.amount*(qty-q)/odOriginal(o))
   const p=$('#odPayload')
   if(p)p.textContent=reason?JSON.stringify(odCancelPayload(reason,q),null,2):'请先选择取消原因'
   $('dialog [data-act=apply]').textContent=q===qty?'确认整单取消':'确认取消 '+q+' 件'
@@ -121,10 +142,14 @@ function odDispatch(list){
  const listHtml=groups.map(s=>{
   const items=list.filter(x=>x.shop===s)
   return `<section class="odDispatch"><b>${esc(s.name)} · ${items.length} 件</b><details ${list.length<=3?'open':''}><summary>包裹清单</summary>${items.map(x=>`<small>${ordCode(x)} · ${esc(x.product)} × ${ordPackages(odRoot(x)).length>1?1:odQty(x)}</small>`).join('')}</details>
-  ${i===0?`<label>寄件方式<select id="odMode${s.i}"><option value="dropoff">网点自寄</option>${s.i%2===0?'<option value="pickup">上门揽收</option>':''}${s.i===1||s.i===5?'<option value="non_integrated">非集成物流</option>':''}</select></label><div id="odParam${s.i}"></div>`:''}</section>`
+  ${i===0?`<label>寄件方式<select id="odMode${s.i}"><option value="dropoff">网点自寄（Dropoff）</option>${s.i%2===0?'<option value="pickup">上门揽收（Pickup）</option>':''}${s.i===1||s.i===5?'<option value="non_integrated">非集成物流（Non-integrated）</option>':''}</select></label><div id="odParam${s.i}"></div>`:''}</section>`
  }).join('')
- const extra=[ '',retry?'<div class="odWarning">'+(ordDoc(first)==='FAILED'?'上次生成超时，将重新生成面单。':'查询生成任务，面单就绪后再打印。')+'</div>':odPrint(),'<label>交接地点<select id="odDock"><option>仓库交接区</option><option>承运商网点</option></select></label><label>交接批次<input required id="odBatchNo" maxlength="36" value="H-'+ordCode(first)+'"></label><small>确认实物交接后，包裹进入待扫描状态。</small>','<p>模拟承运商首次扫描，回传后包裹转为运输中。</p>'][i]
- odForm(ordAction(first),list,listHtml+extra,()=>{
+ const extra=[ i===0?'<div class="odFlowTip">Shopee 发货流程：<b>get_shipping_parameter</b> 读取可用寄件方式 → <b>ship_order</b> 安排出货（订单转 PROCESSED，进入「待打印面单」；非集成物流直接进入「待交接」）→ 生成并打印面单 → 交接 / 交寄 → 承运商揽收（SHIPPED）。</div>':'',
+  retry?'<div class="odWarning">'+(ordDoc(first)==='FAILED'?'上次生成超时，将重新生成面单。':'查询生成任务，面单就绪后再打印。')+'</div>':'<div class="odFlowTip">已安排出货：调用 <b>create_shipping_document</b> 生成面单并打印（面单规格与输出方式仅影响本地打印）。</div>'+odPrint(),
+  '<div class="odFlowTip">'+(first&&ordMeta(first).channel==='pickup'?'Pickup：等待快递员按预约时段上门揽收，揽收扫描后订单转 SHIPPED。':first&&ordMeta(first).channel==='non_integrated'?'Non-integrated：把包裹交给承运商并保留交寄凭证，承运商揽收后转 SHIPPED。':'Dropoff：需在出货期限内把包裹送到指定网点扫描，网点揽收后订单转 SHIPPED。')+'</div><label>交接地点<select id="odDock"><option>仓库交接区</option><option>承运商网点</option></select></label><label>交接批次<input required id="odBatchNo" maxlength="36" value="H-'+ordCode(first)+'"></label><small>确认实物交接后，包裹进入待扫描状态（仓库动作，不调用平台接口）。</small>',
+  '<div class="odFlowTip">模拟承运商首次扫描回传（<b>get_tracking_info</b>）：LOGISTICS_REQUEST_CREATED → LOGISTICS_PICKUP_DONE，包裹转为运输中（SHIPPED）。</div>']
+ const tip=extra[i]
+ odForm(ordAction(first),list,(i===0?tip:'')+listHtml+(i===0?'':tip),()=>{
   if(list.some(x=>stage(x)!==step||ordStatus(odRoot(x))!=='待发货'||ordScanned(x)))return odError('包裹状态已变更，请重新选取。')
   const next=retry?step:shipping[i+1]||step
   const tracking=list.map(x=>$('#odTrack'+ordCode(x))?.value.trim()).filter(Boolean)
@@ -147,6 +172,7 @@ function odDispatch(list){
    const result=i===0?m.method:retry?'面单已就绪':i===1?m.print:i===2?m.handoff:'承运商已揽收'
    log(id,ordCode(x)+' · '+esc(result))
    db.steps[x.number]=m.tracking&&i===0?shipping[2]:next
+   ordPicked.delete(x.number)
   }
   if(v.name==='批量发货'){
    state.tab=stage(first);state.page=1
