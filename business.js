@@ -2255,7 +2255,9 @@ function downloadCsv(filename,head,lines){
  try{const blob=new Blob(['\ufeff'+body],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return true}catch(_){return false}
 }
 function action(d){
+ if(d.act==='apiDoc')return apiDocModal(d.key)
  if(d.act==='ord')return orderAction(d.key)
+ if(d.act&&String(d.act).startsWith('shop'))return shopAction(d)
  if(d.act&&String(d.act).startsWith('auto'))return autoAction(d)
  const {act,key}=d
  if(act&&String(act).startsWith('mkt'))return mktAction(d)

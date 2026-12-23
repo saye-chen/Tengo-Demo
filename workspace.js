@@ -530,12 +530,387 @@ function creationPage(){
    </article>
   </div>`
 }
+// ================= 公共 / 平台店铺：跨平台店铺档案与授权统一管理（Temu / TikTok Shop / Shopee） =================
+const SHOP_PLATS=['Temu','TikTok Shop','Shopee'],SHOP_PLAT_CLS={Temu:'temu','TikTok Shop':'tiktok',Shopee:'shopee'},SHOP_PS=[10,20,50,100]
+let shopEditing=''
+function shopFiltered(){
+ const kws=(state.shopQ||'').trim().toLowerCase().split(/\s+/).filter(Boolean)
+ return platformShops().filter(r=>(!state.owner||state.owner===r.owner)&&(!state.market||state.market===r.market)&&(!state.shop||state.shop===r.name)
+  &&(!state.fPSPlat||state.fPSPlat===r.platform)&&(!state.fPSAuth||state.fPSAuth===r.auth)&&(!state.fPSSt||state.fPSSt===r.status)
+  &&(!kws.length||kws.every(k=>[r.name,r.platform,r.owner,r.merchant,r.market,r.code,r.mgr,r.by,r.at].join(' ').toLowerCase().includes(k))))
+}
+function shopPager(total){
+ const ps=SHOP_PS.includes(+state.shopPs)?+state.shopPs:20,pages=Math.max(1,Math.ceil(total/ps)),pg=Math.min(pages,Math.max(1,+state.page||1))
+ state.page=pg
+ const from=total?(pg-1)*ps+1:0,to=Math.min(total,pg*ps),nums=[]
+ for(let i=1;i<=pages;i++){if(pages>7&&i>2&&i<pages-1&&Math.abs(i-pg)>1){if(nums[nums.length-1]!=='…')nums.push('…');continue}nums.push(i)}
+ const b=(label,n,on,dis,tip)=>`<button class="adPgBtn${on?' on':''}"${dis?' disabled':''} data-act="shopPage" data-key="${n}" title="${tip}" aria-label="${tip}">${label}</button>`
+ return {pg,ps,html:`<div class="adPager" role="navigation" aria-label="分页">
+  <span class="adPgInfo">共 <b>${total}</b> 家店铺 · 第 <b>${from}–${to}</b> 家</span>
+  <div class="adPgNums">${b('‹',pg-1,false,pg<=1,'上一页')}${nums.map(n=>n==='…'?'<span class="adPgDots">…</span>':b(n,n,n===pg,false,'第 '+n+' 页')).join('')}${b('›',pg+1,false,pg>=pages,'下一页')}</div>
+  <div class="adPgSize"><span>每页</span>${SHOP_PS.map(n=>`<button class="adPgSz${n===ps?' on':''}" data-act="shopPs" data-key="${n}" aria-pressed="${n===ps}" title="每页显示 ${n} 家店铺">${n}</button>`).join('')}<span>家</span></div>
+ </div>`}
+}
+function shopScoped(r){return (!state.owner||state.owner===r.owner)&&(!state.market||state.market===r.market)&&(!state.shop||state.shop===r.name)}
+const SHOP_VIEWS=[['list','店铺档案'],['auth','授权管理']]
+const PLAT_AUTH_TIP={
+ Shopee:'授权方式：Shopee Open Platform 卖家授权（auth_type=seller · response_type=code）；已升级 CNSC 走 merchant + shop 双令牌，未升级走店铺令牌；access_token 4 小时有效，用 refresh_token（30 天一次性）自动续期',
+ 'TikTok Shop':'授权方式：TikTok Shop Seller Center 应用授权（OAuth）；按店铺逐个授权，每个店铺独立 access_token 与到期日，授权范围按应用申请',
+ Temu:'授权方式：Temu 店铺级授权；按店铺逐个授权，每个店铺独立令牌与到期日（全托管 / 半托管均按店铺授权），可随时撤销；接口路径以 Temu 开放平台官方文档为准'
+}
+const SHOP_MUT_ACTS=new Set(['shopAuth','shopAuthNext','shopAuthBack','shopAuthApply','shopAuthRevoke','shopRevokeDo'])
+let shopAuthCtx=null
+const todayStr=()=>new Date().toLocaleDateString('sv-SE')
+const dateAdd=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')}
+const platTag=p=>`<span class="platTag ${SHOP_PLAT_CLS[p]||''}">${esc(p)}</span>`
 function shopList(){
- return title('平台店铺','Shopee · 店铺与授权统一管理，仅修改本机演示状态')+
- panel(['店铺名称','主体','市场','授权状态','操作'],stores.filter(s=>(!state.owner||state.owner===s.owner)&&(!state.market||state.market===s.market)&&(!state.shop||state.shop===s.name)).map(s=>{
-   const off=db.disabled.includes(s.i)
-   return [storeLabel(s),s.owner,s.market,status(off?'待授权':'已连接',off),`<button class="text" data-auth="${s.i}">${off?'模拟授权':'模拟断开'}</button>`]
- }))
+ const view=state.shopView==='auth'?'auth':'list'
+ const head=title('平台店铺','Temu / TikTok Shop / Shopee 店铺档案与授权统一管理；「授权管理」按平台各自的授权模型维护，全部仅修改本机演示状态',
+  `<div class="shopHead"><span class="shopSeg" role="tablist" aria-label="平台店铺视图">${SHOP_VIEWS.map(([k,t])=>`<button class="${view===k?'on':''}" role="tab" aria-selected="${view===k}" data-act="shopView" data-key="${k}">${t}</button>`).join('')}</span><button class="text" data-act="shopExport">导出 CSV</button><button class="primary" data-act="shopAdd">＋ 新增店铺</button></div>`)
+ if(view==='auth')return head+shopAuthView()
+ const inScope=shopScoped
+ const base=platformShops().filter(inScope),active=base.filter(r=>r.status==='启用'),conn=base.filter(r=>r.auth==='已连接')
+ const list=shopFiltered(),pg=shopPager(list.length),pageRows=list.slice((pg.pg-1)*pg.ps,pg.pg*pg.ps)
+ const statCards=cards([['店铺总数',base.length],['启用店铺',active.length],['已连接（授权有效）',conn.length],['授权待处理',base.length-conn.length]])
+ const maxPlat=Math.max(1,...SHOP_PLATS.map(p=>base.filter(r=>r.platform===p).length))
+ const bars=`<article class="card shopDist"><div class="between"><div><h3>各平台店铺分布</h3><small>按顶部「主体 / 市场 / 店铺」范围统计；下方平台 / 授权状态 / 状态筛选只影响明细与导出</small></div>${state.owner||state.market||state.shop?`<span class="status wait">当前范围 ${base.length} 家</span>`:''}</div>
+  <div class="shopBars">${SHOP_PLATS.map(p=>{const all=base.filter(r=>r.platform===p),on=all.filter(r=>r.status==='启用'),ok=all.filter(r=>r.auth==='已连接'),ms=new Set(all.map(r=>r.merchant).filter(m=>m!=='店铺级授权')).size
+   return `<div><div class="barHead"><span class="platTag ${SHOP_PLAT_CLS[p]}">${p}</span><b>${all.length} 家</b></div><small>启用 ${on.length} · 已连接 ${ok.length}${p==='Shopee'?' · merchant / 店铺级授权':` · ${p==='Temu'?'店铺级授权':`${ms} 个商家号`}`}</small><i><em style="width:${100*all.length/maxPlat}%"></em></i></div>`}).join('')}</div></article>`
+ const hasF=state.fPSPlat||state.fPSAuth||state.fPSSt||state.shopQ
+ const toolbar=`<div class="filters toolbar">
+  <input class="q" data-shopq value="${esc(state.shopQ||'')}" placeholder="搜索店铺 / 主体 / 商家编号 / 市场 / 店长（空格分词）" aria-label="搜索店铺">
+  ${selectFilter('fPSPlat','平台',SHOP_PLATS.map(p=>[p,p]))}
+  ${selectFilter('fPSAuth','授权状态',['已连接','即将到期','已失效','待授权'].map(x=>[x,x]))}
+  ${selectFilter('fPSSt','状态',['启用','停用'].map(x=>[x,x]))}
+  ${hasF?`<button class="text" data-act="shopClear">✕ 清空筛选</button>`:''}
+  <span class="mk2Scope">显示 ${list.length} / ${base.length} 家店铺</span>
+ </div>`
+ const rowsHtml=pageRows.map((r,k)=>{
+  const on=r.status==='启用'
+  const chip=`<span class="status ${r.auth==='已连接'?'':r.auth==='已失效'?'bad':r.auth==='待授权'?'wait':'warn'}">${esc(r.auth)}</span>`
+  const label=r.shopee!=null?storeLabel(stores[r.shopee]):`<div class="store"><i class="c${k%4}">${esc(r.code)}</i>${esc(r.name)}</div>`
+  let op
+  if(r.shopee!=null)op=`<button class="text" data-auth="${r.shopee}">${r.auth==='已连接'||r.auth==='即将到期'?'重新授权':'去授权'}</button>${r.auth==='已连接'||r.auth==='即将到期'?`<button class="text" data-act="shopAuthRevoke" data-key="S${r.shopee}">断开</button>`:''}`
+  else if(r.platform==='Shopee')op=`<button class="text" data-act="shopAuth" data-key="${esc(r.id)}">${r.auth==='已连接'||r.auth==='即将到期'?'重新授权':'去授权'}</button>${r.auth==='已连接'||r.auth==='即将到期'?`<button class="text" data-act="shopAuthRevoke" data-key="${esc(r.id)}">断开</button>`:''}`
+  else if(r.platform==='Temu')op=`<button class="text" data-act="shopAuth" data-key="${esc(r.id)}">${r.auth==='已连接'||r.auth==='即将到期'?'重新授权':'去授权'}</button>${r.auth==='已连接'||r.auth==='即将到期'?`<button class="text" data-act="shopAuthRevoke" data-key="${esc(r.id)}">撤销授权</button>`:''}<button class="text" data-act="shopEdit" data-key="${esc(r.id)}">编辑</button>`
+  else op=`<button class="text" data-act="shopAuth" data-key="${esc(r.id)}">${r.auth==='已连接'||r.auth==='即将到期'?'重新授权':'去授权'}</button>${r.auth==='已连接'||r.auth==='即将到期'?`<button class="text" data-act="shopAuthRevoke" data-key="${esc(r.id)}">撤销</button>`:''}<button class="text" data-act="shopEdit" data-key="${esc(r.id)}">编辑</button>`
+  return [label,platTag(r.platform),`<b>${esc(r.owner)}</b><small>${esc(r.merchant)}</small>`,esc(r.market),`<span class="shopSt ${on?'on':'off'}">● ${esc(r.status)}</span>`,chip,`${esc(r.by)}<small>${esc(r.at)}</small>`,esc(r.mgr),`<span class="shopOps">${op}</span>`]
+ })
+ const tableHtml=`<div class="wrap shopTbl"><table><thead><tr>${['店铺名称','平台','主体 / 商家编号','市场','状态','授权状态','创建人 / 创建时间','店长','操作'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rowsHtml.length?rowsHtml.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="9" class="shopEmpty">当前筛选下没有匹配的店铺 · <button class="text" data-act="shopClear">清空筛选</button></td></tr>`}</tbody></table></div>`
+ return head+statCards+bars+`<article class="card shopCard">${toolbar}${tableHtml}${list.length?pg.html:''}</article>`
+}
+// —— 授权管理：统一档案之外，按平台各自的授权模型单独管理 ——
+function shopAuthView(){
+ const q=(state.authQ||'').trim().toLowerCase().split(/\s+/).filter(Boolean)
+ const hit=parts=>!q.length||q.every(k=>parts.join(' ').toLowerCase().includes(k))
+ const plat=state.authPlat||'',st=state.authSt||'',todo=state.authTodo==='1'
+ const all=platformShops().filter(shopScoped)
+ const shAll=all.filter(r=>r.platform==='Shopee'),ttAll=all.filter(r=>r.platform==='TikTok Shop'),tmAll=all.filter(r=>r.platform==='Temu')
+ // 三个平台都是按店铺（授权对象）逐行查找定位
+ const rowHit=r=>hit([r.name,r.owner,r.merchant,r.market,r.platform,r.id,r.mode||'',r.shopee!=null?('shop_id '+stores[r.shopee].shopId+' '+(stores[r.shopee].merchantId||'')+' '+stores[r.shopee].type):(r.shopId?('shop_id '+r.shopId):'')])
+ const pass=r=>rowHit(r)&&(!st||r.auth===st)&&(!todo||r.auth!=='已连接')
+ const sh=shAll.filter(pass),tt=ttAll.filter(pass),tm=tmAll.filter(pass)
+ const hasF=state.authQ||plat||st||todo
+ const tabs=[['','全部'],['Shopee','Shopee'],['TikTok Shop','TikTok Shop'],['Temu','Temu']]
+ const tabCnt={'':sh.length+tt.length+tm.length,Shopee:sh.length,'TikTok Shop':tt.length,Temu:tm.length}
+ const toolbar=`<article class="card authToolCard"><div class="filters toolbar">
+  <input class="q" data-authq value="${esc(state.authQ||'')}" placeholder="搜索店铺 / 主体 / 商家编号 / merchant_id / shop_id（空格分词）" aria-label="搜索授权">
+  ${selectFilter('authSt','授权状态',['已连接','即将到期','待授权','已失效'].map(x=>[x,x]))}
+  ${selectFilter('authTodo','处理状态',[['1','只看需处理']])}
+  ${hasF?`<button class="text" data-act="shopAuthClear">✕ 清空筛选</button>`:''}
+  <span class="mk2Scope">命中 Shopee ${sh.length} · TikTok ${tt.length} · Temu ${tm.length} 家店铺</span>
+ </div>
+ <div class="authTabs" role="tablist" aria-label="平台授权">${tabs.map(([k,t])=>`<button class="${plat===k?'on':''}" role="tab" aria-selected="${plat===k}" data-act="shopAuthPlat" data-key="${k}">${t}<i>${tabCnt[k]}</i></button>`).join('')}</div></article>`
+ const cards=(!plat||plat==='Shopee'?shopeeAuthCard(sh):'')+(!plat||plat==='TikTok Shop'?ttAuthCard(tt):'')+(!plat||plat==='Temu'?temuAuthCard(tm):'')
+ return toolbar+`<div class="authWrap">${cards}</div>`
+}
+function shopeeAuthCard(list){
+ const groups=new Map()
+ list.forEach(r=>{const s=stores[r.shopee],k=s.merchantId||('__solo__'+r.owner);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)})
+ const ok=list.filter(r=>r.auth==='已连接').length
+ const body=[...groups.entries()].map(([k,rows])=>{
+  const c=rows.filter(r=>r.auth==='已连接').length
+  const headTxt=k.startsWith('__solo__')?'店铺独立授权（未开通主账号 / 未升级 CNSC · 仅店铺令牌）':`merchant_id ${esc(k)} · ${c>0?'主账号已授权':'主账号待授权'} · 已升级 CNSC（merchant + shop 双令牌，分开刷新）`
+  return `<div class="authGroup"><div class="authGroupHead"><div><b>${esc(rows[0].owner)}</b><small>${headTxt}</small></div><span class="status ${c===rows.length?'':'wait'}">${c} / ${rows.length} 家已连接</span></div>
+   <div class="authShops">${rows.map(r=>{const s=stores[r.shopee],st=r.auth
+    const chip=`<span class="status ${st==='已连接'?'':st==='已失效'?'bad':'wait'}">${esc(st)}</span>`
+    const ops=st==='已连接'||st==='即将到期'
+     ?`<button class="text" data-auth="${r.shopee}">重新授权</button><button class="text" data-act="shopAuthRevoke" data-key="S${r.shopee}">断开</button>`
+     :`<button class="text" data-auth="${r.shopee}">去授权</button>`
+    return `<div class="authShop"><div class="store"><i class="c${r.shopee%4}">${esc(s.code)}</i>${esc(s.name)}</div>${chip}<small>shop_id ${s.shopId} · ${esc(s.type)}${s.merchantId?' · merchant '+esc(s.merchantId):''}</small><span class="shopOps">${ops}</span></div>`}).join('')}</div></div>`}).join('')
+ return `<article class="card authCard">
+  <div class="between"><div><h3>${platTag('Shopee')} Shopee 店铺授权</h3><small>${PLAT_AUTH_TIP.Shopee}</small></div><span class="mk2Scope">${list.length} 家 · 已连接 ${ok}</span></div>
+  ${list.length?body:'<p class="hintTxt">当前范围下没有 Shopee 店铺。</p>'}
+ </article>`
+}
+function platAuthTable(plat,list){
+ const isTT=plat==='TikTok Shop',ok=list.filter(r=>r.auth==='已连接').length,warn=list.filter(r=>r.auth==='即将到期').length
+ const heads=isTT?['店铺 / 商家编号','市场','授权状态','令牌到期','授权范围','操作']:['店铺 / 商家编号','经营模式','市场','授权状态','令牌到期','操作']
+ const rows=list.map(r=>{
+  const conn=r.auth==='已连接'||r.auth==='即将到期'
+  const ops=conn?`<button class="text" data-act="shopAuth" data-key="${esc(r.id)}">重新授权</button><button class="text" data-act="shopAuthRevoke" data-key="${esc(r.id)}">撤销授权</button>`:`<button class="text" data-act="shopAuth" data-key="${esc(r.id)}">去授权</button>`
+  return `<tr><td><div class="store"><i class="c${isTT?1:2}">${esc(r.code)}</i>${esc(r.name)}</div><small>${esc(r.merchant)} · ${esc(r.owner)}</small></td>${isTT?'':`<td>${esc(r.mode||'—')}</td>`}<td>${esc(r.market)}</td><td><span class="status ${r.auth==='已连接'?'':r.auth==='即将到期'?'warn':r.auth==='已失效'?'bad':'wait'}">${esc(r.auth)}</span></td><td>${esc(r.exp||'—')}</td>${isTT?`<td>${esc(r.scopes||'—')}</td>`:''}<td><span class="shopOps">${ops}</span></td></tr>`}).join('')
+ return `<article class="card authCard">
+  <div class="between"><div><h3>${platTag(plat)} ${esc(plat)} 店铺授权</h3><small>${PLAT_AUTH_TIP[plat]}</small></div><span class="mk2Scope">${list.length} 家 · 已连接 ${ok}${warn?` · 即将到期 ${warn}`:''}</span></div>
+  ${list.length?`<div class="wrap shopTbl"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="hintTxt">当前范围下没有 ${esc(plat)} 店铺。</p>`}
+ </article>`
+}
+const ttAuthCard=list=>platAuthTable('TikTok Shop',list)
+const temuAuthCard=list=>platAuthTable('Temu',list)
+// —— 授权弹窗 ——
+// Shopee 按官方 OAuth 流程：生成授权链接 → 卖家在 Shopee 授权页确认 → 回调 code → v2 换取 access_token / refresh_token
+const newStateStr=()=>'st_'+Math.random().toString(36).slice(2,10).toUpperCase()
+function shopAuthStart(idx){const i=+idx;if(!stores[i])return;shopAuthCtx={kind:'shopee',key:i,step:1,code:'',state:newStateStr()};shopAuthRender()}
+// Shopee 新增店铺：只能通过 OAuth 授权接入，授权成功后返回该主账号下可接入的店铺（演示：每个主账号带 1 家未接入演示店）
+const SHOPEE_NEW_CAND={M1001:{name:'蓝鲸跨境·Shopee 新店',code:'SG',market:'新加坡',shopId:600013},M1002:{name:'木棉跨境·Shopee 新店',code:'MY',market:'马来西亚',shopId:600014}}
+function shopeeNewAuth(){shopAuthCtx={kind:'shopeeNew',key:'',step:1,code:'',state:newStateStr(),merchant:''};shopAuthRender()}
+function shopAuth(key){
+ const r=platformShops().find(x=>x.id===key);if(!r)return
+ if(r.platform==='Temu'){shopAuthCtx={kind:'temu',key:r.id,step:1};return shopAuthRender()}
+ if(r.platform==='Shopee'){if(r.shopee==null){shopAuthCtx={kind:'shopeeRow',key:r.id,step:1,code:'',state:newStateStr()};return shopAuthRender()}return}
+ shopAuthCtx={kind:'tiktok',key:r.id,step:1,code:'',state:newStateStr()};shopAuthRender()
+}
+function shopAuthRender(){
+ const c=shopAuthCtx;if(!c)return
+ if(c.kind==='shopee'||c.kind==='shopeeRow'||c.kind==='shopeeNew')return shopeeAuthModal(c)
+ if(c.kind==='tiktok')return tiktokAuthModal(c)
+ return temuAuthModal(c)
+}
+function authStepsHtml(c,labels){return `<div class="authSteps">${labels.map((t,n)=>`<span class="authStep${c.step===n+1?' on':c.step>n+1?' done':''}">${t}</span>`).join('')}</div>`}
+function shopeeSubject(c){
+ if(c.kind==='shopee'){const s=stores[c.key],r=platformShops().find(x=>x.shopee===c.key)||{}
+  return {idx:c.key,id:'S'+c.key,name:s.name,shopId:s.shopId,code:s.code,type:s.type,ownerName:SHOP_OWNER_ALIAS[s.owner]||s.merchantName||s.owner,merchantId:s.merchantId||'',upgraded:!!s.upgraded,auth:r.auth||'待授权',at:r.at||''}}
+ const r=platformShops().find(x=>x.id===c.key)||{}
+ return {idx:null,id:r.id,name:r.name||'Shopee 店铺',shopId:r.shopId||'—',code:r.code||'',type:r.type||'授权接入店铺',ownerName:r.owner||'',merchantId:r.merchantId||r.merchant||'',upgraded:true,auth:r.auth||'待授权',at:r.at||''}
+}
+function shopeeAuthModal(c){
+ if(c.kind==='shopeeNew')return shopeeNewAuthModal(c)
+ const s=shopeeSubject(c),st=s.auth
+ const up=s.upgraded?'已升级 CNSC（global 链路）· merchant + shop 双令牌':'未升级 CNSC（product 链路）· 仅店铺令牌'
+ const steps=authStepsHtml(c,['① 确认授权对象与授权链接','② 卖家在 Shopee 授权页确认','③ 回调 code · 换取令牌'])
+ if(c.step===1)return modal('Shopee 授权 · '+s.name,`${steps}
+  <div class="authBox">
+   <div class="authKv"><span>店铺</span><b>${esc(s.name)}</b><i>shop_id ${esc(String(s.shopId))} · 站点 ${esc(s.code)} · ${esc(s.type)}</i></div>
+   <div class="authKv"><span>主体</span><b>${esc(s.ownerName)}</b><i>${s.merchantId?'merchant_id '+esc(s.merchantId):'未开通主账号（店铺独立授权）'}</i></div>
+   <div class="authKv"><span>授权链路</span><b>${up}</b><i>授权类型 auth_type=seller · response_type=code</i></div>
+   <div class="authKv"><span>当前授权状态</span><b>${esc(st)}</b><i>${s.at?'最近授权日期 '+esc(s.at):''}</i></div>
+  </div>
+  <div class="authLink"><b>授权链接（带签名参数，5 分钟内有效）</b><code>https://openplatform.shopee.cn/auth?partner_id=1023456&amp;auth_type=seller&amp;redirect_uri=https%3A%2F%2Fconsole.tengo.example%2Foauth%2Fshopee%2Fcallback&amp;response_type=code&amp;state=${esc(c.state)}</code></div>
+  <p class="hintTxt">Tengo 用 partner_id + partner_key 生成带签名的授权链接，卖家点击后跳转 Shopee 卖家中心登录并确认授权；授权完成后带 <code>code</code>、<code>shop_id</code>${s.merchantId?'、<code>main_account_id</code>':''} 回跳 redirect_uri。</p>
+  <div class="actions"><button data-action="close">取消</button><button class="primary" data-act="shopAuthNext">前往 Shopee 授权页</button></div>`,true)
+ if(c.step===2)return modal('Shopee 授权 · 卖家确认',`${steps}
+  <div class="authSeller">
+   <div class="authSellerHead"><b>Shopee 卖家中心 · 应用授权确认</b><small>演示模拟页 · 真实页面由 Shopee 托管</small></div>
+   <p>应用 <b>Tengo 跨境运营工作台</b> 申请获取以下店铺的 Open API 权限：</p>
+   <ul class="authList">
+    <li>店铺：<b>${esc(s.name)}</b>（${esc(s.code)} · shop_id ${esc(String(s.shopId))}）</li>
+    <li>主体：${esc(s.ownerName)}${s.merchantId?'（merchant_id '+esc(s.merchantId)+'）':''}</li>
+    <li>权限范围：商品、订单、营销、广告、物流、财务（按应用申请）</li>
+   </ul>
+   <p class="hintTxt">点击「同意授权」后，Shopee 跳回 <code>redirect_uri?code=…&amp;shop_id=${esc(String(s.shopId))}${s.merchantId?'&amp;main_account_id='+esc(s.merchantId):''}</code>。code 仅能使用一次，10 分钟内有效，服务端需立刻调 v2 接口换取 token。</p>
+  </div>
+  <div class="actions"><button data-act="shopAuthBack">上一步</button><button class="primary" data-act="shopAuthNext">同意授权</button></div>`,true)
+ if(!c.code)c.code='5a54'+String(s.shopId).slice(-4)+'c0de'
+ return modal('Shopee 授权 · 回调并换取令牌',`${steps}
+  <div class="authBox">
+   <div class="authKv"><span>回调地址</span><b>redirect_uri?code=${esc(c.code)}&amp;shop_id=${esc(String(s.shopId))}${s.merchantId?'&amp;main_account_id='+esc(s.merchantId):''}</b><i>code 一次性 · 10 分钟有效</i></div>
+   <div class="authKv"><span>换取令牌</span><b>POST /api/v2/auth/token/get</b><i>参数：code、partner_id、shop_id${s.merchantId?'（merchant 令牌用 merchant_id 单独刷新）':''}</i></div>
+   <div class="authKv"><span>返回结果</span><b>access_token ✓ · refresh_token ✓</b><i>access_token 4 小时有效 · refresh_token 30 天且一次性，到期前由服务端自动刷新</i></div>
+  </div>
+  <p class="hintTxt">拿到令牌后，该店铺进入 Shopee 模块的数据范围（可发布商品 / 可投放广告 / 可报名活动）。</p>
+  <div class="actions"><button data-act="shopAuthBack">上一步</button><button class="primary" data-act="shopAuthApply">完成授权</button></div>`,true)
+}
+function shopeeNewAuthModal(c){
+ const ms=[...new Map(stores.filter(x=>x.merchantId).map(x=>[x.merchantId,{id:x.merchantId,name:x.merchantName,company:SHOP_OWNER_ALIAS[x.owner]||x.owner}])).values()]
+ const m=ms.find(x=>x.id===c.merchant)
+ const steps=authStepsHtml(c,['① 生成 Shopee 授权链接','② 卖家登录 Shopee 并确认授权','③ 回调换令牌 · 勾选要接入的店铺'])
+ if(c.step===1)return modal('新增店铺 · Shopee 授权接入',`${steps}
+  <div class="authBox">
+   <div class="authKv"><span>授权方式</span><b>Shopee 店铺只能通过 Shopee OAuth 授权接入</b><i>由卖家在 Shopee 自行登录确认，Tengo 不预选、也不知道是哪个主账号；授权结果以回调为准</i></div>
+   <div class="authKv"><span>授权类型</span><b>auth_type=seller · response_type=code</b><i>一次授权返回该卖家登录账号名下的全部店铺；已升级 CNSC 另有 merchant 令牌</i></div>
+  </div>
+  <div class="authLink"><b>授权链接（带签名参数，5 分钟内有效）</b><code>https://openplatform.shopee.cn/auth?partner_id=1023456&amp;auth_type=seller&amp;redirect_uri=https%3A%2F%2Fconsole.tengo.example%2Foauth%2Fshopee%2Fcallback&amp;response_type=code&amp;state=${esc(c.state)}</code></div>
+  <p class="hintTxt">Temu / TikTok Shop 可在这里手工填写店铺档案；Shopee 店铺必须由 OAuth 回调同步，不能手填 shop_id / 令牌。</p>
+  <div class="actions"><button data-act="shopAdd">返回选择平台</button><button class="primary" data-act="shopAuthNext">前往 Shopee 授权页</button></div>`,true)
+ if(c.step===2)return modal('Shopee 授权 · 卖家登录并确认',`${steps}
+  <div class="authSeller">
+   <div class="authSellerHead"><b>Shopee 卖家中心 · 登录并授权</b><small>演示模拟页 · 真实页面由 Shopee 托管</small></div>
+   <p>卖家在这个页面登录自己的 Shopee 账号（主账号 / 店铺账号），Tengo 只拿到回调结果，不参与选择账号。</p>
+   <div class="authKv"><span>演示：卖家登录的账号</span><b><select id="shopeeLoginAcct" aria-label="演示卖家登录账号">${ms.map(x=>`<option value="${esc(x.id)}" ${x.id===(c.merchant||'M1001')?'selected':''}>${esc(x.company)}（${esc(x.name)} · merchant_id ${esc(x.id)}）</option>`).join('')}</select></b><i>真实环境由卖家在 Shopee 登录页输入账号密码，这里只用来模拟“不同卖家登录会带回不同店铺”</i></div>
+   <p>Tengo 跨境运营工作台 申请获取该账号下店铺的 Open API 权限：商品、订单、营销、广告、物流、财务。</p>
+   <p class="hintTxt">点击「同意授权」后 Shopee 跳回 <code>redirect_uri?code=…&amp;main_account_id=…</code>；code 一次性、10 分钟有效。</p>
+  </div>
+  <div class="actions"><button data-act="shopAuthBack">上一步</button><button class="primary" data-act="shopAuthNext">同意授权</button></div>`,true)
+ if(!m){dialog.close();return notify('请先在上一步选择演示登录账号')}
+ if(!c.code)c.code='5a54'+String(m.id).replace(/\D/g,'')+'c0de'
+ const exist=stores.filter(x=>x.merchantId===m.id),cand=SHOPEE_NEW_CAND[m.id]
+ const hasNew=cand&&platformShops().some(r=>r.platform==='Shopee'&&r.name===cand.name)
+ return modal('Shopee 授权 · 回调结果',`${steps}
+  <div class="authBox">
+   <div class="authKv"><span>回调地址</span><b>redirect_uri?code=${esc(c.code)}&amp;main_account_id=${esc(m.id)}</b><i>code 一次性 · 10 分钟有效</i></div>
+   <div class="authKv"><span>换取令牌</span><b>POST /api/v2/auth/token/get</b><i>用 code 换 access_token（4h）+ refresh_token（30 天一次性）${m?'，merchant 令牌单独刷新':''}</i></div>
+   <div class="authKv"><span>识别到的账号</span><b>${esc(m.company)} · ${esc(m.name)}（merchant_id ${esc(m.id)}）</b><i>来自回调，非 Tengo 选择</i></div>
+   <div class="authKv"><span>返回店铺</span><b>${exist.length+(cand?1:0)} 家</b><i>已在 Tengo 的店铺标「已接入」，未接入的可勾选接入</i></div>
+  </div>
+  <div class="authPicks" id="shopeePick">${exist.map(x=>`<label class="authPick off"><input type="checkbox" disabled checked> ${esc(x.name)} <small>${esc(x.code)} · shop_id ${x.shopId} · 已接入</small></label>`).join('')}${cand?`<label class="authPick"><input type="checkbox" value="${esc(m.id)}" ${hasNew?'disabled':'checked'}> ${esc(cand.name)} <small>${esc(cand.code)} · ${esc(cand.market)} · shop_id ${cand.shopId} · ${hasNew?'已在 Tengo 中':'未接入'}</small></label>`:''}</div>
+  <p class="hintTxt">勾选要接入 Tengo 的店铺后完成；新店铺会以「已连接」写入平台店铺档案（Shopee 行仍由授权链路维护，可重新授权 / 断开）。</p>
+  <div class="actions"><button data-act="shopAuthBack">上一步</button><button class="primary" data-act="shopAuthApply">完成接入</button></div>`,true)
+}
+function tiktokAuthModal(c){
+ const r=platformShops().find(x=>x.id===c.key);if(!r){dialog.close();return}
+ const steps=authStepsHtml(c,['① 确认授权店铺','② TikTok Shop 卖家确认','③ 回调 code · 换取令牌'])
+ if(c.step===1)return modal('TikTok Shop 授权 · '+r.name,`${steps}
+  <div class="authBox">
+   <div class="authKv"><span>店铺</span><b>${esc(r.name)}</b><i>${esc(r.merchant)} · ${esc(r.code)} · ${esc(r.market)}</i></div>
+   <div class="authKv"><span>主体</span><b>${esc(r.owner)}</b><i>TikTok Shop 按店铺逐个授权，不与其他店铺共享</i></div>
+   <div class="authKv"><span>申请授权范围</span><b>商品 / 订单 / 物流 / 财务</b><i>具体 scope 以 TikTok Shop 开发者后台应用申请为准</i></div>
+   <div class="authKv"><span>当前授权状态</span><b>${esc(r.auth)}</b><i>${r.exp?'令牌到期 '+esc(r.exp):'尚未授权'}</i></div>
+  </div>
+  <p class="hintTxt">Tengo 生成 TikTok Shop 授权链接（带 app_key、redirect_uri、state=${esc(c.state)}），卖家登录 TikTok Shop Seller Center 确认授权后带 <code>code</code> 回跳。</p>
+  <div class="actions"><button data-action="close">取消</button><button class="primary" data-act="shopAuthNext">前往 TikTok Shop 授权页</button></div>`,true)
+ if(c.step===2)return modal('TikTok Shop 授权 · 卖家确认',`${steps}
+  <div class="authSeller">
+   <div class="authSellerHead"><b>TikTok Shop Seller Center · 应用授权确认</b><small>演示模拟页 · 真实页面由 TikTok Shop 托管</small></div>
+   <p>应用 <b>Tengo 跨境运营工作台</b> 申请授权以下店铺：</p>
+   <ul class="authList"><li>店铺：<b>${esc(r.name)}</b>（${esc(r.code)} · ${esc(r.market)}）</li><li>商家编号：${esc(r.merchant)}</li><li>权限范围：商品、订单、物流、财务</li></ul>
+   <p class="hintTxt">同意后 TikTok Shop 跳回 <code>redirect_uri?code=…&amp;shop_id=${esc(r.merchant)}</code>，服务端用 code 换取 access_token 与 expires_at。</p>
+  </div>
+  <div class="actions"><button data-act="shopAuthBack">上一步</button><button class="primary" data-act="shopAuthNext">同意授权</button></div>`,true)
+ if(!c.code)c.code='tt_'+c.key.toLowerCase()+'_code'
+ return modal('TikTok Shop 授权 · 回调并换取令牌',`${steps}
+  <div class="authBox">
+   <div class="authKv"><span>回调地址</span><b>redirect_uri?code=${esc(c.code)}&amp;shop_id=${esc(r.merchant)}</b><i>code 一次性 · 短时有效</i></div>
+   <div class="authKv"><span>换取令牌</span><b>TikTok Shop 开放平台 token 接口</b><i>参数：app_key、app_secret、auth_code、grant_type=authorized_code（以官方文档为准）</i></div>
+   <div class="authKv"><span>返回结果</span><b>access_token ✓ · expires_at ${dateAdd(60)}</b><i>按店铺独立到期，到期前需重新授权</i></div>
+  </div>
+  <p class="hintTxt">授权完成后该店铺变为「已连接」，可在店铺档案里正常查看与维护。</p>
+  <div class="actions"><button data-act="shopAuthBack">上一步</button><button class="primary" data-act="shopAuthApply">完成授权</button></div>`,true)
+}
+function temuAuthModal(c){
+ const r=platformShops().find(x=>x.id===c.key);if(!r||r.platform!=='Temu'){dialog.close();return}
+ const steps=authStepsHtml(c,['① 确认授权店铺','② Temu 卖家确认','③ 回调换取令牌'])
+ if(c.step===1)return modal('Temu 授权 · '+r.name,`${steps}
+  <div class="authBox">
+   <div class="authKv"><span>店铺</span><b>${esc(r.name)}</b><i>${esc(r.merchant)} · ${esc(r.code)} · ${esc(r.market)} · ${esc(r.mode||'—')}</i></div>
+   <div class="authKv"><span>主体</span><b>${esc(r.owner)}</b><i>商家编号 ${esc(r.merchant)}</i></div>
+   <div class="authKv"><span>授权维度</span><b>店铺级授权</b><i>每个 Temu 店铺独立授权、独立令牌，不与其他店铺共享；同商家号下的其他店铺不受影响</i></div>
+   <div class="authKv"><span>当前授权状态</span><b>${esc(r.auth)}</b><i>${r.exp?'令牌到期 '+esc(r.exp):'尚未授权'}</i></div>
+  </div>
+  <p class="hintTxt">Tengo 生成 Temu 店铺授权链接（带 app_key、redirect_uri、state=${esc(c.state)}），该店铺卖家登录 Temu 卖家中心确认授权后带 <code>code</code> 回跳（接口路径与参数以 Temu 开放平台官方文档为准）。</p>
+  <div class="actions"><button data-action="close">取消</button><button class="primary" data-act="shopAuthNext">前往 Temu 授权页</button></div>`,true)
+ if(c.step===2)return modal('Temu 授权 · 卖家确认',`${steps}
+  <div class="authSeller">
+   <div class="authSellerHead"><b>Temu 卖家中心 · 应用授权确认</b><small>演示模拟页 · 真实页面由 Temu 托管</small></div>
+   <p>应用 <b>Tengo 跨境运营工作台</b> 申请授权以下店铺：</p>
+   <ul class="authList"><li>店铺：<b>${esc(r.name)}</b>（${esc(r.code)} · ${esc(r.market)}）</li><li>商家编号：${esc(r.merchant)} · ${esc(r.mode||'—')}</li><li>权限范围：商品、订单、物流、财务</li></ul>
+   <p class="hintTxt">同意后 Temu 跳回 <code>redirect_uri?code=…</code>，服务端用 code 换取该店铺的 access_token 与到期时间。</p>
+  </div>
+  <div class="actions"><button data-act="shopAuthBack">上一步</button><button class="primary" data-act="shopAuthNext">同意授权</button></div>`,true)
+ if(!c.code)c.code='tm_'+String(c.key).toLowerCase()+'_code'
+ return modal('Temu 授权 · 回调并换取令牌',`${steps}
+  <div class="authBox">
+   <div class="authKv"><span>回调地址</span><b>redirect_uri?code=${esc(c.code)}</b><i>code 一次性 · 短时有效</i></div>
+   <div class="authKv"><span>换取令牌</span><b>Temu 开放平台 token 接口</b><i>参数：app_key、app_secret、code、grant_type（以官方文档为准）</i></div>
+   <div class="authKv"><span>返回结果</span><b>access_token ✓ · expires_at ${dateAdd(30)}</b><i>按店铺独立到期，到期前需重新授权</i></div>
+  </div>
+  <p class="hintTxt">授权完成后该店铺变为「已连接」，同商家号下其他店铺状态保持不变。</p>
+  <div class="actions"><button data-act="shopAuthBack">上一步</button><button class="primary" data-act="shopAuthApply">完成授权</button></div>`,true)
+}
+function shopAuthApply(){
+ const c=shopAuthCtx;if(!c)return
+ const at=todayStr()
+ if(c.kind==='shopeeRow'){
+  const r=platformShops().find(x=>x.id===c.key);if(!r)return;db.shopReg.auth[r.id]='已连接';db.shopReg.token[r.id]={at,exp:dateAdd(30)};log(-1,'Shopee 授权完成 · '+r.name+'（模拟）');save();dialog.close();notify('已授权：'+r.name+' → 已连接');return render()
+ }
+ if(c.kind==='shopeeNew'){
+  const picks=[...document.querySelectorAll('#shopeePick input[type=checkbox]:checked:not(:disabled)')].map(el=>el.value).filter(Boolean)
+  const ms={};stores.filter(x=>x.merchantId).forEach(x=>{ms[x.merchantId]={id:x.merchantId,name:x.merchantName,company:SHOP_OWNER_ALIAS[x.owner]||x.owner}})
+  const added=[]
+  picks.forEach(mid=>{const m=ms[mid],cand=SHOPEE_NEW_CAND[mid];if(!m||!cand)return;if(platformShops().some(r=>r.platform==='Shopee'&&r.name===cand.name))return
+   const id='TS'+(++db.shopReg.seq)
+   db.shopReg.custom.unshift({id,platform:'Shopee',name:cand.name,code:cand.code,market:cand.market,owner:m.company,merchant:mid,merchantId:mid,shopId:cand.shopId,type:'跨境店',status:'启用',auth:'已连接',by:(member(state.user)||{}).name||'—',at,mgr:'王宁',shopee:null})
+   db.shopReg.token[id]={at,exp:dateAdd(30)};added.push(cand.name);log(-1,'Shopee 授权接入新店铺 · '+cand.name+'（merchant '+mid+'）')})
+  dialog.close()
+  if(!added.length){notify('未勾选新店铺：该主账号下的 Shopee 店铺都已在 Tengo 中');return render()}
+  state.shopView='list';state.shopQ=added[0];state.page=1;save();notify('已接入 '+added.length+' 家 Shopee 店铺：'+added.join('、')+'（已连接）');return render()
+ }
+ if(c.kind==='shopee'){
+  const s=stores[c.key];const at2=db.disabled.indexOf(c.key);if(at2>=0)db.disabled.splice(at2,1)
+  db.shopReg.token['S'+c.key]={at,exp:dateAdd(30)};log(c.key,'Shopee 授权完成 · '+s.name+'（模拟 OAuth 换取令牌）');save();dialog.close();notify('已授权：'+s.name+' 已接入 Shopee 模块');return render()
+ }
+ if(c.kind==='tiktok'){
+  const r=platformShops().find(x=>x.id===c.key);if(!r)return;db.shopReg.auth[r.id]='已连接';db.shopReg.token[r.id]={at,exp:dateAdd(60)};log(-1,'TikTok Shop 授权完成 · '+r.name+'（模拟）');save();dialog.close();notify('已授权：'+r.name+' → 已连接');return render()
+ }
+ const tr=platformShops().find(x=>x.id===c.key);if(!tr)return;db.shopReg.auth[tr.id]='已连接';db.shopReg.token[tr.id]={at,exp:dateAdd(30)};log(-1,'Temu 店铺授权完成 · '+tr.name+'（模拟）');save();dialog.close();notify('已授权：'+tr.name+' → 已连接');return render()
+}
+function shopeeRevokeModal(idx){
+ const s=stores[idx];if(!s)return
+ modal('断开 Shopee 授权 · '+s.name,`<p class="hintTxt">断开后该店铺会从 Shopee 模块的数据范围中移除：</p>
+  <ul class="authList"><li>不可发布商品、不可投放广告、不可报名平台活动</li><li>已发布商品与历史订单保留，不受影响</li><li>真实环境中还需在 Shopee 卖家中心「应用管理」解除授权，本操作仅模拟本机状态</li></ul>
+  <div class="actions"><button data-action="close">取消</button><button class="primary" data-act="shopRevokeDo" data-key="S${idx}">确认断开授权</button></div>`)
+}
+function shopRowRevokeModal(r){
+ const entry=r.platform==='Temu'?'撤销后该店铺授权状态变为「待授权」，需重新授权才能继续使用；Temu 按店铺授权，不影响同商家号下其他店铺。':'撤销后该店铺授权状态变为「待授权」，需重新授权才能继续使用；不影响其他店铺。'
+ modal('撤销授权 · '+r.name,`<p class="hintTxt">${entry}</p>
+  <div class="actions"><button data-action="close">取消</button><button class="primary" data-act="shopRevokeDo" data-key="${esc(r.id)}">确认撤销此店授权</button></div>`)
+}
+function shopForm(id){
+ const r=id?platformShops().find(x=>x.id===id):null
+ if(id&&(!r||r.shopee!=null))return notify('Shopee 店铺请在 Shopee 授权链路维护')
+ shopEditing=id||''
+ const isEdit=!!r
+ const sel=(sid,opts,cur)=>`<select id="${sid}">${opts.map(o=>`<option ${o===cur?'selected':''}>${esc(o)}</option>`).join('')}</select>`
+ modal(isEdit?'编辑店铺 · '+r.name:'新增店铺',`<p class="hintTxt">${isEdit?'修改店铺档案只影响本机演示数据，不改动 Shopee 模块里的授权与经营数据。':'Temu / TikTok Shop 手工建档，新增默认「待授权」，保存后可在列表里点「去授权」接入；平台选 Shopee 会进入 Shopee 授权接入流程（OAuth 回调同步店铺，不能手填）。'}</p>
+  <div class="shopForm">
+   <label>平台${isEdit?`<input value="${esc(r.platform)}" disabled>`:sel('shopPlatform',['Temu','TikTok Shop','Shopee'],'Temu')}</label>
+   <label>店铺名称<input id="shopName" value="${esc(r?r.name:'')}" placeholder="如：韵淼优选·美国店"></label>
+   <label>主体${sel('shopOwner',SHOP_OWNERS,r?r.owner:SHOP_OWNERS[0])}</label>
+   <label>商家编号<input id="shopMerchant" value="${esc(r?r.merchant:'')}" placeholder="如：TM1007 / TT1004"></label>
+   <label>市场${sel('shopMarket',Object.keys(SHOP_MARKET_CODES),r?r.market:'美国')}</label>
+   <label>状态${sel('shopSt',['启用','停用'],r?r.status:'启用')}</label>
+   <label>店长${sel('shopMgr',SHOP_PEOPLE.mgr,r?r.mgr:'王宁')}</label>
+  </div>
+  <div class="actions"><button data-action="close">取消</button><button class="primary" data-act="shopSave">保存</button></div>`,true)
+}
+function shopSave(){
+ const g=id=>((document.getElementById(id)||{}).value||'').trim()
+ const cur=shopEditing?platformShops().find(x=>x.id===shopEditing):null
+ const platform=cur?cur.platform:g('shopPlatform'),name=g('shopName'),owner=g('shopOwner'),merchant=g('shopMerchant'),market=g('shopMarket'),status=g('shopSt'),mgr=g('shopMgr')
+ if(!SHOP_PLATS.includes(platform)||platform==='Shopee')return notify('Shopee 店铺请在 Shopee 授权链路维护，不在这里新增')
+ if(!name||!merchant)return notify('请填写店铺名称与商家编号')
+ const code=SHOP_MARKET_CODES[market];if(!code)return notify('请选择市场')
+ if(platformShops().some(x=>x.id!==shopEditing&&x.platform===platform&&x.name===name))return notify('同平台下已存在同名店铺：'+name)
+ const patch={name,owner,merchant,market,code,status,mgr}
+ if(cur){db.shopReg.edit[cur.id]={...(db.shopReg.edit[cur.id]||{}),...patch};log(-1,'编辑平台店铺 · '+cur.platform+' · '+name);save();notify('已保存店铺信息：'+name)}
+ else{const id='TS'+(++db.shopReg.seq);db.shopReg.custom.unshift({id,platform,auth:'待授权',by:(member(state.user)||{}).name||'—',at:new Date().toLocaleDateString('sv-SE'),...patch});log(-1,'新增平台店铺 · '+platform+' · '+name+'（待授权）');save();notify('已新增店铺：'+name+'（待授权，可点「去授权」接入）')}
+ dialog.close();return render()
+}
+function shopExport(){
+ const list=shopFiltered()
+ const ok=downloadCsv('平台店铺_'+new Date().toISOString().slice(0,10)+'.csv',['店铺名称','平台','主体','商家编号','市场','站点','状态','授权状态','创建人','创建时间','店长'],list.map(r=>[r.name,r.platform,r.owner,r.merchant,r.market,r.code,r.status,r.auth,r.by,r.at,r.mgr]))
+ notify(ok?'已导出 '+list.length+' 家店铺为 CSV':'导出失败：浏览器不支持 Blob 下载')
+}
+function shopAction(d){
+ const {act,key}=d
+ if(act==='shopView'){state.shopView=key==='auth'?'auth':'list';state.page=1;return render()}
+ if(act==='shopPage'){state.page=Math.max(1,+key||1);return render()}
+ if(act==='shopPs'){const n=+key;if(SHOP_PS.includes(n)){state.shopPs=n;state.page=1}return render()}
+ if(act==='shopClear'){state.fPSPlat='';state.fPSAuth='';state.fPSSt='';state.shopQ='';state.page=1;return render()}
+ if(act==='shopAuth')return shopAuth(key)
+ if(act==='shopAuthPlat'){state.authPlat=key||'';return render()}
+ if(act==='shopAuthClear'){state.authQ='';state.authPlat='';state.authSt='';state.authTodo='';return render()}
+ if(act==='shopAuthNext'){if(shopAuthCtx){if(shopAuthCtx.kind==='shopeeNew'&&shopAuthCtx.step===2){const el=document.getElementById('shopeeLoginAcct');if(el&&el.value)shopAuthCtx.merchant=el.value}if(shopAuthCtx.step<3)shopAuthCtx.step++}return shopAuthRender()}
+ if(act==='shopAuthBack'){if(shopAuthCtx&&shopAuthCtx.step>1)shopAuthCtx.step--;return shopAuthRender()}
+ if(act==='shopAuthApply')return shopAuthApply()
+ if(act==='shopAuthRevoke'){if(String(key).startsWith('S'))return shopeeRevokeModal(+String(key).slice(1));const r=platformShops().find(x=>x.id===key);return r?shopRowRevokeModal(r):notify('未找到该店铺')}
+ if(act==='shopRevokeDo'){
+  if(String(key).startsWith('S')){const i=+String(key).slice(1),s=stores[i];if(!s)return;if(!db.disabled.includes(i))db.disabled.push(i);if(db.shopReg.token)delete db.shopReg.token['S'+i];log(i,'断开 Shopee 授权 · '+s.name);save();dialog.close();notify('已断开授权：'+s.name+'（已退出 Shopee 模块数据范围）');return render()}
+  const r=platformShops().find(x=>x.id===key);if(!r)return;db.shopReg.auth[r.id]='待授权';if(db.shopReg.token)delete db.shopReg.token[r.id];log(-1,'撤销平台店铺授权 · '+r.platform+' · '+r.name);save();dialog.close();notify('已撤销授权：'+r.name+' → 待授权');return render()
+ }
+ if(act==='shopAdd')return shopForm('')
+ if(act==='shopEdit')return shopForm(key)
+ if(act==='shopSave')return shopSave()
+ if(act==='shopExport')return shopExport()
 }
 const plans={
  '工作空间':'成员分工、协作范围及角色权限',

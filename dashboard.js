@@ -54,14 +54,17 @@ function trend(values,previous,fmt=money){
 function dashboard(name){
  const n=state.days,shops=scoped(),{now:a,prev:b,daily}=report(shops)
  const mom=k=>b[k]?a[k]/b[k]-1:0
- let badge=0
- const groups=kpiGroups.map(([groupTitle,items])=>`<div class="group-head"><h3>${groupTitle}</h3></div><div class="kpis">${items.map(([key,label,type,ic])=>{
+ // KPI 分组块：第一组「成交与订单」主块全宽、大号与主题紫强调；其余三组为辅块，2×2 紧凑排布
+ const cell=([key,label,type])=>{
   const snap=key==='pendingOrders',value=snap?pending().length:a[key],change=snap?null:mom(key)
-  const body=`<div class="between"><span>${label}</span><i class="badge c${badge++%4}">${icon(ic)}</i></div>
-   <strong>${amount(value,type)}</strong>
-   <small>${snap?'当前快照 · 与订单中心同源':`较上期　<em class="${change<0?'negative':''}">${change<0?'↓':'↑'} ${Math.abs(change*100).toFixed(1)}%</em>`}</small>`
-  return snap?`<div class="kpi card">${body}</div>`:`<button class="kpi card ${state.metric===key?'chosen':''}" data-metric="${key}">${body}</button>`
- }).join('')}</div>`).join('')
+  const inner=`<span class="kpiLb">${label}</span><strong>${amount(value,type)}</strong><small>${snap?'当前快照 · 与订单中心同源':`较上期 <em class="${change<0?'negative':''}">${change<0?'↓':'↑'} ${Math.abs(change*100).toFixed(1)}%</em>`}</small>`
+  const cls=`kpiCell${state.metric===key?' chosen':''}`
+  return snap?`<div class="${cls}" title="${label} · 当前快照，与订单中心同源，不参与环比">${inner}</div>`:`<button class="${cls}" data-metric="${key}" title="${label} · 近 ${n} 天 vs 前 ${n} 天 · 点击切换下方趋势大图">${inner}</button>`
+ }
+ const [heroGroup,...subGroups]=kpiGroups
+ const subNotes=[`广告费占成交 ${pct(a.sales?a.ads/a.sales:0)}`,`退款率 ${pct(a.refundRate)}`,`预估利润率 ${pct(a.margin)}`]
+ const groups=`<div class="kpiHero"><article class="card kpiBlock hero"><div class="kpiBh"><h3>${heroGroup[0]}</h3><small>点击指标切换下方趋势大图</small></div><div class="kpiCells">${heroGroup[1].map(cell).join('')}</div></article></div>
+ <div class="kpiTri">${subGroups.map(([t,items],gi)=>`<article class="card kpiBlock sub"><div class="kpiBh"><h3><i class="kpiDot g${gi}"></i>${t}</h3><small>${subNotes[gi]||''}</small></div><div class="kpiCells two">${items.map(cell).join('')}</div></article>`).join('')}</div>`
  const selected=kpiMeta[state.metric]||kpiMeta.sales
  // 待发货订单是当前快照、没有日序列，图表改看成交总额
  const sKey=selected.key==='pendingOrders'?'sales':selected.key

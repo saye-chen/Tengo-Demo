@@ -164,6 +164,45 @@ dialog input[type=number]{max-width:135px}
 .filters+.group-head{margin-top:0}
 .kpis{margin-bottom:10px}
 .kpi.card[data-metric]{cursor:pointer;width:100%}
+/* KPI 分组块：主块（成交与订单）紫色主题强调，三辅块中性白底 2×2 紧凑排布 */
+.kpiHero{margin-bottom:14px}
+.kpiTri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.kpiBlock{padding:12px 8px}
+.kpiBh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:2px 12px 6px}
+.kpiBh h3{font-size:13.5px;font-weight:640;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.kpiBh small{font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpiDot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#c4cada}
+.kpiDot.g0{background:#3182d6}.kpiDot.g1{background:#e9853c}.kpiDot.g2{background:#10987a}
+.kpiCells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpiCells.two{grid-template-columns:1fr 1fr;row-gap:2px}
+.kpiCell{display:block;text-align:left;min-width:0;border-radius:11px;padding:8px 14px;border-left:1px solid #edf0f6}
+.kpiCell:first-child,.kpiCell.chosen,.kpiCells.two .kpiCell:nth-child(odd){border-left-color:transparent}
+.kpiCell .kpiLb{display:block;font-size:12px;color:#7b849a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpiCell strong{display:block;font-size:clamp(17px,1.6vw,23px);letter-spacing:-.5px;color:var(--ink);margin:2px 0;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpiCell small{display:block;font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpiCell em{font-weight:600}
+.kpiCell[data-metric]{cursor:pointer;width:100%}
+.kpiCell[data-metric]:hover{background:#f7f8fc}
+.kpiCell.chosen{background:linear-gradient(90deg,#f1efff,#fbfaff)}
+.kpiCell.chosen .kpiLb{color:#4c3ec9}
+.kpiBlock.hero{background:linear-gradient(120deg,#f7f5ff 0%,#fff 44%);border-color:#d9d3fb;padding:12px 8px 14px}
+.kpiBlock.hero .kpiBh{padding:4px 16px 4px}
+.kpiBlock.hero h3{font-size:15px;color:#3b2fae}
+.kpiBlock.hero .kpiBh small{color:#8a86b8}
+.kpiBlock.hero .kpiCell{padding:10px 18px}
+.kpiBlock.hero .kpiCell .kpiLb{font-size:12.5px}
+.kpiBlock.hero .kpiCell strong{font-size:clamp(22px,2.2vw,31px);letter-spacing:-.8px;margin:3px 0}
+.kpiBlock.hero .kpiCell.chosen{background:linear-gradient(90deg,#e9e5ff,#f4f2ff);box-shadow:inset 3px 0 0 #6454ea}
+.kpiBlock.hero .kpiCell.chosen strong{color:#2b1f9e}
+.kpiBlock.hero .kpiCell[data-metric]:hover{background:#f1efff}
+.kpiBlock.sub .kpiBh h3{font-size:13.5px;color:#44506a}
+.kpiBlock.sub .kpiCell{padding:6px 14px}
+.kpiBlock.sub .kpiCell strong{font-size:clamp(16px,1.35vw,19px);letter-spacing:-.3px;margin:1px 0}
+.kpiBlock.sub .kpiCell .kpiLb{font-size:11.5px;color:#8b93a8;white-space:normal;line-height:1.35}
+.kpiBlock.sub .kpiCell small{font-size:11px}
+.kpiBlock.sub .kpiCell.chosen{box-shadow:inset 2px 0 0 #978cf5}
+@media(max-width:1140px){.kpiTri{grid-template-columns:1fr 1fr;gap:10px}.kpiTri .kpiBlock:last-child{grid-column:1/-1}}
+@media(max-width:950px){.kpiTri{grid-template-columns:1fr}.kpiTri .kpiBlock:last-child{grid-column:auto}.kpiBlock.hero .kpiCells{grid-template-columns:1fr 1fr}.kpiBlock.hero .kpiCell:nth-child(odd){border-left-color:transparent}}
 .stat small{display:block}
 @media(max-width:720px){.stats>*{flex-basis:140px}.segment{flex-wrap:wrap}.heading small{line-height:1.7}}
 
@@ -3131,3 +3170,112 @@ dialog .adPolItemBar input:focus{outline:none;border-color:#8f84f2!important;box
 .adPolItems{max-height:118px;overflow:auto;padding:6px 8px;border:1px solid #e6e9f2;border-radius:10px;background:#fafbfe;gap:4px 14px;align-content:flex-start}
 .adPolItems label.chk{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px}
 .adPolItems label.chk i{font-style:normal;color:#98a0b3;font-size:11px}
+
+/* 第 26 轮 · 公共 / 平台店铺：跨平台店铺档案与授权统一管理（Temu / TikTok Shop / Shopee） */
+.shopDist{padding:18px 22px;margin-bottom:18px}
+.shopDist .between{margin-bottom:14px}
+.shopDist h3{margin:0 0 3px}
+.shopBars{display:flex;gap:26px;flex-wrap:wrap}
+.shopBars>div{flex:1 1 220px;min-width:200px}
+.shopBars .barHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.shopBars b{font-size:20px;color:#1a2339;font-variant-numeric:tabular-nums}
+.shopBars small{display:block;color:#7c8599;font-size:12px;margin-top:4px}
+.shopBars i{display:block;height:7px;border-radius:99px;background:#eef0f7;margin-top:10px;overflow:hidden}
+.shopBars em{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7d6cf5,#5a48e0);min-width:4px}
+.platTag{display:inline-flex;align-items:center;padding:3px 9px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;background:#eef0f7;color:#3b4660}
+.platTag.temu{background:#ffe9dc;color:#b4440e}
+.platTag.shopee{background:#ffeadd;color:#c2410c}
+.platTag.tiktok{background:#e7ebf3;color:#1d2939}
+.shopCard{padding:0;overflow:hidden}
+.shopCard .filters{padding:16px 20px 0;margin-bottom:14px}
+.shopCard .adPager{margin:0 20px 14px}
+.shopTbl{overflow:auto}
+.shopTbl table{min-width:1080px}
+.shopTbl td{vertical-align:middle;white-space:nowrap}
+.shopTbl .store{font-weight:560}
+.shopTbl td small{display:block;color:#8a93a8;margin-top:2px;font-size:11.5px}
+.shopTbl td b{font-weight:600}
+.shopOps{display:inline-flex;gap:10px;white-space:nowrap}
+.shopSt{font-size:12.5px}
+.shopSt.on{color:#128662}
+.shopSt.off{color:#8a93a8}
+.status.bad{background:#fdecec;color:#c0392b}
+.status.wait{background:#eef0f6;color:#66718a}
+.shopEmpty{text-align:center;color:#7c8599;padding:34px 0!important}
+.shopForm{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:6px}
+.shopForm label{display:block;font-size:12.5px;color:#5a6478}
+.shopForm label input,.shopForm label select{width:100%;max-width:none;margin:5px 0 0!important;padding:10px!important}
+.shopForm label input:disabled{background:#f5f6fa;color:#7c8599}
+@media (max-width:720px){.shopForm{grid-template-columns:1fr}}
+
+/* —— 第 27 轮 · 平台店铺：视图切换 + 分平台授权管理 + 授权弹窗 —— */
+.shopHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.shopSeg{display:inline-flex;background:#f1f0fb;border:1px solid #e3e0f7;border-radius:10px;padding:3px;gap:2px}
+.shopSeg button{border:0;background:transparent;padding:7px 16px;border-radius:8px;font-size:13px;color:#5a5876;cursor:pointer}
+.shopSeg button.on{background:#fff;color:#5b45e0;font-weight:600;box-shadow:0 1px 3px rgba(60,45,160,.14)}
+.authWrap{display:grid;gap:14px;margin-top:14px}
+.authCard{padding:18px 20px}
+.authCard h3{display:flex;align-items:center;gap:8px;margin:0 0 3px}
+.authCard>.between small{display:block;line-height:1.55}
+.authGroup{border:1px solid #eceaf7;border-radius:12px;padding:12px 14px;margin-top:12px;background:#fbfaff}
+.authGroupHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.authGroupHead b{font-size:13.5px;color:#232041}
+.authGroupHead small{display:block;color:#827e9c;font-size:12px;margin-top:2px}
+.authShops{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.authShop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid #eeecf8;border-radius:10px;padding:9px 10px}
+.authShop .store{flex:1 1 150px;min-width:0;font-size:13px}
+.authShop small{width:100%;color:#8b88a3;font-size:11.5px}
+.authMers{display:grid;gap:6px}
+.authMer{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #eeecf8;border-radius:9px;padding:8px 10px;flex-wrap:wrap}
+.authMer b{font-size:12.5px;color:#2b2850;min-width:64px}
+.authMer small{flex:1;color:#8b88a3;font-size:12px}
+.authSteps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.authStep{font-size:12px;padding:5px 12px;border-radius:999px;background:#f3f2fa;color:#8a87a3;border:1px solid #e8e6f5}
+.authStep.on{background:#ece8ff;color:#5b45e0;border-color:#cfc6fb;font-weight:600}
+.authStep.done{background:#e9f8ef;color:#1f8a4c;border-color:#c3ecd3}
+.authBox{display:grid;gap:8px;margin-bottom:12px}
+.authKv{display:grid;grid-template-columns:96px 1fr;gap:2px 12px;background:#faf9ff;border:1px solid #efedfa;border-radius:10px;padding:9px 12px}
+.authKv span{color:#8b88a3;font-size:12px;grid-row:span 2}
+.authKv b{font-size:13px;color:#25224a;word-break:break-all}
+.authKv i{font-style:normal;font-size:11.5px;color:#8b88a3}
+.authLink{background:#f6f4ff;border:1px dashed #cfc6fb;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.authLink b{display:block;font-size:12px;color:#5b45e0;margin-bottom:5px}
+.authLink code{display:block;font-size:11.5px;color:#4b3fb0;word-break:break-all;line-height:1.6;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.authSeller{border:1px solid #eceaf7;border-radius:12px;padding:14px 16px;background:#fff;margin-bottom:12px}
+.authSellerHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #f0eef9}
+.authSellerHead b{color:#ee4d2d;font-size:13.5px}
+.authSellerHead small{color:#8b88a3;font-size:11.5px}
+.authSeller p{font-size:13px;color:#3a3760;margin:6px 0;line-height:1.6}
+.authList{margin:6px 0 6px 18px;padding:0;font-size:13px;color:#3a3760;line-height:1.8}
+dialog .hintTxt code{background:#f1effa;border-radius:5px;padding:1px 5px;font-size:11.5px;color:#4b3fb0;word-break:break-all}
+
+/* —— 第 28 轮 · 授权管理筛选条 + 平台 Tab + 接入勾选 —— */
+.authToolCard{margin-bottom:14px;padding:14px 16px}
+.authToolCard .toolbar{margin:0 0 10px}
+.authTabs{display:flex;gap:6px;flex-wrap:wrap}
+.authTabs button{border:1px solid #e3e0f7;background:#fff;color:#5a5876;font-size:12.5px;padding:6px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.authTabs button i{font-style:normal;font-size:11px;background:#f1effa;color:#8b88a3;border-radius:999px;padding:1px 7px}
+.authTabs button.on{background:#5b45e0;border-color:#5b45e0;color:#fff}
+.authTabs button.on i{background:rgba(255,255,255,.22);color:#fff}
+.authPicks{display:grid;gap:6px;margin:10px 0}
+.authPick{display:flex;align-items:center;gap:8px;border:1px solid #e8e5f6;border-radius:9px;padding:8px 10px;font-size:13px;color:#2b2850;background:#fff}
+.authPick small{color:#8b88a3;font-size:11.5px;margin-left:auto}
+.authPick.off{color:#8b88a3;background:#faf9fd}
+#shopeeNewMerchant{max-width:none;width:100%;padding:8px 10px;border:1px solid #dfe3ee;border-radius:9px;font-size:13px;background:#fff}
+
+/* 开发接口入口（由 api-docs.js 统一管理，每页右下角小按钮） */
+#page{position:relative}
+.apiDocFab{position:fixed;right:18px;bottom:18px;z-index:40;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;border-radius:999px;border:1px solid #d9d7f5;background:rgba(255,255,255,.94);color:#4b3fd0;font-size:12px;font-weight:700;letter-spacing:.4px;box-shadow:0 4px 14px rgba(35,31,90,.14);cursor:pointer;backdrop-filter:blur(6px)}
+.apiDocFab:hover{background:#f2f1ff;border-color:#b9b4f0}
+.apiDocFab:focus-visible{outline:2px solid #7b6ee6;outline-offset:2px}
+.apiDocDlg .wrap{max-height:52vh;overflow:auto}
+.apiDocMeta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.apiDocChip{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:#f4f6fb;border:1px solid #e2e6f0;font-size:11.5px;color:#44506a}
+.apiDocSec{margin:14px 0 6px;font-size:13px;color:#1f2a44}
+.apiDocTable td{vertical-align:top;font-size:12.5px;line-height:1.65}
+.apiDocTable td:first-child{min-width:150px}
+.apiDocTable td:nth-child(2){min-width:200px}
+.apiDocCode{display:inline-block;margin:2px 4px 2px 0;padding:2px 7px;border-radius:6px;background:#f3f2ff;border:1px solid #e2e0ff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#3d34b8;word-break:break-all}
+.apiDocNo{color:#7a8398;font-size:12px}
+.apiDocList{margin:4px 0 0 18px;padding:0;font-size:12.5px;color:#3b4660;line-height:1.8}
+@media (max-width:850px){.apiDocFab{right:12px;bottom:70px}}

@@ -1297,3 +1297,22 @@ AI 自动化先不动（它依赖基础模块数据）；这一轮把 12-17 新�
 - **CHANGELOG.md**：原 README 全文（功能说明 + 第 1–46 轮记录）原样归档到本文件，后续每轮记录追加到这里。
 - **AGENTS.md**：文件清单与文件分工加入 `CHANGELOG.md`；规则 2.10 改为「每轮记录写 CHANGELOG.md，README 仅在接口 / 流程 / 字段变更时同步」；交付清单同步更新。
 - **范围**：只改文档（README.md / CHANGELOG.md / AGENTS.md），未改任何 js / css，无需 bump 版本号。
+
+
+## 第 48 轮（2026-12-21 · 平台店铺修正：Temu 改为店铺级授权；新增 Shopee 店铺不再让用户在 Tengo 里选主账号）
+- **Temu 授权维度改为店铺级**（`workspace.js` / `data.js`）：授权管理里 Temu 不再按主体 × 商家号聚合，改为与 TikTok Shop 同样的店铺行表（`platAuthTable('Temu')`，200 行）——列：店铺 / 商家编号、经营模式（全托管 / 半托管）、市场、授权状态、令牌到期（种子新增 `exp`，用店铺序号确定性派生，不消耗随机序列，KPI 与分布不变）、操作（去授权 / 重新授权 / 撤销授权）。授权弹窗改为 3 步（确认授权店铺 → Temu 卖家确认 → 回调换取令牌），只影响当前店铺，同商家号下其他店铺不受影响；撤销弹窗同口径。删除 `shopAuthRevokeM` / `shopRevokeDoM` / `temuMerchantRevokeModal` 与 `m:` 前缀；店铺档案 Temu 行操作改为「去授权 / 重新授权 + 撤销授权 + 编辑」；`PLAT_AUTH_TIP.Temu` 与分布条文案同步（店铺级授权）；接口路径仍标「以 Temu 开放平台官方文档为准」。
+- **授权管理筛选口径**：三个平台均按店铺逐行匹配；Tab 计数 全部 236 = Shopee 11 + TikTok 25 + Temu 200；命中计数改为「命中 Shopee n · TikTok n · Temu n 家店铺」。
+- **新增店铺 → Shopee 授权接入流程修正**（`shopeeNewAuthModal`）：不再在 Tengo 侧预选主账号。① 生成 Shopee 授权链接（说明由卖家在 Shopee 自行登录确认，Tengo 不参与选号）；② 演示用「Shopee 卖家中心 · 登录并授权」模拟页，卖家登录哪个账号（`#shopeeLoginAcct`，蓝鲸 M1001 / 木棉 M1002）只在 Shopee 模拟页内选择；③ 回调结果展示 `main_account_id`、换令牌说明与可接入店铺清单（已接入置灰，未接入新店可勾选），识别到的账号标「来自回调，非 Tengo 选择」；完成接入写入 `db.shopReg.custom`。
+- **权限**：`SHOP_MUT_ACTS` 去掉 `shopAuthRevokeM` / `shopRevokeDoM`（已无对应操作）；其余不变。
+- **版本**：`data.js?v=20261221-31`、`workspace.js?v=20261221-18`。
+- **回归**（无头 Chrome，`/tmp/tengo-shop-review` 已清理）：3 角色 × 全路由 0 异常、0 坏值；授权管理 Tab 全部 236 / Shopee 11 / TikTok 25 / Temu 200，Temu 表 200 行、表头 7 列；Temu 待授权店 TM0093（云弧配件·法国店，merchant TM1016）3 步授权 → 该店已连接、同商家号 TM0075 状态不变；撤销 → 该店待授权；只看需处理 Shopee 1 / TikTok 7 / Temu 35；已失效 TikTok 1 / Temu 6；搜索「TM1001 全托管」→ Temu 3 家；新增店铺选 Shopee 第 1 步无任何账号下拉，第 2 步模拟卖家登录选 M1002 → 第 3 步回调 `main_account_id=M1002`、4 家店铺（3 家已接入置灰 + 木棉跨境·Shopee 新店可勾选）→ 完成接入 `TS2401` MY 义乌韵淼 / M1002 / 已连接，总数 237；只读点新增店铺被拦。
+
+## 第 49 轮（2026-12-22 · 每页新增「API」小按钮：每页功能调用的接口清单，单独在 api-docs.js 维护）
+
+- **新增 `api-docs.js`（单独管理）**：`API_DOCS` 按 43 条路由 id 维护「功能 → 调用的 Shopee API / 自研逻辑 → 说明」，含页面授权 / 链路（`auth`）、口径说明（`note`）、自研 / 本地逻辑（`local`）；提供 `apiDocButton(id)`（右下角 `API` 小按钮，`data-act="apiDoc"`）与 `apiDocModal(key)`（弹窗内为三列表格 + 元信息 chips）；未登记路由显示兜底提示。
+- **统一注入（不改各页面）**：`app.js` 的 `render()` 在 `#page` 末尾统一追加 `apiDocButton(current.id)`；`action()` 最前面接 `apiDoc` → `apiDocModal(key)`；只读白名单 `RO_ACTS` 增加 `apiDoc`（3 个角色都可查看，写操作拦截不变）；`index.html` 在 `app.js` 前加载 `api-docs.js`。
+- **覆盖范围**：经营概览（看板 / 商品分析 / 流量分析 / 营销分析 / 经营分析 / 店铺对比 / 经营诊断 / 待办中心）、AI 自动化、商品管理 4 页、活动营销 3 页、广告投放、联盟营销、内容运营 6 页、订单管理 5 页、财务管理 5 页、公共工作台 9 页，共 43 条路由；已有的模块专属接口弹窗保留作为更细口径参考。
+- **样式（`style.css`）**：`.apiDocFab` 右下角胶囊小按钮（移动端抬高避让）、`.apiDocDlg` 表格滚动与 `.apiDocCode` 接口名 code 样式、`.apiDocMeta / .apiDocChip / .apiDocSec / .apiDocList`。
+- **文档**：README §2.1 文件表加 `api-docs.js` 行、新增 §2.6「每页开发接口入口（`api-docs.js`）」；AGENTS.md 文件分工登记 `api-docs.js`。
+- **版本**：`api-docs.js?v=20261222-1`（新增）、`app.js?v=20261222-1`、`style.css?v=20261222-1`。
+- **回归**（无头 Chrome，`/tmp/tengo-review` 已清理）：43 条路由全部命中 `API_DOCS`（`missing=[]`）、每页都有 `.apiDocFab`（`noBtn=[]`）、页面与弹窗 0 个 `NaN` / `undefined` / `Infinity`、0 个异常；u3 只读 / u2 运营点击均可打开接口弹窗。`node --check api-docs.js app.js business.js` 通过。

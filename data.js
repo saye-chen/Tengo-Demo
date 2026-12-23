@@ -47,6 +47,52 @@ Object.assign(stores[7],{itemLimit:400,reservedStock:120})
 Object.assign(stores[8],{itemLimit:300,reservedStock:0})
 Object.assign(stores[9],{itemLimit:350,reservedStock:0})
 Object.assign(stores[10],{itemLimit:350,reservedStock:0})
+// —— 跨平台店铺档案（公共/平台店铺）：Shopee 行由 stores 实时派生（授权状态走 db.disabled），
+// Temu ×200、TikTok Shop ×25 为固定种子生成的演示档案，合计 236 家；授权模拟 / 编辑 / 新增只写 db.shopReg，不影响 Shopee 模块的 scoped() 范围 ——
+const PLAT_MARKETS={
+ Temu:{US:'美国',UK:'英国',DE:'德国',FR:'法国',IT:'意大利',ES:'西班牙',NL:'荷兰',PL:'波兰',SE:'瑞典',CH:'瑞士',JP:'日本',KR:'韩国',CA:'加拿大',AU:'澳大利亚',MX:'墨西哥',BR:'巴西',AE:'阿联酋',SA:'沙特',MY:'马来西亚',PH:'菲律宾',TH:'泰国',VN:'越南',SG:'新加坡'},
+ 'TikTok Shop':{US:'美国',UK:'英国',IE:'爱尔兰',DE:'德国',FR:'法国',IT:'意大利',ES:'西班牙',JP:'日本',MX:'墨西哥',BR:'巴西',ID:'印尼',MY:'马来西亚',PH:'菲律宾',TH:'泰国',VN:'越南',SG:'新加坡'}
+}
+// 市场名 → 站点代码（两平台同名市场代码一致，供新增 / 编辑店铺的下拉使用）
+const SHOP_MARKET_CODES=Object.fromEntries(Object.values(PLAT_MARKETS).flatMap(m=>Object.entries(m).map(([c,n])=>[n,c])))
+// Shopee 11 家店铺的创建人 / 创建时间 / 店长（按 stores 下标）
+const SHOP_REG_META=[['陈晨','2026-11-18','王宁'],['陈晨','2026-11-20','王宁'],['林悦','2026-11-22','周晓'],['林悦','2026-11-25','周晓'],['陈晨','2026-12-01','王宁'],['林悦','2026-12-02','刘洋'],['林悦','2026-12-05','周晓'],['林悦','2026-12-06','刘洋'],['陈晨','2026-12-10','王宁'],['林悦','2026-12-12','刘洋'],['林悦','2026-12-13','刘洋']]
+// 平台店铺的主体（9 家公司）；品牌池按主体区分，保证 236 家店铺名全局不重复
+const SHOP_OWNERS=['义乌韵淼电子商务有限公司','顺洵电子商务有限公司','云凌商贸有限公司','泉州市解缆见月数字科技有限公司','安阳誉绰网络科技有限公司','杭州雷雨文化传播有限公司','杭州影子电子商务有限公司','杭州全天候网络科技有限公司','杭州诗或电子商务有限公司']
+const SHOP_BRANDS=Object.fromEntries(SHOP_OWNERS.map(o=>{const key=o.replace(/^义乌|^泉州|^安阳|^杭州/g,'').replace(/(电子商务|商贸|网络科技|数字科技|文化传播)有限公司$/,'').replace('市解缆见月','见月');return [o,['优选','百货','家居','数码','户外','美妆','配件','运动'].map(x=>key+x)]}))
+// Shopee 行仍由 stores 派生（内部主体是蓝鲸跨境 / 木棉贸易，供 Shopee 模块 scope 使用），在平台店铺页映射为公司名
+const SHOP_OWNER_ALIAS={'蓝鲸跨境':'杭州雷雨文化传播有限公司','木棉贸易':'义乌韵淼电子商务有限公司'}
+// 同一主体在同一平台下可开多个商家号（店群）：每个主体 Temu 6 个 / TikTok Shop 3 个
+const SHOP_MERCHANTS=Object.fromEntries(SHOP_OWNERS.map((o,i)=>[o,{Temu:[0,1,2,3,4,5].map(k=>'TM'+(1001+i*6+k)),'TikTok Shop':[0,1,2].map(k=>'TT'+(1001+i*6+k))}]))
+const SHOP_PEOPLE={by:['陈晨','林悦','周晓','王宁'],mgr:['王宁','刘洋','周晓','李萌','赵倩','孙航','陈璐','何昊','郑楠','冯雪']}
+function seedPlatformShops(){
+ let seed=20261216
+ const rnd=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296),pick=a=>a[Math.floor(rnd()*a.length)]
+ const used=new Set(),date=d=>new Date(Date.UTC(2026,11,15-d)).toISOString().slice(0,10)
+ const mk=(platform,owner,id)=>{
+  const markets=Object.entries(PLAT_MARKETS[platform]),brands=SHOP_BRANDS[owner]
+  let code,market,name
+  do{[code,market]=pick(markets);name=pick(brands)+'·'+market+'店'}while(used.has(name))
+  used.add(name)
+  const a=rnd(),st=rnd(),auth=a<.8?'已连接':a<.89?'即将到期':a<.95?'待授权':'已失效'
+  // 授权维度按平台区分：TikTok Shop 与 Temu 均为店铺级授权（有 token 到期日；TikTok 另有授权范围，Temu 区分全托管 / 半托管）
+  const r={id,platform,name,code,market,owner,merchant:pick(SHOP_MERCHANTS[owner][platform]),status:st<.93?'启用':'停用',auth,by:pick(SHOP_PEOPLE.by),at:date(Math.floor(rnd()*120)),mgr:pick(SHOP_PEOPLE.mgr)}
+  if(platform==='TikTok Shop'){r.exp=auth==='已连接'?date(-(10+Math.floor(rnd()*50))):auth==='即将到期'?date(-(1+Math.floor(rnd()*3))):'';r.scopes=auth==='已连接'||auth==='即将到期'?'商品 / 订单 / 物流 / 财务':''}
+  if(platform==='Temu'){r.mode=rnd()<.5?'全托管':'半托管';const h=parseInt(id.slice(2),10)||1;r.exp=auth==='已连接'?date(-(10+h%50)):auth==='即将到期'?date(-(1+h%3)):''}
+  return r
+ }
+ const rows=[]
+ for(let i=0;i<200;i++)rows.push(mk('Temu',SHOP_OWNERS[i%SHOP_OWNERS.length],'TM'+String(i+1).padStart(4,'0')))
+ for(let i=0;i<25;i++)rows.push(mk('TikTok Shop',SHOP_OWNERS[i%SHOP_OWNERS.length],'TT'+String(i+1).padStart(4,'0')))
+ return rows
+}
+// 平台店铺统一档案（按创建时间倒序）：Shopee 行带 shopee=店铺下标（走原有 data-auth 模拟授权 / 断开），其余行 shopee=null
+function platformShops(){
+ const reg=db.shopReg&&typeof db.shopReg==='object'?db.shopReg:{},off=db.disabled||[]
+ const live=stores.map(s=>{const m=SHOP_REG_META[s.i]||['陈晨','2026-11-18','王宁'];return {id:'S'+s.i,platform:'Shopee',name:s.name,code:s.code,market:s.market,owner:SHOP_OWNER_ALIAS[s.owner]||s.owner,merchant:s.merchantId||'店铺级授权',status:'启用',auth:off.includes(s.i)?'待授权':'已连接',by:m[0],at:m[1],mgr:m[2],shopee:s.i}})
+ const demo=seedPlatformShops().concat(Array.isArray(reg.custom)?reg.custom:[]).map(r=>{const o={...r,...((reg.edit||{})[r.id]||{})};return {...o,auth:((reg.auth||{})[r.id])||o.auth,shopee:null}})
+ return live.concat(demo).sort((a,b)=>String(b.at).localeCompare(String(a.at))||String(a.id).localeCompare(String(b.id)))
+}
 // 选品货源池（36 款 · 9 类目各 4 款）：公共工作台「选品市场 / 选品商城 / 素材库 / 素材创作 / 认领」共用同一份货源。
 // 第 9 个元素是选品商城货源字段：供应商 / 发货地 / 起订量 / 发货时效(h) / 评分 / 月销 / 认证 / 规格 / 阶梯价(首档=采购价) / 上架日 / 角标；
 // 老 13 款建议零售维持 cost×2.2（下标 0–12 不变，素材库与草稿 sourceProduct 均按此引用），新增 23 款按 1.9–3.3 倍率定价，
@@ -1321,8 +1367,8 @@ const seedMaterials=()=>[
  {pi:8,src:'商城选中',at:'2026-12-15 18:20',note:'选品商城 · 20000mAh 移动电源'},
  {pi:10,src:'商城选中',at:'2026-12-15 18:26',note:'选品商城 · 纯棉圆领女士T恤'}
 ]
-const defaultDb=()=>({materials:seedMaterials(),pickAi:{msgs:[]},disabled:[8],drafts:seedDrafts(),shopItems:seedShopItems(),publishTasks:seedPublishTasks(),templates:seedTemplates(),sizeCharts:seedSizeCharts(),scSync:{},log:seedLog(),orderCases:seedOrderCases(),steps:{},tasks:[],marketing:seedMarketing(),ads:seedAds(),finance:seedFinance(),seq:{task:2000,item:8820000,model:7123100,global:2000,draft:2000,tpl:100,ad:1100,en:1100}})
-const state={days:14,metric:'sales',owner:'',market:'',shop:'',open:'经营中心',tab:'',query:'',q:'',fSite:'',fShop:'',fState:'',fCat:'',fSrc:'',fOwner:'',fTgt:'',fGlobal:'',fPlatform:'',fAssignee:'',fSort:'',fDir:'',page:1,user:'u1',pendingTab:'',fTplShop:'',fTplState:'',mSt:'',mShop:'',mQ:'',cType:'',cSite:'',cSt:'',rSt:'',eTool:'',eShop:'',eSt:'',efCamp:'',efShop:'',efSt:'',mkPg:{},adType:'',adStatus:'',adDim:'店铺',adQ:'',adLedger:'',adMetric:'gmv',adHour:'spend',adOpt:'',adSort:'',adSel:[],polSt:'',polQ:'',polPg:1,adPageSize:10,adPg:{},finSt:'',finQ:'',finPage:1,finWt:'',finWtPage:1,finReconSt:'',autoQ:'',autoSt:'',autoMode:'',autoTrg:'',autoRunQ:'',autoRunSt:'',autoRunRule:'',autoLibQ:'',autoLibMod:'',mallCat:'',mallQ:'',mallPlat:'',mallSite:'',mallSort:'',mallOnlyNew:false,mallPage:1,mallPs:12,mallPicked:[]}
+const defaultDb=()=>({materials:seedMaterials(),pickAi:{msgs:[]},disabled:[8],drafts:seedDrafts(),shopItems:seedShopItems(),publishTasks:seedPublishTasks(),templates:seedTemplates(),sizeCharts:seedSizeCharts(),scSync:{},log:seedLog(),orderCases:seedOrderCases(),steps:{},tasks:[],marketing:seedMarketing(),ads:seedAds(),finance:seedFinance(),shopReg:{auth:{},edit:{},custom:[],token:{},seq:2400},seq:{task:2000,item:8820000,model:7123100,global:2000,draft:2000,tpl:100,ad:1100,en:1100}})
+const state={days:14,metric:'sales',owner:'',market:'',shop:'',open:'经营中心',tab:'',query:'',q:'',fSite:'',fShop:'',fState:'',fCat:'',fSrc:'',fOwner:'',fTgt:'',fGlobal:'',fPlatform:'',fAssignee:'',fSort:'',fDir:'',page:1,user:'u1',pendingTab:'',fTplShop:'',fTplState:'',mSt:'',mShop:'',mQ:'',cType:'',cSite:'',cSt:'',rSt:'',eTool:'',eShop:'',eSt:'',efCamp:'',efShop:'',efSt:'',mkPg:{},adType:'',adStatus:'',adDim:'店铺',adQ:'',adLedger:'',adMetric:'gmv',adHour:'spend',adOpt:'',adSort:'',adSel:[],polSt:'',polQ:'',polPg:1,adPageSize:10,adPg:{},finSt:'',finQ:'',finPage:1,finWt:'',finWtPage:1,finReconSt:'',autoQ:'',autoSt:'',autoMode:'',autoTrg:'',autoRunQ:'',autoRunSt:'',autoRunRule:'',autoLibQ:'',autoLibMod:'',mallCat:'',mallQ:'',mallPlat:'',mallSite:'',mallSort:'',mallOnlyNew:false,mallPage:1,mallPs:12,mallPicked:[],fPSPlat:'',fPSAuth:'',fPSSt:'',shopQ:'',shopPs:20,shopView:'list',authQ:'',authPlat:'',authSt:'',authTodo:''}
 // Shopee 模块统一数据范围：已授权店铺（db.disabled = 未完成授权，不进入筛选 / 统计 / 列表，只用于公共/平台店铺授权）
 function scoped(){const off=db.disabled||[];return stores.filter(s=>!off.includes(s.i)&&(!state.owner||state.owner===s.owner)&&(!state.market||state.market===s.market)&&(!state.shop||state.shop===s.name))}
 const storageKey='tengo.shopee.v17'
@@ -1385,6 +1431,13 @@ if(!db.seq.tpl)db.seq.tpl=100
  if(!db.seq.model||db.seq.model<7123100)db.seq.model=7123100
 }
 if(!db.orderCases)db.orderCases=seedOrderCases()
+// 兼容旧缓存：平台店铺的授权模拟 / 编辑 / 新增记录（旧缓存没有 shopReg，补空对象即可，种子档案本身是固定生成的）
+if(!db.shopReg||typeof db.shopReg!=='object')db.shopReg={auth:{},edit:{},custom:[],seq:2400}
+if(!db.shopReg.auth||typeof db.shopReg.auth!=='object')db.shopReg.auth={}
+if(!db.shopReg.edit||typeof db.shopReg.edit!=='object')db.shopReg.edit={}
+if(!Array.isArray(db.shopReg.custom))db.shopReg.custom=[]
+if(!db.shopReg.seq)db.shopReg.seq=2400
+if(!db.shopReg.token||typeof db.shopReg.token!=='object')db.shopReg.token={}
 if(!db.marketing||!Array.isArray(db.marketing.campaigns))db.marketing=seedMarketing()
 if(!db.ads||!Array.isArray(db.ads.campaigns))db.ads=seedAds()
 if(!db.seq.ad)db.seq.ad=1100

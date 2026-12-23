@@ -47,7 +47,8 @@ Tengo 是 **Shopee Open Platform 官方 API 口径 + Tengo 自研运营能力** 
 | 14 | `orders.js` | 订单列表、订单详情、批量发货、物流追踪、售后管理、`orderApi()` 接口范围 | 订单管理 |
 | 15 | `order-desk.js` | 订单总览（KPI / 趋势 / 店铺排名）、取消 / 发货 / 售后等操作弹窗 | 订单管理 / 订单总览 |
 | 16 | `affiliate.js` | 联盟营销（AMS）：概览、公开活动、定向活动、联盟伙伴 / 达人、效果分析、转化与核销、账单 | 联盟营销 |
-| 17 | `app.js` | 路由 `route()` / `render()` / `sidebar()`、事件委托、认领 `claim()`、弹窗 `modal()`、权限拦截（capture 阶段） | 全局框架 |
+| 17 | `api-docs.js` | 开发接口文档：按路由维护「功能 → 调用的 Shopee API / 自研逻辑」`API_DOCS`，提供 `apiDocButton()` / `apiDocModal()`（每页右下角 `API` 小按钮，统一注入） | 全模块（开发查阅） |
+| 18 | `app.js` | 路由 `route()` / `render()` / `sidebar()`、事件委托、认领 `claim()`、弹窗 `modal()`、权限拦截（capture 阶段） | 全局框架 |
 
 ### 2.2 数据层与同源口径
 
@@ -93,6 +94,13 @@ Tengo 是 **Shopee Open Platform 官方 API 口径 + Tengo 自研运营能力** 
 - 所有拼进 HTML 的数据用 `esc()` 转义；金额 / 百分比用 `fmtCur` / `money` / `pct`；弹窗用 `modal()`，提示用 `notify()`，写日志用 `log()`，落盘用 `save()`；按钮 / 卡片 / 表格 / 筛选条沿用现有 class 与 `btn()` / `link()` / `opButton()` 等组件。
 - **版本号独立 bump**：改哪个 css / js 就递增 `index.html` 里对应文件的 `?v=YYYYMMDD-N`，未改的文件不动。
 - 改动种子 / 结构必须写旧缓存兼容；每次改动跑 `node --check` + 无头 Chrome 3 角色全路由回归（见 AGENTS.md §3.6）。
+
+### 2.6 每页开发接口入口（`api-docs.js`）
+
+- 43 条路由每一页右下角都有一个小 `API` 按钮（`data-act="apiDoc"`），由 `app.js` 的 `render()` 统一注入 `apiDocButton(current.id)`，页面自身不用各自维护按钮；点击走 `action()` → `apiDocModal(key)`。
+- 弹窗内容全部来自 `api-docs.js` 的 `API_DOCS`（按路由 id 索引）：页面授权 / 链路、功能 → 接口 → 说明、自研 / 本地逻辑；未开放或本地模拟的能力直接写「无直接接口」或「待核对」。
+- **维护规则**：新增 / 调整功能时只改 `api-docs.js` 对应条目；接口名、层级、限制以 Shopee 官方为准。没登记的页面会显示兜底提示，回归时会检查 43 条路由无 `missing`。
+- 原有的模块专属接口弹窗（广告「接口与规则」、财务「API 范围与口径」、订单「API 范围」、联盟「接口与口径」、内容「接口」、营销「营销工具 × API 能力矩阵」）保留，作为更细的模块口径参考。
 
 ---
 
@@ -216,7 +224,7 @@ Tengo 是 **Shopee Open Platform 官方 API 口径 + Tengo 自研运营能力** 
   - 选品市场（AI 对话式选品 `renderPickMsg` / `pickMarketPage`）、全球概览（站点 / 类目机会 + 世界地图）、选品商城（36 款货源 = 9 类目 × 4，平台 1688 ×25 / TikTok Shop ×8 / 淘宝 ×3，12 家供应商，`mallPage` / `mallDetail`）；
   - 素材库（`materialsPage`）沉淀采集 / 选品 / 商城货源 → 素材创作（`creationPage`，素材简报 / 图片提示 / 视频脚本）；
   - **认领至 Shopee** → `claim(id)`（`app.js`）创建草稿进入商品管理采集箱，见 §4.1。
-- **平台店铺**：`platformShops()` 236 家 = Temu 200（`TM0001–TM0200`）+ TikTok Shop 25（`TT0001–TT0025`）+ Shopee 11（实时由 `stores` 派生，`SHOP_OWNER_ALIAS` 映射公司名）；9 家主体 `SHOP_OWNERS`；页面 KPI、各平台分布条、筛选 / 分页 / 新增 / 编辑 / 模拟授权（授权状态写 `db.shopReg`，Shopee 模拟授权联动 `db.disabled`）。
+- **平台店铺**：`platformShops()` 236 家 = Temu 200（`TM0001–TM0200`）+ TikTok Shop 25（`TT0001–TT0025`）+ Shopee 11（实时由 `stores` 派生，`SHOP_OWNER_ALIAS` 映射公司名）；9 家主体 `SHOP_OWNERS`；页面 KPI、各平台分布条、筛选 / 分页 / 新增 / 编辑 / 模拟授权（授权状态写 `db.shopReg`，Shopee 模拟授权联动 `db.disabled`）。 「授权管理」视图按平台建模：Shopee 按 merchant 分组（3 步 OAuth 弹窗），TikTok Shop / Temu 为店铺级授权行表（Temu 含经营模式与令牌到期，单店授权 / 撤销互不影响），顶部有搜索 / 授权状态 / 只看需处理 / 平台 Tab 筛选；新增店铺选 Shopee 走 3 步授权接入（不含 Tengo 侧选主账号，卖家在模拟 Shopee 页登录，回调返回可接入店铺勾选写入 `db.shopReg.custom`），Temu / TikTok 手工建档。
 - **工作空间**：成员与角色、权限矩阵 `ROLE_MATRIX`、演示数据重置。
 - **模型接入**：模型供应商 / 令牌配置（本地演示）。
 
@@ -351,3 +359,11 @@ flowchart TD
 | `README.md` | 本文档：开发架构、模块 × API、商品主流程与数据模型 |
 | `AGENTS.md` | 项目规则唯一来源（工作区整洁、编码规范、Shopee API 口径、回归要求、数据快照） |
 | `CHANGELOG.md` | 每轮迭代记录（第 N 轮：改了什么、关键数值、回归结果） |
+
+## 第 47 轮（2026-12-21 · 平台店铺：授权管理加快速查找定位 + 新增店铺选 Shopee 走 Shopee 授权接入流程）
+- **授权管理筛选条（`shopAuthView`）**：顶部新增工具卡——搜索框 `data-authq`（空格分词匹配 店铺名 / 主体 / 商家编号 / merchant_id / shop_id / 平台 / 店铺 ID / 市场，中文输入法防抖 + 重绘后恢复焦点，写 `state.authQ`）、`授权状态` 下拉（已连接 / 即将到期 / 待授权 / 已失效）、`处理状态` 下拉（只看需处理 = 授权≠已连接）、清空筛选、`命中 Shopee n · TikTok n · Temu n 个商家号`；下方平台 Tab（全部 / Shopee / TikTok Shop / Temu，带数量徽标，`data-act="shopAuthPlat"`）。Temu 先按商家号聚合再用整组状态判定筛选（「只看需处理」含部分待授权商家号），Shopee / TikTok 按行筛。
+- **新增店铺选 Shopee（`shopeeNewAuth` / `shopeeNewAuthModal`）**：`shopForm` 平台下拉改为 `Temu / TikTok Shop / Shopee`；选择 Shopee 时不再显示手工表单，改为 3 步 Shopee 授权接入向导——① 选择主账号（蓝鲸跨境 M1001 / 木棉贸易 M1002）+ 授权链接 → ② Shopee 卖家中心确认（模拟）→ ③ 回调 `main_account_id` 换 merchant 令牌并返回可接入店铺列表（已在 Tengo 的店铺标「已接入」置灰，未接入的演示新店可勾选：`蓝鲸跨境·Shopee 新店` SG / shop_id 600013、`木棉跨境·Shopee 新店` MY / shop_id 600014）→ 「完成接入」写入 `db.shopReg.custom`（platform=Shopee、shopee:null、auth=已连接、带 shopId/merchantId），自动切回店铺档案并搜索新店名。再次对同一主账号发起接入时，已接入的新店置灰不可选，完成时提示「未勾选新店铺」。
+- **自定义 Shopee 行**：店铺档案行操作 = 重新授权（复用 3 步 Shopee OAuth 弹窗，主体取自该行 shopId / merchantId / 公司名）+ 断开（确认弹窗 → 待授权）；`shopAuth` 支持 `shopeeRow` 类型，`shopeeAuthModal` 改为基于 `shopeeSubject()`（live 店铺 / 自定义行两种来源），不再硬编码 stores 下标。
+- **权限（`app.js`）**：`RO_ACTS` 增 `shopAuthPlat` / `shopAuthClear`（只读可切换平台 Tab、清筛选）；`#shopPlatform` 选择 Shopee → 调 `shopeeNewAuth()`（入口在新增弹窗内，只读 / 运营点「新增店铺」已被拦）；新增 `input[data-authq]` 防抖 / 输入法组合监听与 `_authFocus` 焦点恢复。
+- **版本**：`data.js?v=20261221-30`、`workspace.js?v=20261221-17`、`app.js?v=20261221-18`、`style.css?v=20261221-53`。
+- **回归**（无头 Chrome，`/tmp/tengo-shop-review` 已清理）：3 角色 × 全路由 0 异常、0 坏值；Tab 计数 全部 90 = Shopee 11 + TikTok 25 + Temu 54；搜索 `TM1021` → Temu 1 商家号，`木棉优选` → Shopee 2 家，`shop_id 600010` → Shopee 1 家；只看需处理 → Shopee 1 / TikTok 7 / Temu 26 商家号；授权状态=已失效 → TikTok 1 / Temu 6 商家号；清空回 90；新增店铺选 Shopee 3 步走完 → `TS2401` 蓝鲸跨境·Shopee 新店（SG / 新加坡 / M1001 / 已连接 / shop_id 600013）写入、总数 237，重新授权弹窗正常，断开设回待授权；重复接入时新店置灰并提示；Temu 手工新增仍正常；只读可切 Tab、点新增被拦。
