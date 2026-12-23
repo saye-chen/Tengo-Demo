@@ -461,7 +461,24 @@ function matNewModal(){
   <label class="pkFld"><span>备注（选填）</span><input id="matNote" placeholder="如：三折键盘 · 起订 10 件 · 48h 发货"></label>
   <div class="actions"><button data-action="close">取消</button><button class="primary" data-matdo="1">确认采集</button></div>`)
 }
-function materialsPage(){
+// 素材（一级入口）= 素材库 / 素材创作 / 作品库 三个页内 tab；素材库与素材创作各自的主体逻辑不变
+function assetsPage(){
+ const tab=['library','create','works'].includes(state.matTab)?state.matTab:'library'
+ const libCnt=(db.materials||[]).filter(m=>products[m.pi]).length
+ const workCnt=mediaAssets.filter(a=>a.lib==='作品库').length
+ const tabBar=`<div class="filters assetTabs">${[['library','素材库',libCnt],['create','素材创作',''],['works','作品库',workCnt]].map(([k,t,n])=>`<button class="${tab===k?'active':''}" data-mattab="${k}">${t}${n!==''?` <small>${n}</small>`:''}</button>`).join('')}</div>`
+ const head=title('素材','选品结果统一沉淀为货源素材 → 创作上架素材包 → 作品库沉淀成品 · 本地模板模拟，不发起外部请求',link('公共/选品市场','去 AI 选品')+(tab==='library'?`<button class="primary" data-matnew="1">＋ 模拟采集</button>`:''))
+ return head+tabBar+(tab==='create'?creationBody():tab==='works'?worksBody():materialsBody())
+}
+function worksBody(){
+ const list=mediaAssets.filter(a=>a.lib==='作品库')
+ const cardsHtml=list.map(a=>`<article class="card"><div class="art c${a.id.length%4}">${icon(a.type==='video'?'Clapperboard':'Images',72)}<small>${a.type==='video'?'视频':'图片'}</small><span class="pk-src">作品库</span></div>
+  <h3>${esc(a.name)}</h3><small>${a.type==='video'?`${a.dur||0}s · ${esc(a.size||'—')}`:'图片 · '+esc(a.id)}</small>
+  <p class="hintTxt">媒体 ID ${esc(a.id)} · 商品编辑的主图选择器「作品库」可直接引用</p></article>`).join('')
+ return `<p class="hintTxt">作品库沉淀素材创作与上传生成的成品图 / 视频（对应 media.upload_image · video.upload 返回的 image_id / video_id）。</p>`+
+  (list.length?`<div class="catalog">${cardsHtml}</div>`:empty('作品库还是空的'))
+}
+function materialsBody(){
  const tab=state.tab||'',q=(state.q||'').trim().toLowerCase()
  const all=(db.materials||[]).filter(m=>products[m.pi])
  const list=all.filter(m=>(!tab||m.src===tab)&&(!q||(products[m.pi].name+products[m.pi].category+m.src).toLowerCase().includes(q)))
@@ -474,8 +491,7 @@ function materialsPage(){
    <p class="hintTxt">${m.note?esc(m.note)+' · ':''}入库 ${esc(m.at||'—')}${ds.length?' · 已认领 '+ds.map(d=>esc(d.id)).join('、'):''}</p>
    <div class="actions"><button data-matmake="${p.i}">去创作</button><button data-matdel="${p.i}">移除</button><button data-claim="${p.i}" class="primary">认领至 Shopee</button></div></article>`
  }).join('')
- return title('素材库','采集 + AI 选品 + 商城选中的货源统一沉淀在这里，可认领至 Shopee 或用于素材创作',link('公共/选品市场','去 AI 选品')+`<button class="primary" data-matnew="1">＋ 模拟采集</button>`)+
-  `<div class="filters">${tabsHtml}<input class="q" data-q value="${esc(state.q||'')}" placeholder="搜索素材名称 / 类目 / 来源"></div>`+
+ return `<div class="filters">${tabsHtml}<input class="q" data-q value="${esc(state.q||'')}" placeholder="搜索素材名称 / 类目 / 来源"></div>`+
   (list.length?`<div class="catalog">${cardsHtml}</div>`:empty((all.length?'当前筛选没有素材':'素材库还是空的')+' · '+link('公共/选品市场','去选品市场')+' / '+link('公共/选品商城','选品商城')))
 }
 function crePack(pi,mode,site,kw){
@@ -503,7 +519,7 @@ function crePack(pi,mode,site,kw){
  ]
  return {sections,tags}
 }
-function creationPage(){
+function creationBody(){
  const ms=(db.materials||[]).filter(m=>products[m.pi])
  const pool=ms.length?ms.map(m=>({pi:m.pi,src:m.src})):products.map((p,i)=>({pi:i,src:'示例货源'}))
  const pi=(state.crePi!=null&&products[state.crePi])?state.crePi:pool[0].pi
@@ -511,8 +527,7 @@ function creationPage(){
  const pack=crePack(pi,mode,site,kw)
  const listHtml=pool.map(m=>{const x=products[m.pi];return `<button class="pk-matItem ${m.pi===pi?'on':''}" data-crsel="${m.pi}"><i class="pk-pthumb c${m.pi%4}">${icon(x.icon,18)}</i><span><b>${esc(x.name)}</b><small>${esc(m.src)} · 采购 ¥${x.cost}</small></span></button>`}).join('')
  const outHtml=pack.sections.map(s=>`<section class="pk-outSec"><label>${esc(s.label)}</label>${s.list?`<ul>${s.list.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}${s.shots?`<div class="pk-shots">${s.rows.map(r=>`<div><i>${esc(r[0])}</i><span><b>${esc(r[1])}</b><small>${esc(r[2])}</small></span></div>`).join('')}</div>`:''}${s.text?`<p>${esc(s.text)}</p>`:''}</section>`).join('')
- return title('素材创作','选素材 → 生成上架前的素材包（标题卖点 / 图片提示 / 视频脚本）· 本地模板模拟，不发起外部请求')+
-  `<div class="pk-create">
+ return `<div class="pk-create">
    <article class="card pk-createL">
     <h3>① 选择素材</h3>
     <p class="hintTxt">${ms.length?'来自素材库（'+ms.length+' 条），同一货源只保留一条':'素材库为空，先列出全部示例货源；去 '+(link('公共/选品市场','选品市场')+' 加素材')}</p>
@@ -914,7 +929,12 @@ function shopAction(d){
 }
 const plans={
  '工作空间':'成员分工、协作范围及角色权限',
- '模型接入':'模型配置、使用范围和调用记录'
+ '模型接入':'模型配置、使用范围和调用记录',
+ '经营概览':'经营看板、商品分析、流量分析、营销分析',
+ '商品管理':'采集箱、在线商品、发布记录、模板管理',
+ '活动营销':'营销总览、平台活动、店铺营销',
+ '订单管理':'订单总览、我的订单、批量发货、物流追踪、售后管理',
+ '财务管理':'财务概览、收入明细、打款与钱包、结算对账、利润分析'
 }
 // 角色权限矩阵（与 app.js 的 roleAllow 拦截规则一致）
 const ROLE_MATRIX=[
@@ -958,20 +978,24 @@ function modelsPage(){
   `<p class="hintTxt">模型接入为本地演示配置，不对接真实模型服务；调用记录为示例数据。选品市场 / 全球概览 / 素材创作同样为本地规则模拟，不发起外部请求。</p>`
 }
 function outline(route){
- const peers=routes.filter(r=>r.group===route.group)
- return title(route.name,plans[route.group]||plans[route.name])+
- `<article class="card empty">${icon(route.icon,44)}<h3>${route.name} · 页面规划</h3>
- <p>已接入导航和经营范围，具体业务操作待开发。</p>
+ const peers=routes.filter(r=>r.group===route.group&&r.platform===route.platform)
+ const plat=route.platform?platforms.find(p=>p.key===route.platform):null
+ return title(route.name,plans[route.name]||plans[route.group])+
+ `<article class="card empty">${icon(route.icon,44)}<h3>${plat?esc(plat.name)+' · ':''}${esc(route.name)} · 页面规划</h3>
+ <p>已接入平台标签与菜单规划，具体业务操作待接入。</p>
  <div class="filters">${peers.map(r=>link(r.id,r.name,r===route?'active':'')).join('')}</div></article>`
 }
 function content(r){
- if(!r.public)return business(r)
+ if(!r.public){
+  // 非 Shopee 平台：模块规划页（页面规划），不套用 Shopee 业务逻辑
+  if(r.platform&&platforms.find(p=>p.key===r.platform&&!p.live))return outline(r)
+  return business(r)
+ }
  if(r.group==='选品与采集'){
   if(r.name==='选品市场')return pickMarketPage()
   if(r.name==='全球概览')return overviewPage()
   if(r.name==='选品商城')return mallPage()
-  if(r.name==='素材库')return materialsPage()
-  if(r.name==='素材创作')return creationPage()
+  if(r.name==='素材')return assetsPage()
  }
  if(r.name==='平台店铺')return shopList()
  if(r.name==='订单管理')return transactions('我的订单')

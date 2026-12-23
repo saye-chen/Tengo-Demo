@@ -17,23 +17,45 @@ function notify(msg){
  clearTimeout(timer)
  timer=setTimeout(()=>$('output').textContent='',2400)
 }
+function platOf(key){return platforms.find(p=>p.key===key)||platforms[0]}
+let navCtx=''
 function sidebar(){
- const pub=current.public
+ const curPlat=platOf(state.platActive)
+ // 公共页只显示公共 8 项，不显示任何平台的专属菜单；平台菜单只在该平台标签下出现
+ const isPub=!!current.public
  const item=r=>link(r.id,(r.public?icon(r.icon):'')+r.name+reminder(r.name),current===r||current.detail&&r.name==='经营看板'?'nav active':'nav')
- const nav=pub?common.map(([g])=>`<label>${g}</label>`+routes.filter(r=>r.group===g).map(item).join('')).join(''):
- groups.map(([ic,g,list,first])=>{
-   const id=list?g+'/'+(first||list.split(' ')[0]):g
+ // 公共页沿用原有分组：选品与采集 / 协作与管理 / 系统设置
+ const pubNav=common.map(([g])=>`<label>${g}</label>`+routes.filter(r=>r.public&&r.group===g).map(item).join('')).join('')
+ const pg=curPlat.live?groups:platformPlan
+ const platNav=pg.map(([ic,g,list,first])=>{
+   const id=curPlat.live?(list?g+'/'+(first||list.split(' ')[0]):g):(list?curPlat.key+'/'+g+'/'+(first||list.split(' ')[0]):curPlat.key+'/'+g)
    const open=state.open===g
-   return `<div class="branch ${current.group===g?'on':''}">${link(id,icon(ic)+g+reminder(g),'group '+(current.id===id&&!list?'active':''))}
+   return `<div class="branch ${current.platform===curPlat.key&&current.group===g?'on':''}">${link(id,icon(ic)+g+reminder(g),'group '+(current.id===id&&!list?'active':''))}
    ${list?`<button aria-label="展开或收起${g}" data-group="${g}" aria-expanded="${open}">${icon('ChevronRight',15)}</button>`:''}</div>`+
-   (open&&list?'<div class="sub">'+routes.filter(r=>r.group===g&&!r.detail).map(item).join('')+'</div>':'')
+   (open&&list?'<div class="sub">'+routes.filter(r=>r.platform===curPlat.key&&r.group===g&&!r.detail).map(item).join('')+'</div>':'')
  }).join('')
- const pos=$('nav')?.scrollTop||0
+ // 切换平台 / 进出公共时侧栏回到顶部，避免沿用上一个菜单的滚动位置
+ const ctx=isPub?'pub':curPlat.key
+ const pos=ctx===navCtx?($('nav')?.scrollTop||0):0
+ navCtx=ctx
  $('aside').innerHTML=`<div class="brand"><i><svg width="24" height="24" viewBox="0 0 24 24"><path fill="white" d="M3 4h20l-3 5H4zm6 7h6l-3 10H6z"/></svg></i>Tengo <small>跨境</small></div>
- <div class="switch">${link('公共/选品市场',icon('LayoutGrid',16)+'公共工作台',pub?'active':'')}${link('经营概览/经营看板','<b>S</b>Shopee',pub?'':'active')}</div>
- <nav>${nav}</nav>${(()=>{const m=member(state.user)||members[0];return `<div class="user"><i>${m.ini}</i><div>${m.name}<small>${m.role} · 演示空间</small></div>${link('公共/工作空间',icon('Settings'))}</div>`})()}`
+ <nav>${isPub?pubNav:`<label class="platLbl">平台<span class="platTag">${esc(curPlat.name)}</span></label>${platNav}`}</nav>${(()=>{const m=member(state.user)||members[0];return `<div class="user"><i>${m.ini}</i><div>${m.name}<small>${m.role} · 演示空间</small></div>${link('公共/工作空间',icon('Settings'))}</div>`})()}`
  $('nav').scrollTop=pos
 }
+// 顶部平台标签条（浏览器式）：公共固定在最左，平台标签可开 / 可关；标签区可横向滑动，＋ 固定在标签区右侧不随滚动移走
+function platTabs(){
+ const tabs=state.platTabs.filter(k=>platforms.some(p=>p.key===k))
+ const onPub=!current.platform
+ return `<button class="ptab ptabPub ${onPub?'on':''}" role="tab" aria-selected="${onPub}" data-pubtab="1" title="公共工作台：选品 / 素材 / 平台店铺 / 工作空间">${icon('LayoutGrid',13)}<span>公共</span></button>`+
+  tabs.map(k=>{const p=platOf(k),on=current.platform===k;return `<div class="ptabWrap ${on?'on':''}"><button class="ptab" role="tab" aria-selected="${on}" data-plat="${k}" title="切换到 ${esc(p.name)}"><i class="platMark ${k}">${esc(p.mark)}</i><span>${esc(p.name)}</span></button><button class="ptabX" data-platclose="${k}" aria-label="关闭 ${esc(p.name)} 标签" title="关闭标签">${icon('X',11)}</button></div>`}).join('')
+}
+function platAdd(){
+ const tabs=state.platTabs.filter(k=>platforms.some(p=>p.key===k))
+ const pop=state.platOpen?`<div class="platPop" role="menu">${platforms.map(p=>{const isOpen=tabs.includes(p.key);return `<button class="platRow ${isOpen?'on':''}" role="menuitem" data-plat="${p.key}"><i class="platMark ${p.key}">${esc(p.mark)}</i><span><b>${esc(p.name)}</b><small>${esc(p.note?p.note():'')}</small></span>${isOpen?'<em>已打开</em>':icon('Plus',14)}</button>`}).join('')}</div>`:''
+ return `<button class="ptabAdd" data-action="platAdd" aria-label="打开平台" aria-haspopup="menu" aria-expanded="${!!state.platOpen}" title="打开平台">${icon('Plus',14)}</button>${pop}`
+}
+function placePop(){const pop=document.querySelector('.platPop'),add=document.querySelector('.ptabAdd');if(!pop||!add)return;const r=add.getBoundingClientRect();pop.style.left=Math.max(8,Math.min(innerWidth-272,r.left-6))+'px';pop.style.top=(r.bottom+6)+'px'}
+function drawTabs(){const el=document.querySelector('.platTabs'),add=document.querySelector('.ptabAddWrap');if(el)el.innerHTML=platTabs();if(add)add.innerHTML=platAdd();placePop()}
 function select(key,label,items){
  return `<select aria-label="${label}" data-scope="${key}"><option value="">全部${label}</option>${[...new Set(items.map(s=>s[key==='shop'?'name':key]))].map(v=>`<option ${state[key]===v?'selected':''}>${v}</option>`).join('')}</select>`
 }
@@ -45,11 +67,15 @@ function render(){
  const pool=ps?platformShops():authed
  const owners=pool.filter(s=>!state.owner||s.owner===state.owner)
  const markets=owners.filter(s=>!state.market||s.market===state.market)
- $('header').innerHTML=`<button data-action="toggle" aria-label="切换导航">${icon('PanelLeft')}</button>
- <span class="crumb">${current.public?'公共工作台':'Shopee'}　/　${current.group}</span>
- <div class="scope">${current.public&&current.name!=='平台店铺'&&current.name!=='订单管理'?'':select('owner','主体',pool)+select('market','市场',owners)+select('shop','店铺',markets)+scopeTools()}</div>
- <button class="search" data-action="search" aria-label="搜索菜单">${icon('Search',16)}<span>搜索菜单　⌘ K</span></button><small class="demo">演示数据</small>`
+ const curPlat=platOf(current.platform)
+ const hideScope=(current.platform&&!curPlat.live)||(current.public&&current.name!=='平台店铺'&&current.name!=='订单管理')
+ $('header').innerHTML=`<div class="ptabRow"><div class="platTabs" role="tablist" aria-label="平台标签">${platTabs()}</div><div class="ptabAddWrap">${platAdd()}</div></div>
+ <div class="hctl"><button data-action="toggle" aria-label="切换导航">${icon('PanelLeft')}</button>
+ <span class="crumb">${current.public?'公共':esc(curPlat.name)}　/　${esc(current.group)}</span>
+ <div class="scope">${hideScope?'':select('owner','主体',pool)+select('market','市场',owners)+select('shop','店铺',markets)+scopeTools()}</div>
+ <button class="search" data-action="search" aria-label="搜索菜单">${icon('Search',16)}<span>搜索菜单　⌘ K</span></button><small class="demo">演示数据</small></div>`
 
+ placePop()
  $('#page').innerHTML=content(current)+(typeof apiDocButton==='function'?apiDocButton(current.id):'')
  document.body.classList.toggle('ovBig',!!state.ovBig&&current.id==='公共/全球概览')
  const pkChat=document.getElementById('pkChat');if(pkChat)pkChat.scrollTop=pkChat.scrollHeight
@@ -70,9 +96,19 @@ function render(){
 }
 function route(){
  const hash=decodeURIComponent(location.hash.slice(1))
- current=routes.find(r=>r.id===(legacyRoutes[hash]||hash))||routes[0]
+ const mapped=legacyRoutes[hash]||hash
+ const mtab=legacyTabs[mapped]
+ if(mtab)state.matTab=mtab
+ else if(hash!==mapped)state.matTab='library'
+ current=routes.find(r=>r.id===(mtab?'公共/素材库':mapped))||routes[0]
  gpCtx=null
  state.open=current.group
+ state.platOpen=false
+ if(current.platform){
+  if(!state.platTabs.includes(current.platform))state.platTabs.push(current.platform)
+  state.platActive=current.platform
+  state.platLast[current.platform]=current.id
+ }else if(current.public)state.pubLast=current.id
  state.tab=current.name==='AI 自动化'?'自动化概览':(state.pendingTab||'')
  state.pendingTab=''
  if(current.id==='公共/选品市场'&&state.pendingAsk){const ask=state.pendingAsk;state.pendingAsk='';pickAsk(ask)}
@@ -116,7 +152,7 @@ function openFormDlg(html){
 function search(){
  modal('前往页面','<input autofocus placeholder="搜索功能或中心名称"><div id="results"></div>')
  const input=$('dialog input')
- input.oninput=()=>$('#results').innerHTML=routes.filter(r=>(r.group+r.name).includes(input.value.trim())).map(r=>link(r.id,r.name+'<small>'+(r.public?'公共':'Shopee')+' / '+r.group+'</small>','result')).join('')||'未找到页面'
+ input.oninput=()=>$('#results').innerHTML=routes.filter(r=>(r.group+r.name).includes(input.value.trim())).map(r=>link(r.id,r.name+'<small>'+(r.public?'公共':platOf(r.platform).name)+' / '+r.group+'</small>','result')).join('')||'未找到页面'
  input.oninput()
  input.focus()
  input.onkeydown=e=>{if(e.key==='Enter')$('#results button')?.click()}
@@ -157,12 +193,13 @@ document.addEventListener('click',e=>{
  if(role==='运营'){
   if(d.auth!==undefined||SHOP_MUT_ACTS.has(act)||OPS_MUT.test(act)||((act==='adBulk'||act==='adBulkDo')&&d.key==='close')||(act==='adPolApply'&&(adPolById(d.key)||{}).act&&(adPolById(d.key).act.type==='close'))||OPS_MUT_TXT.test(label)||(act==='siBatchDo'&&/删除/.test(label))||d.action==='reset'||act==='wsReset'||act==='wsResetDo')msg='当前角色（运营）无权执行删除 / 店铺授权 / 财务核销 / 重置演示数据操作'
  }else{
-  const viewOnly=RO_ACTS.has(act)||(act==='ord'&&ORD_RO.test(d.key||''))||!!d.adview||(d.op&&(Object.hasOwn(ops,d.op)||RO_OPS.has(d.op)))||d.days||d.metric||d.go||d.group||['toggle','search','close'].includes(d.action)||(d.ams&&RO_AMS.has(d.ams))||d.tab!==undefined||d.ovbig!==undefined||d.ovbtab!==undefined||d.ovgo!==undefined||d.mallview!==undefined||d.mallask!==undefined||d.mallf!==undefined||d.mallpg!==undefined||d.mallps!==undefined||d.mallclear!==undefined||d.mallgo!==undefined||d.mallsitego!==undefined
-  if(!viewOnly||d.confirm||d.mat||d.matdel||d.matdo||d.matnew||d.pick||d.ovask||d.auth!==undefined||SHOP_MUT_ACTS.has(act)||(MUT_TEXT.test(label)&&d.tab===undefined&&!RO_ACTS.has(act)&&!(act==='ord'&&ORD_RO.test(d.key||''))&&!(d.ams&&RO_AMS.has(d.ams))))msg='当前角色（只读）仅可查看与导出，写操作已被拦截'
+  const viewOnly=RO_ACTS.has(act)||(act==='ord'&&ORD_RO.test(d.key||''))||!!d.adview||(d.op&&(Object.hasOwn(ops,d.op)||RO_OPS.has(d.op)))||d.days||d.metric||d.go||d.group||['toggle','search','close','platAdd'].includes(d.action)||(d.ams&&RO_AMS.has(d.ams))||d.tab!==undefined||d.plat!==undefined||d.platclose!==undefined||d.pubtab!==undefined||d.mattab!==undefined||d.ovbig!==undefined||d.ovbtab!==undefined||d.ovgo!==undefined||d.mallview!==undefined||d.mallask!==undefined||d.mallf!==undefined||d.mallpg!==undefined||d.mallps!==undefined||d.mallclear!==undefined||d.mallgo!==undefined||d.mallsitego!==undefined
+  if(!viewOnly||d.confirm||d.mat||d.matdel||d.matdo||d.matnew||d.pick||d.ovask||d.auth!==undefined||SHOP_MUT_ACTS.has(act)||(MUT_TEXT.test(label)&&d.tab===undefined&&d.plat===undefined&&d.pubtab===undefined&&d.platclose===undefined&&d.mattab===undefined&&d.action!=='platAdd'&&!RO_ACTS.has(act)&&!(act==='ord'&&ORD_RO.test(d.key||''))&&!(d.ams&&RO_AMS.has(d.ams))))msg='当前角色（只读）仅可查看与导出，写操作已被拦截'
  }
  if(msg){e.preventDefault();e.stopPropagation();notify(msg+(label?'：'+label.split(/\s+/)[0]:''))}
 },true)
 document.addEventListener('click',e=>{
+ if(state.platOpen&&!e.target.closest('.ptabAddWrap')){state.platOpen=false;drawTabs()}
  if(innerWidth<=850&&document.body.classList.contains('mobile')&&!e.target.closest('aside')){document.body.classList.remove('mobile');return}
  const button=e.target.closest('button')
  if(!button)return
@@ -171,9 +208,23 @@ document.addEventListener('click',e=>{
  if(d.ovbig!==undefined){state.ovBig=!state.ovBig;if(!state.ovBig)state.ovBigTab='';render();return}
  if(d.ovbtab!==undefined){state.ovBigTab=d.ovbtab;render();return}
  if(d.ovgo){state.ovBigTab=d.ovgo;state.ovBig=true;render();return}
+ // 平台标签条：打开平台菜单 / 切平台 / 关标签 / 回公共 / 素材页内 tab
+ if(d.action==='platAdd'){state.platOpen=!state.platOpen;drawTabs();return}
+ if(d.plat){state.platOpen=false;const p=platOf(d.plat);if(!state.platTabs.includes(p.key))state.platTabs.push(p.key);return go(state.platLast[p.key]||p.defaultRoute)}
+ if(d.platclose!==undefined){
+  state.platOpen=false;const k=d.platclose;state.platTabs=state.platTabs.filter(x=>x!==k)
+  if(current.platform===k){
+   const nx=state.platTabs[state.platTabs.length-1]
+   if(nx){state.platActive=nx;return go(state.platLast[nx]||platOf(nx).defaultRoute)}
+   state.platActive=platforms[0].key;return go(state.pubLast||'公共/选品市场')
+  }
+  drawTabs();return
+ }
+ if(d.pubtab!==undefined){state.platOpen=false;return go(state.pubLast||'公共/选品市场')}
+ if(d.mattab!==undefined){state.matTab=d.mattab;state.tab='';state.q='';state.page=1;return render()}
  if(d.act)return action(d)
  if(d.op)return handleOps(d)
- if(d.go)return go(d.go)
+ if(d.go){if(d.go==='公共/素材库'){state.matTab='library';state.tab=''}return go(d.go)}
  if(d.group){
    state.open=state.open===d.group?'':d.group
    sidebar()
@@ -285,7 +336,7 @@ document.addEventListener('click',e=>{
   matAdd(pi,'采集',note||'货源页模拟采集')
   dialog.close();notify('已采集并进入素材库');return render()
  }
- if(d.matmake){state.crePi=+d.matmake;state.tab='';state.creSite='';state.creKw='';return go('公共/素材创作')}
+ if(d.matmake){state.crePi=+d.matmake;state.tab='';state.creSite='';state.creKw='';state.matTab='create';dialog.close();if(current.id==='公共/素材库')return render();return go('公共/素材库')}
  if(d.crsel){state.crePi=+d.crsel;return render()}
  if(d.auth!==undefined)return shopAuthStart(+d.auth)
  if('tab' in d){if(state.tab!==d.tab&&current.id==='商品管理/在线商品'){siPicked.clear();gpPicked.clear()}state.tab=d.tab;state.page=1}
@@ -430,5 +481,14 @@ document.addEventListener('keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();search()}
  if(e.key==='Escape'){document.body.classList.remove('mobile');if(state.ovBig&&!dialog.open){state.ovBig=false;state.ovBigTab='';render()}}
 })
+// 平台标签条：滚轮映射为横向滚动 + 按住拖动滑动（类似浏览器标签条）；拖动后松开不触发标签点击
+document.addEventListener('wheel',e=>{const t=e.target.closest&&e.target.closest('.platTabs');if(!t||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;t.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false})
+let tabDrag=null,tabMoved=false
+document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('.platTabs');if(!t||e.button!==0)return;tabDrag={t,x:e.clientX,sl:t.scrollLeft};tabMoved=false})
+document.addEventListener('pointermove',e=>{if(!tabDrag||tabMoved&&!e.buttons)return;const dx=e.clientX-tabDrag.x;if(Math.abs(dx)>6){if(!tabMoved){tabDrag.t.classList.add('dragging');document.body.classList.add('tabDragging')}tabMoved=true;tabDrag.t.scrollLeft=tabDrag.sl-dx}})
+const endTabDrag=()=>{if(!tabDrag)return;tabDrag.t.classList.remove('dragging');document.body.classList.remove('tabDragging');tabDrag=null}
+document.addEventListener('pointerup',endTabDrag)
+document.addEventListener('pointercancel',endTabDrag)
+document.addEventListener('click',e=>{if(!tabMoved)return;tabMoved=false;e.preventDefault();e.stopPropagation()},true)
 window.addEventListener('hashchange',route)
 route()

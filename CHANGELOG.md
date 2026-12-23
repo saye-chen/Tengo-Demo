@@ -1316,3 +1316,52 @@ AI 自动化先不动（它依赖基础模块数据）；这一轮把 12-17 新�
 - **文档**：README §2.1 文件表加 `api-docs.js` 行、新增 §2.6「每页开发接口入口（`api-docs.js`）」；AGENTS.md 文件分工登记 `api-docs.js`。
 - **版本**：`api-docs.js?v=20261222-1`（新增）、`app.js?v=20261222-1`、`style.css?v=20261222-1`。
 - **回归**（无头 Chrome，`/tmp/tengo-review` 已清理）：43 条路由全部命中 `API_DOCS`（`missing=[]`）、每页都有 `.apiDocFab`（`noBtn=[]`）、页面与弹窗 0 个 `NaN` / `undefined` / `Infinity`、0 个异常；u3 只读 / u2 运营点击均可打开接口弹窗。`node --check api-docs.js app.js business.js` 通过。
+
+## 第 50 轮（2026-12-23 · 导航入口层改造：侧栏「公共 / 平台」两段 + 顶部浏览器式平台标签条 + 素材三合一一级入口）
+
+- **范围**：只改导航 / 入口层，**不动 Shopee 任何业务功能与页面内容**（Shopee 分组、路由 id、页面函数、种子数据均未改）。
+- **侧栏（`navigation.js` / `app.js` `sidebar()`）**：删除原「公共工作台｜Shopee」双态 switch；改为「公共」段 8 项平铺常驻（选品市场 / 全球概览 / 选品商城 / 素材 / 平台店铺 / 订单管理 / 工作空间 / 模型接入）+「平台」段只显示当前平台菜单（Shopee 为原 `groups` + `details`；非 live 平台为统一 `platformPlan`：经营概览 2 页 / 商品管理 3 页 / 订单管理 3 页 / 财务管理 2 页）。`素材` 路由 id 仍为 `公共/素材库`（兼容全站 `data-go` / `link` / 旧链接）；`legacyRoutes` 增 `公共/素材创作`，`legacyTabs` 把 `公共/素材创作`→`create`、`公共/素材生成`/`公共/产品采集`→`library`。
+- **顶部平台标签条（`app.js` `platTabs()` / `drawTabs()` / `placePop()` + `style.css`）**：浏览器式标签——`公共` 固定不可关 + 已打开平台标签（带 ×，激活态显示）+ ＋「打开平台」弹层（6 个平台：Shopee 已上线 / TEMU 200 家 / TikTok Shop 25 家 / SHEIN / Ozon / 美客多，已打开标「已打开」）。状态内存态：`state.platTabs=['shopee']` / `platActive` / `platLast{}` / `pubLast` / `platOpen`；关当前标签切相邻标签，关完回公共；点击外部关闭弹层。`.platPop` 改 `position:fixed` 并按 ＋ 按钮位置定位（原 absolute 被 `.platTabs` 横向滚动裁切）；平台色标 `.platMark`（shopee #ee4d2d / temu #fb7701 / tiktok #161823 / shein #1f2430 / ozon #005bff / mercado #ffd800）。
+- **非 Shopee 平台页面（`workspace.js` `outline()`）**：`content(r)` 对非 live 平台路由走 `outline(r)` —— 标题「{平台} · {页面} · 页面规划」+ 本组子页快捷入口 + 「已接入平台标签与菜单规划，具体业务操作待接入」；不发起任何平台请求；非 live 平台页与公共页（平台店铺 / 订单管理除外）隐藏顶部主体 / 市场 / 店铺范围条。
+- **素材合并（`workspace.js` `assetsPage()` / `materialsBody()` / `creationBody()` / `worksBody()`）**：公共「素材库 + 素材创作」合并为一级菜单「素材」，页内三 tab：素材库（6）/ 素材创作 / 作品库（5，`mediaAssets` 中 `lib==='作品库'`）；`data-matmake` 直达创作 tab。
+- **API 说明（`api-docs.js`）**：`公共/素材库` 条目合并三 tab 说明，删除 `公共/素材创作`；新增 `apiDocPlan(id)` 给非 live 平台规划页兜底（标题 / 待接入 / 页面规划说明），92 条路由均有说明。
+- **权限（`app.js`）**：只读白名单 `viewOnly` 增 `platAdd` 与 `d.plat / d.platclose / d.pubtab / d.mattab`，并豁免这些按钮的 `MUT_TEXT` 文案检查（平台弹层文案含「接入」会被误拦）；只读 / 运营均可切标签、开平台、切 tab。
+- **版本**：`style.css?v=20261223-1`、`navigation.js?v=20261223-1`、`data.js?v=20261223-1`（仅 `state` 增 5 个入口态字段，未改 db 种子 / 存储键，无需旧缓存兼容）、`workspace.js?v=20261223-1`、`api-docs.js?v=20261223-1`、`app.js?v=20261223-1`。
+- **文档**：README §2.1 文件表（`workspace.js`、新增「多平台标签」行）、§2.3 路由 / 导航 / 顶部范围条、§3.10 公共工作台素材段已同步。
+- **回归**（无头 Chrome 9335，`/tmp/tengo-test` 已清理）：3 角色 × 92 条路由 0 异常、0 个 `NaN` / `undefined` / `Infinity`；管理员逐页点击 `data-act / data-op / data-studio / data-ams / data-action` 594 个按钮 0 异常；关键等式 看板广告花费 11,043 = `adAgg(adCampaigns(),14).spend` 11,043.11 = 广告投放页 11,043；冒烟：默认标签「公共｜Shopee」→ ＋ 开 TEMU 落 `#temu/经营概览/经营看板`、连开 6 平台标签、切回 Shopee、关 TEMU 切相邻、公共 tab 回上次公共页、素材三 tab 切换、旧链接 `公共/素材创作`/`公共/素材生成`→create、`公共/产品采集`→library；u3 只读 / u2 运营 / u1 管理员 均可操作 platAdd / plat / platclose / pubtab / mattab；旧缓存（911KB db 写回 localStorage）刷新 0 异常、入口态默认 `matTab=library / platTabs=[shopee]`。
+
+## 第 51 轮（2026-12-23 · 入口层修正：侧栏标注平台名、公共页隐藏平台菜单、标签条与工具栏分割）
+
+- **侧栏平台段标名（`app.js` `sidebar()` + `style.css`）**：`<label>平台</label>` 改为「平台 + 平台名胶囊」（`.platLbl` / `.platTag`），如「平台 Shopee」「平台 TEMU」，与顶部标签条一一对应；切换平台 / 进出公共时重置侧栏滚动到顶部（`navCtx`），不再沿用上一个菜单的滚动位置。
+- **公共页只显示公共菜单**：`current.public` 时侧栏不渲染「平台」段与平台菜单（原来会沿用 `platActive` 平台菜单），只保留公共 8 项；平台菜单只在该平台标签下出现。
+- **标签条与工具栏分割（`style.css`）**：`.platTabs` 改为独立浅灰带 `#f2f3f9` + `border-bottom` 分割线，激活标签为白底圆角块（去掉原来「文件夹」贴边的样式）；`header` 左右 padding 移到 `.platTabs` / `.hctl`（`padding:7px 2.3vw` / `padding:9px 2.3vw 0`），修复负边距导致 `.hctl` 挤进标签条同一行的问题。
+- **版本**：`style.css?v=20261223-3`、`app.js?v=20261223-2`。
+- **回归**（无头 Chrome 1200×900，`/tmp/tengo-test` 已清理）：Shopee 侧栏含「平台 Shopee」、TEMU 含「平台 TEMU」、公共页无 `.branch` 平台菜单；3 角色 × 92 路由 0 坏值 0 异常；header 高度 105（标签带 51 + 工具栏 43）不再错行；＋ 弹层 1200 宽下 `[455,44→707,387]` 正常展示。
+
+## 第 52 轮（2026-12-23 · 标签条配色过渡修正）
+
+- **标签条配色（`style.css`）**：去掉浅灰底带（`#f2f3f9`）与半透明白 header（`#fffffffa`）叠出来的生硬色差——`header` 改实色 `#fff`，`.platTabs` 白底 + 底部 `1px` 分割线；激活标签改为与侧栏选中态一致的浅紫胶囊（`--soft` 底 + `--accent` 字 + 加粗），hover 为 `#f3f4fa`，去掉原先白块 + 边框 + 阴影的「文件夹」样式。
+- **修复激活态选择器**：标签按钮本身不带 `on`，激活类在父级 `.ptabWrap.on` 上，补 `.ptabWrap.on .ptab`（原先 `.ptab.on` 永不命中，激活标签无高亮）；`公共` 按钮仍用 `.ptab.on`。
+- **版本**：`style.css?v=20261223-5`。
+- **回归**（无头 Chrome 1400×900，`/tmp/tengo-test` 已清理）：6 平台标签并排时激活 Shopee 为浅紫胶囊、× 显示正常；标签条与工具栏两级白底以 1px 线分隔；全页视觉无错行。
+
+## 第 53 轮（2026-12-23 · 标签条可横向滑动 + 侧栏公共 / 平台两段互斥）
+
+- **标签条横向滑动（`app.js` / `style.css`）**：平台标签区 `.platTabs` 溢出时可滚轮横滑（纵向 `wheel` 映射为 `scrollLeft`，`preventDefault`）或按住拖动滑动（`pointerdown/move/up`，位移 > 6px 判定为拖动，拖动时抑制随后的 click 不切换标签）；结构拆成 `.ptabRow` = 滚动区 `.platTabs` + 滚动区外固定的 `.ptabAddWrap`（＋ 按钮始终可见，不随标签滚走）；新增 `platAdd()` 渲染 ＋ 及平台弹层，`drawTabs()` 同时刷新两处；宽屏无溢出时 ＋ 紧跟最后一个标签（`flex:0 1 auto`）。
+- **侧栏两段互斥（`app.js` `sidebar()`）**：公共页只显示公共 8 项（不显示平台段）；平台标签页只显示「平台 · {平台名}」+ 该平台层级菜单（不显示公共 8 项）；上一轮「公共常驻 + 平台段」的显示方式废除。
+- **版本**：`style.css?v=20261223-7`、`app.js?v=20261223-3`。
+- **回归**（无头 Chrome 900 / 1440 宽，`/tmp/tengo-test` 已清理）：6 平台标签在 900 宽下溢出，滚轮 `scrollLeft` 0→101（= 最大可滚距离）、拖动 0→117、拖动后 `platActive` 不变且不误触发切换、＋ 固定在标签区右侧（rect 851–879 < 900）；1440 宽无溢出时 ＋ 紧跟标签无遮挡；Shopee 页侧栏 =「平台 Shopee」+ 经营概览…财务管理（无公共项），TEMU 页 = 平台 TEMU 规划菜单，公共页 = 公共 8 项无 `.branch`；3 角色 × 92 路由 0 坏值 0 异常；＋ 弹层 / 开 TEMU / 切回 Shopee / 关标签 / 公共 tab / 素材三 tab 全通过。
+
+## 第 54 轮（2026-12-23 · 公共页侧栏恢复原三分组布局）
+
+- **公共页侧栏（`app.js` `sidebar()`）**：公共菜单从扁平 8 项改回改造前的分组展示——「选品与采集」（选品市场 / 全球概览 / 选品商城 / 素材）、「协作与管理」（平台店铺 / 订单管理 / 工作空间）、「系统设置」（模型接入），分组标题取自 `navigation.js` 的 `common`；平台页仍为「平台 · {平台名}」+ 平台层级菜单，两段互斥不变。
+- **版本**：`app.js?v=20261223-4`。
+- **回归**（无头 Chrome 1400×860，`/tmp/tengo-test` 已清理）：公共页侧栏 3 组 8 项正常；Shopee 页侧栏仍为平台菜单；3 角色 × 92 路由 0 坏值 0 异常。
+
+## 第 55 轮（2026-12-23 · 目录层级改造：core / shared / platforms/shopee / css + 全量文件登记）
+
+- **目录层级（为多平台并行开发做准备）**：根目录 22 个平铺的 `.js` / `.css` 全部归位——`css/`（style / studio / orders / affiliate）· `js/core/`（icons / navigation / app / api-docs）· `js/shared/`（workspace / api-docs-public）· `js/platforms/shopee/`（data + 13 个 Shopee 业务模块 + api-docs）。根目录只保留 `index.html` 与文档；全部用 `git mv` 迁移，保留提交历史。
+- **接口文档拆分**：`api-docs.js` 拆为三份——`js/core/api-docs.js`（注册表 `API_DOCS = {}` + `apiDocButton()` / `apiDocModal()` + 规划平台通用说明 `apiDocPlan()`）、`js/shared/api-docs-public.js`（公共 8 条）、`js/platforms/shopee/api-docs.js`（Shopee 34 条）；以后新平台在 `js/platforms/<平台>/api-docs.js` 用 `Object.assign(API_DOCS, {...})` 注册即可。`index.html` 加载顺序：注册表 → 公共条目 → Shopee 条目 → `app.js`。
+- **全量登记**：`AGENTS.md` 新增目录结构与文件分工树（24 个资源全部逐项登记 + 新增平台按 `js/platforms/<平台>/` 建同构目录 + 根目录不再平铺 js/css 的规则）；`README.md` §2.1 文件表改为带路径的 24 行全量登记、新增 §2.7「多平台目录与接入约定（TikTok 等待接入平台接入清单）」；路由口径同步为 92 条（Shopee 34 + 公共 8 + 规划平台占位 50）。
+- **版本**：`index.html` 全部引用改为子目录路径；新增/拆分的 `api-docs` 三个文件 `?v=20261223-1`，其余文件仅路径变化、版本号不变（新路径无旧缓存）。
+- **回归**（`/tmp/tengo-review` 已清理）：`node --check` 20 个 JS 全通过；无头 Chrome 探针：3 角色 × 92 路由 `#page` 无 `NaN/undefined/Infinity`、0 报错；92 页 `.apiDocFab` 全存在，管理员逐页点开接口弹窗内容无坏值，只读/运营点开不被拦；关键等式看板广告花费 = 广告模块 14 天合计 = `11043.11`；文件登记校验：24 个 js/css 全部出现在 index.html、README §2.1、AGENTS 目录树。

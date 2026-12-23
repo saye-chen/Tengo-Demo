@@ -13,7 +13,7 @@ Tengo 是 **Shopee Open Platform 官方 API 口径 + Tengo 自研运营能力** 
 
 | 项 | 说明 |
 | --- | --- |
-| 运行 | 浏览器打开 `index.html`（保持同目录 JS / CSS 文件齐全） |
+| 运行 | 浏览器打开 `index.html`（保持 `css/` 与 `js/` 目录齐全，不要单独拷走 index.html） |
 | 数据 | `localStorage['tengo.shopee.v17']`，当前操作人 `tengo.user` |
 | 重置演示数据 | 公共工作台 → 工作空间 → 「演示数据」→ 重置（`data-act="wsReset"` → `wsResetDo`，清 localStorage 后刷新） |
 | 角色切换 | 顶部「操作人」切换 3 个成员：u1 Miles Chen 管理员 / u2 Nina Wu 运营 / u3 Leo Zhang 只读 |
@@ -25,30 +25,45 @@ Tengo 是 **Shopee Open Platform 官方 API 口径 + Tengo 自研运营能力** 
 
 ### 2.1 文件分工与加载顺序
 
-所有脚本都是**原生 ES 全局脚本**（无 `import/export`、无框架），按 `index.html` 中的顺序加载，后者可以调用前者的全局函数。新增文件必须加进 `index.html` 并在本章登记。
+所有脚本都是**原生 ES 全局脚本**（无 `import/export`、无框架、无构建，禁止 `type="module"` 以免 file:// 下 CORS 失败），按 `index.html` 中的顺序加载，后者可以调用前者的全局函数。**新增文件必须按职责归位，并同时登记到本表、AGENTS.md 目录结构与 `index.html`**；根目录不再平铺 `.js` / `.css`。
 
-| # | 文件 | 职责 | 主要页面 / 模块 |
+```
+index.html · README.md · CHANGELOG.md · AGENTS.md · CLAUDE.md · Lucide-LICENSE.txt
+css/        全局与模块样式
+js/core/    全站基础设施（与平台无关）
+js/shared/  跨平台公共能力
+js/platforms/<平台>/  各平台业务（当前 shopee；新增平台建同构目录）
+```
+
+| # | 路径 | 职责 | 主要页面 / 模块 |
 | --- | --- | --- | --- |
 | — | `index.html` | 页面骨架 + 样式 / 脚本引用（`?v=YYYYMMDD-N` 版本号） | 入口 |
-| — | `style.css` `studio.css` `orders.css` `affiliate.css` | 全局样式 + 各模块样式 | — |
-| 1 | `icons.js` | Lucide 线性图标封装 | 全局 |
-| 2 | `navigation.js` | 菜单分组 `groups`、明细 `details`、公共 `common` → `routes`（43 条）；旧链接映射 `legacyRoutes` | 侧栏导航 |
-| 3 | `data.js` | 种子数据（`seedDrafts` / `seedShopItems` / `seedPublishTasks` / `seedTemplates` / `seedAds` / `seedMarketing` / `seedPlatformShops` …）、全局 `db`、`scoped()`、`dayData()` / `report()` / `adShopDay()`、旧缓存兼容块、`save()` | 全模块数据底座 |
-| 4 | `dashboard.js` | 经营看板（分组 KPI 块、趋势大图、每日订单退款、费用环形、商品 / 店铺排行） | 经营概览 / 经营看板 |
-| 5 | `operations.js` | 经营分析、店铺对比、经营诊断 `diagnostics()`、待办中心 `jobs()`、流量分析、商品分析、营销分析 | 经营概览全部子页 |
-| 6 | `workspace.js` | 选品市场、全球概览、选品商城、素材库、素材创作；平台店铺（`platformShops()`、授权模拟、`db.shopReg`）；工作空间（成员 / `ROLE_MATRIX` / 重置）；模型接入 | 公共工作台 |
-| 7 | `marketing.js` | 活动营销：营销总览、平台活动、店铺营销 9 种工具（`MKT_API` / `MKT_TOOL`）、批量活动策略 `ST` | 活动营销 |
-| 8 | `ads.js` | 广告投放：账户、计划、创建 / 编辑 / 优化 / 策略管理、效果分析、`adDailyAgg()` / `adAgg()` | 广告投放 |
-| 9 | `business.js` | 商品：采集箱、在线商品（MTSKU / MPSKU）、发布记录、模板管理；发布链路 `shopPipeline` / `eligibleTargets` / `draftErrors` / `preflight` / `publishModal` / `createGlobalItem` / `createTaskForDraft` / `kickTasks` / `settleTask` / `batchPublishPlan` / `syncGlobalToShops` | 商品管理 |
-| 10 | `automation.js` | AI 自动化：规则引擎、执行记录、待人工确认、动作库（40 个原子动作）、概览 BI | AI 自动化 |
-| 11 | `finance.js` | 财务：概览、收入明细、打款与钱包、结算对账、利润分析；`finApiTable()` 接口口径 | 财务管理 |
-| 12 | `studio-art.js` | 内容运营素材（模板图 / POD 图案） | 内容运营 |
-| 13 | `studio.js` | 内容运营：总览、直播管理、短视频管理、内容日历、内容素材库、内容分析 | 内容运营 |
-| 14 | `orders.js` | 订单列表、订单详情、批量发货、物流追踪、售后管理、`orderApi()` 接口范围 | 订单管理 |
-| 15 | `order-desk.js` | 订单总览（KPI / 趋势 / 店铺排名）、取消 / 发货 / 售后等操作弹窗 | 订单管理 / 订单总览 |
-| 16 | `affiliate.js` | 联盟营销（AMS）：概览、公开活动、定向活动、联盟伙伴 / 达人、效果分析、转化与核销、账单 | 联盟营销 |
-| 17 | `api-docs.js` | 开发接口文档：按路由维护「功能 → 调用的 Shopee API / 自研逻辑」`API_DOCS`，提供 `apiDocButton()` / `apiDocModal()`（每页右下角 `API` 小按钮，统一注入） | 全模块（开发查阅） |
-| 18 | `app.js` | 路由 `route()` / `render()` / `sidebar()`、事件委托、认领 `claim()`、弹窗 `modal()`、权限拦截（capture 阶段） | 全局框架 |
+| 1 | `css/style.css` | 全局样式与公共组件（`.apiDocFab`、`.mkt2*` 等） | 全局 |
+| 2 | `css/studio.css` | 内容运营样式 | 内容运营 |
+| 3 | `css/orders.css` | 订单管理样式 | 订单管理 |
+| 4 | `css/affiliate.css` | 联盟营销样式 | 联盟营销 |
+| 5 | `js/core/icons.js` | Lucide 线性图标封装 | 全局 |
+| 6 | `js/core/navigation.js` | 菜单分组 `groups`、明细 `details`、公共 `common`、平台 `platforms`、规划菜单 `platformPlan` → `routes`（92 条：Shopee 34 + 公共 8 + 5 个规划平台占位 50）；旧链接映射 `legacyRoutes` | 侧栏导航 / 平台标签 |
+| 7 | `js/platforms/shopee/data.js` | Shopee 种子数据（`seedDrafts` / `seedShopItems` / `seedPublishTasks` / `seedTemplates` / `seedAds` / `seedMarketing` / `seedPlatformShops` …）、全局 `db`、`scoped()`、`dayData()` / `adShopDay()`、旧缓存兼容块、`save()` | Shopee 数据底座 |
+| 8 | `js/platforms/shopee/dashboard.js` | 经营看板（分组 KPI 块、趋势大图、每日订单退款、费用环形、商品 / 店铺排行） | 经营概览 / 经营看板 |
+| 9 | `js/platforms/shopee/operations.js` | 经营分析、店铺对比、经营诊断 `diagnostics()`、待办中心 `jobs()`、流量分析、商品分析、营销分析、`report()` | 经营概览全部子页 |
+| 10 | `js/shared/workspace.js` | 选品市场、全球概览、选品商城、素材（页内三 tab：素材库 / 素材创作 / 作品库）；平台店铺（`platformShops()`、授权模拟、`db.shopReg`）；工作空间（成员 / `ROLE_MATRIX` / 重置）；模型接入；非 live 平台的页面规划占位 `outline()` | 公共工作台 |
+| 11 | `js/platforms/shopee/marketing.js` | 活动营销：营销总览、平台活动、店铺营销 9 种工具（`MKT_API` / `MKT_TOOL`）、批量活动策略 `ST` | 活动营销 |
+| 12 | `js/platforms/shopee/ads.js` | 广告投放：账户、计划、创建 / 编辑 / 优化 / 策略管理、效果分析、`adDailyAgg()` / `adAgg()` | 广告投放 |
+| 13 | `js/platforms/shopee/business.js` | 商品：采集箱、在线商品（MTSKU / MPSKU）、发布记录、模板管理；发布链路 `shopPipeline` / `eligibleTargets` / `draftErrors` / `preflight` / `publishModal` / `createGlobalItem` / `createTaskForDraft` / `kickTasks` / `settleTask` / `batchPublishPlan` / `syncGlobalToShops` | 商品管理 |
+| 14 | `js/platforms/shopee/automation.js` | AI 自动化：规则引擎、执行记录、待人工确认、动作库（40 个原子动作）、概览 BI | AI 自动化 |
+| 15 | `js/platforms/shopee/finance.js` | 财务：概览、收入明细、打款与钱包、结算对账、利润分析；`finApiTable()` 接口口径 | 财务管理 |
+| 16 | `js/platforms/shopee/studio-art.js` | 内容运营素材（模板图 / POD 图案） | 内容运营 |
+| 17 | `js/platforms/shopee/studio.js` | 内容运营：总览、直播管理、短视频管理、内容日历、内容素材库、内容分析 | 内容运营 |
+| 18 | `js/platforms/shopee/orders.js` | 订单列表、订单详情、批量发货、物流追踪、售后管理、`orderApi()` 接口范围 | 订单管理 |
+| 19 | `js/platforms/shopee/order-desk.js` | 订单总览（KPI / 趋势 / 店铺排名）、取消 / 发货 / 售后等操作弹窗 | 订单管理 / 订单总览 |
+| 20 | `js/platforms/shopee/affiliate.js` | 联盟营销（AMS）：概览、公开活动、定向活动、联盟伙伴 / 达人、效果分析、转化与核销、账单 | 联盟营销 |
+| 21 | `js/core/api-docs.js` | 开发接口文档注册表 `API_DOCS = {}` + `apiDocButton()` / `apiDocModal()`（每页右下角 `API` 小按钮，统一注入）+ 规划平台通用说明 `apiDocPlan()` | 全模块（开发查阅） |
+| 22 | `js/shared/api-docs-public.js` | 公共页面（`公共/*` 8 条）接口文档条目，`Object.assign(API_DOCS, {...})` 注册 | 公共工作台 |
+| 23 | `js/platforms/shopee/api-docs.js` | Shopee 页面（34 条）接口文档条目，`Object.assign(API_DOCS, {...})` 注册 | Shopee 全模块 |
+| 24 | `js/core/app.js` | 路由 `route()` / `render()` / `sidebar()`、平台标签条、事件委托、认领 `claim()`、弹窗 `modal()`、权限拦截（capture 阶段） | 全局框架 |
+
+> 加载顺序：`core/icons → core/navigation → platforms/shopee/data → platforms/shopee/dashboard … → shared/workspace → platforms/shopee/业务模块 → core/api-docs（注册表）→ shared/api-docs-public → platforms/shopee/api-docs → core/app`。接口文档条目文件必须排在 `core/api-docs.js` 之后、`core/app.js` 之前。
 
 ### 2.2 数据层与同源口径
 
@@ -57,27 +72,28 @@ Tengo 是 **Shopee Open Platform 官方 API 口径 + Tengo 自研运营能力** 
 
 | 口径 / 规则 | 函数 | 所在文件 |
 | --- | --- | --- |
-| 店铺范围（已授权） | `scoped()` | `data.js` |
-| 看板日汇总 / 区间报表（广告取广告同源） | `dayData(shop, t)`、`report(shops)` | `data.js` |
-| 店铺广告日数据 | `adShopDay()` | `data.js` |
-| 广告聚合（区间 / 14 天合计） | `adDailyAgg(cs)`、`adAgg(cs, days)`、`adCampaigns()` | `ads.js` |
-| 发布链路判定 | `shopPipeline(s)` | `business.js` |
-| 可发布店铺 / 草稿校验 / 预检 | `eligibleTargets(d)`、`draftErrors(d)`、`preflight(d)` | `business.js` |
-| 诊断规则（店铺 5 条 + 商品级）与待办 | `diagnostics()`、`jobs()` | `operations.js` |
-| 平台店铺全量档案（236 家） | `platformShops()` | `data.js` |
-| 营销状态 / 待处理报名数 | `mktStatus(r)`、`mkPendingCount()` | `marketing.js` |
-| AI 自动化统计 / 待确认 | `autoStatRow()`、`autoPendingCount()` | `automation.js` |
+| 店铺范围（已授权） | `scoped()` | `js/platforms/shopee/data.js` |
+| 看板日汇总 / 区间报表（广告取广告同源） | `dayData(shop, t)`、`report(shops)` | `js/platforms/shopee/data.js` / `operations.js` |
+| 店铺广告日数据 | `adShopDay()` | `js/platforms/shopee/data.js` |
+| 广告聚合（区间 / 14 天合计） | `adDailyAgg(cs)`、`adAgg(cs, days)`、`adCampaigns()` | `js/platforms/shopee/ads.js` |
+| 发布链路判定 | `shopPipeline(s)` | `js/platforms/shopee/business.js` |
+| 可发布店铺 / 草稿校验 / 预检 | `eligibleTargets(d)`、`draftErrors(d)`、`preflight(d)` | `js/platforms/shopee/business.js` |
+| 诊断规则（店铺 5 条 + 商品级）与待办 | `diagnostics()`、`jobs()` | `js/platforms/shopee/operations.js` |
+| 平台店铺全量档案（236 家） | `platformShops()` | `js/platforms/shopee/data.js` |
+| 营销状态 / 待处理报名数 | `mktStatus(r)`、`mkPendingCount()` | `js/platforms/shopee/marketing.js` |
+| AI 自动化统计 / 待确认 | `autoStatRow()`、`autoPendingCount()` | `js/platforms/shopee/automation.js` |
 
 **跨模块等式**：看板广告花费 = 广告投放模块 14 天合计（`report().now.ads == adAgg(adCampaigns(), 14).spend`）；看板 / 订单 / 财务的成交、退款、利润同源；金额保留 2 位小数并做 0 分母保护。
 
 ### 2.3 路由、导航与顶部范围条
 
-- `navigation.js` 产出三组：
-  - 业务分组 `groups`：经营概览（含子页：经营看板 / 商品分析 / 流量分析 / 营销分析）、AI 自动化、商品管理、活动营销、广告投放、联盟营销、内容运营、订单管理、财务管理；
-  - 经营明细 `details`：经营分析、店铺对比、经营诊断、待办中心（id 用 `经营中心/xxx`）；
-  - 公共 `common`：选品与采集（选品市场 / 全球概览 / 选品商城 / 素材库 / 素材创作）、协作与管理（平台店铺 / 订单管理 / 工作空间）、系统设置（模型接入）。
-- `app.js` 的 `route()` 读当前路由 → `render()` 调对应页面函数写入 `#page`；`sidebar()` 渲染侧栏；`legacyRoutes` 兼容旧收藏链接。
-- 顶部范围条（主体 / 市场 / 店铺）：Shopee 页面范围池取 `stores`，**平台店铺页取 `platformShops()`**；切页时若当前筛选值不在新范围池里会自动清空。
+- `js/core/navigation.js` 产出四部分：
+  - 公共 `common`（侧栏「公共」段平铺常驻，不随平台切换）：选品与采集（选品市场 / 全球概览 / 选品商城 / 素材）、协作与管理（平台店铺 / 订单管理 / 工作空间）、系统设置（模型接入）。`素材` 路由 id 沿用 `公共/素材库`；
+  - 平台 `platforms`：6 个平台标签 `shopee`（已上线，live）/ `temu` / `tiktok` / `shein` / `ozon` / `mercado`（美客多，非 live，菜单为规划占位）。Shopee 业务分组 `groups`：经营概览（含子页：经营看板 / 商品分析 / 流量分析 / 营销分析）、AI 自动化、商品管理、活动营销、广告投放、联盟营销、内容运营、订单管理、财务管理；经营明细 `details`：经营分析、店铺对比、经营诊断、待办中心（id 用 `经营中心/xxx`）。非 live 平台统一用 `platformPlan`（经营概览 / 商品管理 / 订单管理 / 财务管理），路由 id = `${key}/${group}/${name}`，`js/shared/workspace.js` 的 `outline()` 渲染「页面规划」占位；
+  - **顶部平台标签条**（`app.js` `platTabs()` / `drawTabs()`；白底标签条 `.platTabs` + 底部分割线，与下方平台工具栏 `.hctl` 分开，激活标签为浅紫胶囊，与侧栏选中态一致）：浏览器式标签，`公共` 固定不可关 + 已打开的平台标签（带 ×）+ ＋ 打开平台弹层（`.platPop`，`placePop()` 用 `position:fixed` 按 ＋ 按钮位置动态定位，避免被 `.platTabs` 横向滚动裁切）。结构为 `.ptabRow` = 可横向滚动的 `.platTabs` + 固定在右侧的 `.ptabAddWrap`：标签多时滚轮（纵向滚轮映射为横滑）或按住拖动滑动，拖动后松手不触发标签点击。状态在 `state.platTabs`（已打开，默认 `['shopee']`）/ `platActive`（当前平台）/ `platLast`（各平台上次路由）/ `pubLast`（公共上次路由），内存态刷新重置；
+  - `legacyRoutes` / `legacyTabs` 兼容旧链接：`公共/素材创作`、`公共/素材生成`、`公共/产品采集` → `公共/素材库` 对应 tab。
+- `js/core/app.js` 的 `route()` 读当前路由 → `render()` 调对应页面函数写入 `#page`；`sidebar()` 渲染侧栏：**公共页只显示公共菜单，沿用原三分组（选品与采集 / 协作与管理 / 系统设置）**；**平台页只显示「平台 · {平台名}」+ 该平台菜单**（两段互斥，不再同屏）；切换平台 / 进出公共时侧栏回到顶部；公共页面包屑为「公共 / 分组」。
+- 顶部范围条（主体 / 市场 / 店铺）：Shopee 页面范围池取 `stores`，**平台店铺页取 `platformShops()`**，公共页与非 live 平台页隐藏；切页时若当前筛选值不在新范围池里会自动清空。
 
 ### 2.4 角色与权限拦截
 
@@ -87,7 +103,7 @@ Tengo 是 **Shopee Open Platform 官方 API 口径 + Tengo 自研运营能力** 
 | 运营（u2） | 可日常写操作；禁止删除 / 店铺授权 / 财务核销 / 重置演示数据等 |
 | 只读（u3） | 仅查看、筛选、翻页、导出、打开详情 |
 
-实现（`app.js`）：`document.addEventListener('click', …, true)` 在 capture 阶段拦截——`roleOf()` 判断角色 → 只读走白名单 `RO_ACTS` / `RO_OPS` / `RO_AMS` / `ORD_RO`；写操作按 `MUT_TEXT` 文案关键词、`OPS_MUT` / `OPS_MUT_TXT`、`d.auth`、`wsReset` 等规则拦截。新增按钮必须同步核对这套规则与 `ROLE_MATRIX`（`workspace.js`）。
+实现（`js/core/app.js`）：`document.addEventListener('click', …, true)` 在 capture 阶段拦截——`roleOf()` 判断角色 → 只读走白名单 `RO_ACTS` / `RO_OPS` / `RO_AMS` / `ORD_RO`；写操作按 `MUT_TEXT` 文案关键词、`OPS_MUT` / `OPS_MUT_TXT`、`d.auth`、`wsReset` 等规则拦截。新增按钮必须同步核对这套规则与 `ROLE_MATRIX`（`js/shared/workspace.js`）。
 
 ### 2.5 通用约定（详见 AGENTS.md）
 
@@ -95,16 +111,28 @@ Tengo 是 **Shopee Open Platform 官方 API 口径 + Tengo 自研运营能力** 
 - **版本号独立 bump**：改哪个 css / js 就递增 `index.html` 里对应文件的 `?v=YYYYMMDD-N`，未改的文件不动。
 - 改动种子 / 结构必须写旧缓存兼容；每次改动跑 `node --check` + 无头 Chrome 3 角色全路由回归（见 AGENTS.md §3.6）。
 
-### 2.6 每页开发接口入口（`api-docs.js`）
+### 2.6 每页开发接口入口（`js/core/api-docs.js` + 各平台 `api-docs.js`）
 
-- 43 条路由每一页右下角都有一个小 `API` 按钮（`data-act="apiDoc"`），由 `app.js` 的 `render()` 统一注入 `apiDocButton(current.id)`，页面自身不用各自维护按钮；点击走 `action()` → `apiDocModal(key)`。
-- 弹窗内容全部来自 `api-docs.js` 的 `API_DOCS`（按路由 id 索引）：页面授权 / 链路、功能 → 接口 → 说明、自研 / 本地逻辑；未开放或本地模拟的能力直接写「无直接接口」或「待核对」。
-- **维护规则**：新增 / 调整功能时只改 `api-docs.js` 对应条目；接口名、层级、限制以 Shopee 官方为准。没登记的页面会显示兜底提示，回归时会检查 43 条路由无 `missing`。
+- 92 条路由每一页右下角都有一个小 `API` 按钮（`data-act="apiDoc"`），由 `js/core/app.js` 的 `render()` 统一注入 `apiDocButton(current.id)`，页面自身不用各自维护按钮；点击走 `action()` → `apiDocModal(key)`。
+- 弹窗内容来自 `API_DOCS`（按路由 id 索引，注册表在 `js/core/api-docs.js`）：页面授权 / 链路、功能 → 接口 → 说明、自研 / 本地逻辑；未开放或本地模拟的能力直接写「无直接接口」或「待核对」。条目按归属拆分：公共页 → `js/shared/api-docs-public.js`（8 条，含 `公共/素材库` 三 tab）；Shopee → `js/platforms/shopee/api-docs.js`（34 条）；非 live 规划平台（50 条）由 `apiDocPlan()` 统一生成「待接入 · 无官方接口调用」占位说明，无需逐条登记。
+- **维护规则**：新增 / 调整功能时只改对应平台的 `api-docs.js` 条目（用 `Object.assign(API_DOCS, {...})`）；接口名、层级、限制以平台官方为准。没登记的 live 页面会显示兜底提示；回归探针会校验 92 条路由均有文档（登记条目或占位说明）。
 - 原有的模块专属接口弹窗（广告「接口与规则」、财务「API 范围与口径」、订单「API 范围」、联盟「接口与口径」、内容「接口」、营销「营销工具 × API 能力矩阵」）保留，作为更细的模块口径参考。
+
+### 2.7 多平台目录与接入约定（TikTok / Temu 等后续平台）
+
+- **目录隔离**：每个平台一个同构目录 `js/platforms/<平台>/`（`data.js` + 各业务模块 + `api-docs.js`）；平台之间不直接引用对方的模块函数，公共能力（平台店铺、工作空间、素材、路由框架、接口文档弹窗）放 `js/shared/` 与 `js/core/`。
+- **接入清单**（以 TikTok 为例）：
+  1. 新建 `js/platforms/tiktok/`：`data.js`（店铺 / 商品 / 订单 / 广告种子 + `scoped` 等范围函数）、按需业务模块（`dashboard.js` / `products.js` / `orders.js` …）、`api-docs.js`（`Object.assign(API_DOCS, {...})` 用 `tiktok/...` 路由 id 登记）；
+  2. `js/core/navigation.js` 的 `platforms` 里把对应平台从 `live:false` 改为 `live:true`，并在 `groups` 体系下补该平台真实菜单（替换 `platformPlan` 占位）；路由 id 前缀统一用 `tiktok/`，与 Shopee 的 `经营概览/...` 互不冲突；
+  3. 在 `js/shared/workspace.js` 的平台店铺 / 授权模型里补该平台授权字段（已按平台建模：`shopAuthView()` / `platAuthTable` / `shopeeNewAuth`）；
+  4. `index.html` 在 `js/core/api-docs.js` 之后、`js/core/app.js` 之前按序追加该平台脚本；
+  5. 页面内只走各自平台的 `scoped()` / 数据函数，不写死店铺（店铺是数据不是文件）；跨平台对比另在公共层「全球概览」聚合。
 
 ---
 
 ## 3. 模块拆解 × Shopee API 对照
+
+> 本章及后文括号内只写文件名的模块（`dashboard.js`、`business.js`、`ads.js` 等）均位于 `js/platforms/shopee/`；样式位于 `css/`；`app.js` / `navigation.js` / `api-docs.js` 位于 `js/core/`；`workspace.js` 位于 `js/shared/`。
 
 总览：
 
@@ -119,7 +147,8 @@ Tengo 是 **Shopee Open Platform 官方 API 口径 + Tengo 自研运营能力** 
 | 订单管理 | 订单总览 / 我的订单 / 批量发货 / 物流追踪 / 售后管理 | `orders.js` `order-desk.js` | `v2.order.*` `v2.logistics.*` `v2.returns.*` | 总览 KPI、批量发货、包裹追踪 |
 | 财务管理 | 财务概览 / 收入明细 / 打款与钱包 / 结算对账 / 利润分析 | `finance.js` | `v2.payment.*` | 对账核销、利润拆解、报表导出 |
 | AI 自动化 | AI 自动化（5 个 Tab） | `automation.js` | 不直连；动作映射业务模块 API | 规则引擎、护栏、审批、执行记录、撤销、BI 看板 |
-| 公共工作台 | 选品市场 / 全球概览 / 选品商城 / 素材库 / 素材创作 / 平台店铺 / 工作空间 / 模型接入 | `workspace.js` `app.js` | Shopee 授权流程（模拟 OAuth），不调用商品类 API | 选品货盘（36 货源）、素材库、平台店铺档案（236 家）、权限矩阵 |
+| 公共工作台 | 选品市场 / 全球概览 / 选品商城 / 素材（素材库 / 素材创作 / 作品库）/ 平台店铺 / 工作空间 / 模型接入 | `workspace.js` `app.js` | Shopee 授权流程（模拟 OAuth），不调用商品类 API | 选品货盘（36 货源）、素材库、作品库、平台店铺档案（236 家）、权限矩阵 |
+| 多平台标签 | 顶部平台标签条：Shopee / TEMU / TikTok Shop / SHEIN / Ozon / 美客多切换；非 Shopee 平台为菜单规划占位 | `navigation.js` `app.js` `workspace.js`（`outline()`） | 无（占位，不发起平台请求） | 平台接入扩展位；后续按平台补模块 |
 
 ### 3.1 经营概览（`dashboard.js` + `operations.js`）
 
@@ -222,7 +251,7 @@ Tengo 是 **Shopee Open Platform 官方 API 口径 + Tengo 自研运营能力** 
 
 - **选品与采集**：
   - 选品市场（AI 对话式选品 `renderPickMsg` / `pickMarketPage`）、全球概览（站点 / 类目机会 + 世界地图）、选品商城（36 款货源 = 9 类目 × 4，平台 1688 ×25 / TikTok Shop ×8 / 淘宝 ×3，12 家供应商，`mallPage` / `mallDetail`）；
-  - 素材库（`materialsPage`）沉淀采集 / 选品 / 商城货源 → 素材创作（`creationPage`，素材简报 / 图片提示 / 视频脚本）；
+  - 素材（`assetsPage`，一级入口，页内三 tab 由 `state.matTab` 切换）：`library` 素材库（`materialsBody`）沉淀采集 / 选品 / 商城货源；`create` 素材创作（`creationBody`，素材简报 / 图片提示 / 视频脚本）；`works` 作品库（`worksBody`，`mediaAssets` 中 `lib==='作品库'` 的成品图 / 视频）。旧入口 `data-matmake` 直接落到创作 tab；
   - **认领至 Shopee** → `claim(id)`（`app.js`）创建草稿进入商品管理采集箱，见 §4.1。
 - **平台店铺**：`platformShops()` 236 家 = Temu 200（`TM0001–TM0200`）+ TikTok Shop 25（`TT0001–TT0025`）+ Shopee 11（实时由 `stores` 派生，`SHOP_OWNER_ALIAS` 映射公司名）；9 家主体 `SHOP_OWNERS`；页面 KPI、各平台分布条、筛选 / 分页 / 新增 / 编辑 / 模拟授权（授权状态写 `db.shopReg`，Shopee 模拟授权联动 `db.disabled`）。 「授权管理」视图按平台建模：Shopee 按 merchant 分组（3 步 OAuth 弹窗），TikTok Shop / Temu 为店铺级授权行表（Temu 含经营模式与令牌到期，单店授权 / 撤销互不影响），顶部有搜索 / 授权状态 / 只看需处理 / 平台 Tab 筛选；新增店铺选 Shopee 走 3 步授权接入（不含 Tengo 侧选主账号，卖家在模拟 Shopee 页登录，回调返回可接入店铺勾选写入 `db.shopReg.custom`），Temu / TikTok 手工建档。
 - **工作空间**：成员与角色、权限矩阵 `ROLE_MATRIX`、演示数据重置。
