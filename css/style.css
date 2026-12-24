@@ -449,6 +449,11 @@ dialog.draftFormDlg input:focus,dialog.draftFormDlg select:focus,dialog.draftFor
 .pfChip.warn{background:#fff6e6;color:#a86a12}
 .formErr{background:#fff5f4;border:1px solid #fadcd8;border-radius:12px;padding:12px 16px;margin-bottom:18px;color:#b7363c;font-size:12.5px;line-height:1.8}
 .formErr ul{margin:4px 0 0;padding-left:18px}
+.formErr ul li{margin:2px 0}
+.formErrLink{display:inline-block;border:0;background:none;padding:0;margin:0;font:inherit;color:#b7363c;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.formErrLink small{color:#b77668;text-decoration:none}
+.formErrLink em{font-style:normal;font-weight:600;margin-left:4px}
+.formErrLink:hover{color:#8d1f25}
 @media(max-width:860px){dialog.draftFormDlg{width:100vw;height:100vh;max-height:100vh;border-radius:0}.dfSteps{display:none}.fGrid,.fGrid.f3,.pfGrid{grid-template-columns:1fr}}
 
 /* ===== 类目级联面板 / 属性控件 / 规格卡片 ===== */
@@ -723,28 +728,52 @@ dialog table td:first-child{color:#2c3852}
 .assignWrap{max-height:320px;overflow:auto}
 .assignWrap .pick{display:flex;align-items:center;gap:7px;padding:4px 2px}
 .tag.warn{background:#fff3d9;color:#9a6200}
-/* 窄屏（≤1380px）：压缩采集箱表格内边距，并隐藏次要列（商品视图：认领人；店铺视图：认领人），避免横向溢出把操作列挤出 */
+/* 采集箱表格：固定列宽布局（两视图列数固定，第 1 列勾选框在只读角色下用占位元素保持对齐） */
+.draftList.goodsView table,.draftList.shopView table{table-layout:fixed;width:100%;white-space:normal}
+.draftList.goodsView table td,.draftList.shopView table td{min-width:0;overflow-wrap:anywhere}
+.draftList.goodsView table th,.draftList.goodsView table td,.draftList.shopView table th,.draftList.shopView table td{box-sizing:border-box}
+/* 商品视图 8 列：勾选 / 商品 / SKU·售价·库存 / 认领人 / 目标店铺与状态 / 更新时间 / 状态 / 操作 */
+.draftList.goodsView table th:nth-child(1),.draftList.goodsView table td:nth-child(1){width:30px;padding-left:6px;padding-right:0}
+.draftList.goodsView table th:nth-child(3),.draftList.goodsView table td:nth-child(3){width:176px}
+.draftList.goodsView table th:nth-child(4),.draftList.goodsView table td:nth-child(4){width:124px}
+.draftList.goodsView table th:nth-child(5),.draftList.goodsView table td:nth-child(5){width:164px}
+.draftList.goodsView table th:nth-child(6),.draftList.goodsView table td:nth-child(6){width:82px}
+.draftList.goodsView table th:nth-child(7),.draftList.goodsView table td:nth-child(7){width:96px}
+.draftList.goodsView table th:nth-child(8),.draftList.goodsView table td:nth-child(8){width:168px;white-space:nowrap}
+/* 店铺视图 8 列：勾选 / 目标店铺 / 商品 / 换算售价 / 库存 / 认领人 / 状态·失败原因 / 操作 */
+.draftList.shopView table th:nth-child(1),.draftList.shopView table td:nth-child(1){width:30px;padding-left:6px;padding-right:0}
+.draftList.shopView table th:nth-child(2),.draftList.shopView table td:nth-child(2){width:126px}
+.draftList.shopView table th:nth-child(4),.draftList.shopView table td:nth-child(4){width:138px;white-space:normal;word-break:break-word}
+.draftList.shopView table th:nth-child(5),.draftList.shopView table td:nth-child(5){width:56px}
+.draftList.shopView table th:nth-child(6),.draftList.shopView table td:nth-child(6){width:110px}
+.draftList.shopView table th:nth-child(7),.draftList.shopView table td:nth-child(7){width:146px}
+.draftList.shopView table th:nth-child(8),.draftList.shopView table td:nth-child(8){width:170px}
+.draftList.shopView .rowActions{align-items:flex-start}
+.draftList.shopView .dxSt{min-width:0}
+.draftList .rowActions .raSub{max-width:150px}
+.draftList .pickPh{display:inline-block;width:13px;height:13px}
+.draftList .dxTime{display:inline-block;font-size:12px;color:#7a8399;white-space:nowrap}
+/* 采集箱「目标店铺」单元格：每家店一行（店铺徽标 + 店名，异常时追加提示），不把每个目标堆成多行标签 */
+.draftList .tgt{display:flex;align-items:center;flex-wrap:wrap;gap:2px 5px;margin-bottom:4px;line-height:1.5}
+.draftList .tgt:last-child{margin-bottom:0}
+.draftList .tgt .store{display:inline-flex;min-width:0;max-width:100%;gap:6px;font-size:12px}
+.draftList .tgt .store i{width:22px;height:22px;font-size:10px;border-radius:6px}
+.draftList .tgt .tgtWarn,.draftList .tgt .tgtErr{flex:1 0 100%;min-width:0;font-size:11.5px;line-height:1.6}
+.draftList .tgt .tgtWarn{color:#b33d1f}
+.draftList .tgt .tgtErr{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#b33d1f}
+.draftList .tgt .tgtErr .failLink{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+/* 窄屏（≤1380px）：压缩内边距 + 隐藏次要列（商品视图只藏认领人，保留更新时间；店铺视图藏认领人），避免横向溢出把操作列挤出 */
 @media(max-width:1380px){
  .draftList table th,.draftList table td{padding:8px 6px;font-size:12.5px}
  .draftList.goodsView table th:nth-child(4),.draftList.goodsView table td:nth-child(4){display:none}
- /* 店铺视图（第 1 列为勾选框）：隐藏 站点(3，已在店铺标签)/ 库存(6)/ 认领人(7)，保留 目标店铺/商品/售价/状态/失败原因/操作 */
- .draftList.shopView table th:nth-child(3),.draftList.shopView table td:nth-child(3),
- .draftList.shopView table th:nth-child(6),.draftList.shopView table td:nth-child(6),
- .draftList.shopView table th:nth-child(7),.draftList.shopView table td:nth-child(7){display:none}
- .draftList.shopView table{table-layout:fixed;width:100%;white-space:normal}
- .draftList.shopView table th:nth-child(1),.draftList.shopView table td:nth-child(1){width:30px;padding-left:6px;padding-right:0}
- .draftList.shopView table th:nth-child(2),.draftList.shopView table td:nth-child(2){width:134px}
- .draftList.shopView table th:nth-child(4),.draftList.shopView table td:nth-child(4){width:190px;white-space:normal;word-break:break-word}
- .draftList.shopView table th:nth-child(5),.draftList.shopView table td:nth-child(5){width:155px}
- .draftList.shopView table th:nth-child(8),.draftList.shopView table td:nth-child(8){width:66px}
- .draftList.shopView table th:nth-child(10),.draftList.shopView table td:nth-child(10){width:108px}
- .draftList.shopView table td{min-width:0;overflow-wrap:anywhere}
- .draftList.shopView .rowActions{align-items:flex-start}
- .draftList .rowActions .raSub{max-width:150px}
+ .draftList.shopView table th:nth-child(6),.draftList.shopView table td:nth-child(6){display:none}
 }
+/* 更窄（≤1100px）：商品视图再藏更新时间并收窄 SKU 列；店铺视图藏库存列 */
 @media(max-width:1100px){
- .draftList.shopView table th:nth-child(9),.draftList.shopView table td:nth-child(9){display:none}
- .draftList.goodsView table th:nth-child(5),.draftList.goodsView table td:nth-child(5){display:none}
+ .draftList.shopView table th:nth-child(5),.draftList.shopView table td:nth-child(5){display:none}
+ .draftList.goodsView table th:nth-child(3),.draftList.goodsView table td:nth-child(3){width:150px}
+ .draftList.goodsView table th:nth-child(5),.draftList.goodsView table td:nth-child(5){width:138px}
+ .draftList.goodsView table th:nth-child(6),.draftList.goodsView table td:nth-child(6){display:none}
 }
 /* 商品管理各列表：勾选框列（店铺商品 / 全球商品 / 发布记录 / 模板 / 采集箱店铺视图） */
 #page table th input[type=checkbox],#page table td input[type=checkbox]{cursor:pointer;vertical-align:middle;margin:0;flex:0 0 auto}
@@ -2051,6 +2080,24 @@ dialog.mk2Dlg .apiBanner{border-radius:12px}
 .tpActs button{white-space:nowrap;padding:6px 10px;border-radius:9px;font-size:12px}
 .tpActs button.primary{background:#5b4bdb;color:#fff}
 .tpActs .muted{font-size:11.5px}
+.tpScope{min-width:92px}
+.tpScope b{display:block;line-height:1.45}
+.tpScope small{display:block;margin-top:2px;line-height:1.5}
+.tpBrief small{display:block;line-height:1.6}
+.tpBrief .tpFormula{display:block;font-size:12.5px;font-weight:600;color:#26324a;line-height:1.55}
+.tpBrief .tpFormula+small{margin-top:3px;color:#7a8399;font-size:11.5px;line-height:1.6}
+.tpChips{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.tpNum{white-space:nowrap;font-variant-numeric:tabular-nums}
+/* 物流 / 定价模板列表：参数事实块 + 单行说明 + 引用行内操作（2026-12-24） */
+.tplFact{display:flex;align-items:flex-start;gap:18px;flex-wrap:nowrap}
+.tpKv{display:flex;flex-direction:column;gap:1px;white-space:nowrap;min-width:0}
+.tpKv small{font-size:11px;color:#8a93a8;line-height:1.4}
+.tpKv b{font-size:13px;color:#1a2339;font-variant-numeric:tabular-nums;line-height:1.45}
+.tpEll{display:block;margin-top:5px;font-size:11.5px;color:#7a8399;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
+.tplFormula{margin-top:6px;font-size:12px;color:#3b4660;line-height:1.55;font-weight:560;max-width:340px;white-space:normal}
+.tplRefRow{display:flex;align-items:center;gap:6px}
+.tplRefRow select{flex:1;min-width:0}
+.tplRefRow button{flex:none;white-space:nowrap;padding:8px 10px;border-radius:9px;font-size:12px}
 @media(max-width:900px){.tpTabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* 活动营销 v2.5 · 两行分组 tab 与可筛选统计卡（2026-12-18） */
 .mk2GroupTabs{display:flex;flex-direction:column;gap:8px;align-self:stretch}
@@ -3322,3 +3369,67 @@ dialog .hintTxt code{background:#f1effa;border-radius:5px;padding:1px 5px;font-s
 .apiDocNo{color:#7a8398;font-size:12px}
 .apiDocList{margin:4px 0 0 18px;padding:0;font-size:12.5px;color:#3b4660;line-height:1.8}
 @media (max-width:850px){.apiDocFab{right:12px;bottom:70px}}
+
+/* —— 采集箱列表行版式统一（第 105 轮）：行高定死、每格 ≤ 2 行主副信息、单行不折行（超长省略 + title）、垂直居中 —— */
+.draftList.spTidy table td{vertical-align:middle;padding-top:10px;padding-bottom:10px;line-height:1.4}
+.draftList.spTidy .prodCell{align-items:center;min-width:0}
+.draftList.spTidy .prodCell .thumb{flex:none}
+.draftList.spTidy .pcTx{min-width:0;flex:1}
+.draftList.spTidy .pcName{display:block;font-size:13px;color:#1a2339;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.draftList.spTidy .pcMeta,.draftList.spTidy .pcSub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.draftList.spTidy .pcMeta{font-size:11.5px;color:#7a8399}
+.draftList.spTidy .pcSub{font-size:11.5px;color:#98a1b5}
+.draftList.spTidy .pcMeta .tag{margin-left:3px}
+.draftList.spTidy .who{align-items:center}
+.draftList.spTidy .whoTx{min-width:0}
+.draftList.spTidy .whoName{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.45}
+.draftList.spTidy .whoSub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.45}
+.draftList.spTidy .skuRow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;line-height:1.5}
+.draftList.spTidy .skuCode{font-size:12px;color:#3b4660;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
+.draftList.spTidy .skMore{flex:none;padding:0 4px;font-size:11px;line-height:16px;border-radius:6px;background:#f3f1ff;color:#4b3fd6}
+.draftList.spTidy .skuSub{display:block;flex:1 0 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:#8a93a8}
+.draftList.spTidy .skMargin{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+.draftList.spTidy .tgt{margin-bottom:2px;gap:4px}
+.draftList.spTidy .tgtLine{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;font-size:12px}
+.draftList.spTidy .tgtLine .store{flex:0 1 auto;min-width:0;overflow:hidden}
+.draftList.spTidy .tgtLine .store span{overflow:hidden;text-overflow:ellipsis}
+.draftList.spTidy .tgtLine .tag,.draftList.spTidy .tgtWarn{flex:none}
+.draftList.spTidy .tgtWarn{font-size:11px;color:#b33d1f}
+.draftList.spTidy .tgtMuted{font-size:11.5px;color:#8a93a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.6}
+.draftList.spTidy .dxSt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;max-width:100%}
+.draftList.spTidy .dxFail{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;line-height:1.5;text-align:left}
+.draftList.spTidy .dxSub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:#8a93a8;line-height:1.5}
+.draftList.spTidy .dxSite{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.draftList.spTidy .spPrice{display:block;font-size:13px;font-variant-numeric:tabular-nums;line-height:1.45}
+.draftList.spTidy .spPrice.danger{color:#c0392b}
+.draftList.spTidy .spSub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:#8a93a8;line-height:1.5}
+.draftList.spTidy .dxActs{flex-wrap:nowrap;align-items:center}
+.draftList.spTidy .dxActs button{white-space:nowrap}
+.draftList.spTidy .dxActs .primary{height:28px;padding:0 10px;border-radius:8px;font-size:12px;line-height:1}
+.draftList.spTidy .dxActs button:not(.primary):not(.dxMoreBtn){height:28px;padding:0 8px;border-radius:8px;font-size:12px}
+.draftList.spTidy .dxActs .dxMoreBtn{width:28px;height:28px;font-size:15px}
+.draftList.goodsView.spTidy table th:nth-child(3),.draftList.goodsView.spTidy table td:nth-child(3){width:168px}
+.draftList.goodsView.spTidy table th:nth-child(4),.draftList.goodsView.spTidy table td:nth-child(4){width:112px}
+.draftList.goodsView.spTidy table th:nth-child(5),.draftList.goodsView.spTidy table td:nth-child(5){width:174px}
+.draftList.goodsView.spTidy table th:nth-child(6),.draftList.goodsView.spTidy table td:nth-child(6){width:72px}
+.draftList.goodsView.spTidy table th:nth-child(7),.draftList.goodsView.spTidy table td:nth-child(7){width:124px}
+.draftList.goodsView.spTidy table th:nth-child(8),.draftList.goodsView.spTidy table td:nth-child(8){width:162px}
+.draftList.shopView.spTidy table th:nth-child(2),.draftList.shopView.spTidy table td:nth-child(2){width:124px}
+.draftList.shopView.spTidy table th:nth-child(4),.draftList.shopView.spTidy table td:nth-child(4){width:128px}
+.draftList.shopView.spTidy table th:nth-child(5),.draftList.shopView.spTidy table td:nth-child(5){width:64px}
+.draftList.shopView.spTidy table th:nth-child(6),.draftList.shopView.spTidy table td:nth-child(6){width:100px}
+.draftList.shopView.spTidy table th:nth-child(7),.draftList.shopView.spTidy table td:nth-child(7){width:132px}
+.draftList.shopView.spTidy table th:nth-child(8),.draftList.shopView.spTidy table td:nth-child(8){width:168px}
+
+/* Ozon AI 自动化 · 提醒中心 / 规则多店铺范围（第 127 轮） */
+.autoNotice{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.autoNotice:last-child{border-bottom:0}
+.autoNotice .dot{width:7px;height:7px;border-radius:50%;background:#f0a020;margin-top:6px;flex:none}
+.autoNotice.read .dot{background:#d5dbe6}
+.autoNotice.read .tx{color:#7c8698}
+.autoNotice .tx{font-size:13px;line-height:1.5}
+.autoNotice .mt{font-size:12px;color:#8a94a6}
+.autoScopePick{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fbfcff}
+.autoScopePick small{display:block;margin-top:6px;color:#8a94a6}
+.autoShopPick{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px}
+.autoShopPick label{display:inline-flex;align-items:center;gap:5px;font-weight:400;margin:0}

@@ -354,8 +354,8 @@ function mallSorted(list){
 function mallCard(p){
  const has=!!matOf(p.i),draft=mallDraft(p.i),picked=(state.mallPicked||[]).includes(p.i),gm=mallGm(p),site=MALL_SITE_CODES.includes(state.mallSite)?state.mallSite:''
  const tag=draft?`<span class="mall-st claimed">已认领 ${esc(draft.id)}</span>`:has?'<span class="mall-st inlib">已入素材库</span>':''
- const acts=draft?`<button class="primary" data-go="商品管理/采集箱">查看草稿</button>`
-  :has?`<button data-go="公共/素材库">去素材库</button><button class="primary" data-claim="${p.i}">认领至 Shopee</button>`
+ const acts=draft?`<button class="primary" data-go="商品管理/采集箱">查看草稿</button><button data-ozclaim="${p.i}">认领至 Ozon</button>`
+  :has?`<button data-go="公共/素材库">去素材库</button><button class="primary" data-claim="${p.i}">认领至 Shopee</button><button data-ozclaim="${p.i}">认领至 Ozon</button>`
   :`<button class="primary" data-mat="${p.i}:商城选中" data-note="选品商城 · ${esc(p.name)}">加入素材库</button>`
  return `<article class="card mall-card${picked?' picked':''}">
   <label class="mall-pick"><input type="checkbox" data-mallsel="${p.i}" ${picked?'checked':''} aria-label="选择 ${esc(p.name)}"><span>对比</span></label>
@@ -410,7 +410,7 @@ function mallDetail(pi){
  </div>
  <h4 class="mallD-h">规格与 SKU <small>参考库存为演示值；采购价取首档阶梯价</small></h4>
  <div class="wrap"><table class="mall-table"><thead><tr><th>SKU 编码</th><th>规格</th><th>采购价</th><th>建议零售</th><th>单件毛利</th><th>预估毛利率</th><th>参考库存</th></tr></thead><tbody>${skus.map(s=>`<tr><td>${esc(s.sku)}</td><td>${esc(s.label)}</td><td>${mallY(p.cost)}</td><td>${mallY(p.gprice)}</td><td>${mallY(p.gprice-p.cost)}</td><td>${gm}%</td><td>${s.stock}</td></tr>`).join('')}</tbody></table></div>
- <div class="actions mallD-acts"><button data-mallask="${p.i}">${icon('Sparkles',14)} 问问 AI 类似款</button>${draft?`<button data-go="商品管理/采集箱">查看草稿 ${esc(draft.id)}</button><button class="primary" data-go="公共/素材库">去素材库</button>`:has?`<button data-go="公共/素材库">去素材库</button><button class="primary" data-claim="${p.i}">认领至 Shopee</button>`:`<button class="primary" data-malladdone="${p.i}">加入素材库</button>`}</div>`
+ <div class="actions mallD-acts"><button data-mallask="${p.i}">${icon('Sparkles',14)} 问问 AI 类似款</button>${draft?`<button data-go="商品管理/采集箱">查看草稿 ${esc(draft.id)}</button><button class="primary" data-go="公共/素材库">去素材库</button>`:has?`<button data-go="公共/素材库">去素材库</button><button class="primary" data-claim="${p.i}">认领至 Shopee</button>`:`<button class="primary" data-malladdone="${p.i}">加入素材库</button>`}<button data-ozclaim="${p.i}">认领至 Ozon</button></div>`
  modal('货源详情 · '+esc(p.name),html,true)
 }
 function mallPage(){
@@ -485,11 +485,11 @@ function materialsBody(){
  const cnt=s=>all.filter(m=>m.src===s).length
  const tabsHtml=[['','全部',all.length],...['采集','AI选品','商城选中'].map(s=>[s,s,cnt(s)])].map(([k,label,n])=>`<button class="${tab===k?'active':''}" data-tab="${k}">${label} ${n}</button>`).join('')
  const cardsHtml=list.map(m=>{
-  const p=products[m.pi],ds=db.drafts.filter(d=>d.sourceProduct===m.pi)
+  const p=products[m.pi],ds=db.drafts.filter(d=>d.sourceProduct===m.pi),ozds=typeof ozDraftsOfProduct==='function'?ozDraftsOfProduct(m.pi):[]
   return `<article class="card"><div class="art c${p.i%4}">${icon(p.icon,72)}<small>${esc(p.platform||'1688')}</small><span class="pk-src">${esc(m.src)}</span></div>
    <h3>${esc(p.name)}</h3><small>${esc(p.category)} · 采购 ¥${p.cost} · 建议零售 ¥${p.gprice}</small>
-   <p class="hintTxt">${m.note?esc(m.note)+' · ':''}入库 ${esc(m.at||'—')}${ds.length?' · 已认领 '+ds.map(d=>esc(d.id)).join('、'):''}</p>
-   <div class="actions"><button data-matmake="${p.i}">去创作</button><button data-matdel="${p.i}">移除</button><button data-claim="${p.i}" class="primary">认领至 Shopee</button></div></article>`
+   <p class="hintTxt">${m.note?esc(m.note)+' · ':''}入库 ${esc(m.at||'—')}${ds.length?' · 已认领 '+ds.map(d=>esc(d.id)).join('、'):''}${ozds.length?' · Ozon 草稿 '+ozds.map(d=>esc(d.id)).join('、'):''}</p>
+   <div class="actions"><button data-matmake="${p.i}">去创作</button><button data-matdel="${p.i}">移除</button><button data-claim="${p.i}" class="primary">认领至 Shopee</button><button data-ozclaim="${p.i}">认领至 Ozon</button></div></article>`
  }).join('')
  return `<div class="filters">${tabsHtml}<input class="q" data-q value="${esc(state.q||'')}" placeholder="搜索素材名称 / 类目 / 来源"></div>`+
   (list.length?`<div class="catalog">${cardsHtml}</div>`:empty((all.length?'当前筛选没有素材':'素材库还是空的')+' · '+link('公共/选品市场','去选品市场')+' / '+link('公共/选品商城','选品商城')))
@@ -541,12 +541,12 @@ function creationBody(){
    <article class="card pk-createR">
     <div class="between pk-outHead"><div><span class="pk-tag">${esc(mode)} · ${esc(SITE_LABEL[site]||'不限站点')}</span><h3>${esc(p.name)}</h3><small>${esc(p.category)} · 采购 ¥${p.cost} · 建议零售 ¥${p.gprice}</small></div>${mat?`<span class="status">素材库 · ${esc(mat.src)}</span>`:'<span class="status warn">未入素材库</span>'}</div>
     <div class="pk-out">${outHtml}</div>
-    <div class="pk-outFoot">${mat?'':`<button class="primary" data-mat="${pi}:AI选品" data-note="${esc('素材创作 · '+kw)}">加入素材库</button>`}<button data-claim="${pi}">认领至 Shopee</button>${mat?link('公共/素材库','查看素材库'):''}</div>
+    <div class="pk-outFoot">${mat?'':`<button class="primary" data-mat="${pi}:AI选品" data-note="${esc('素材创作 · '+kw)}">加入素材库</button>`}<button data-claim="${pi}">认领至 Shopee</button><button data-ozclaim="${pi}">认领至 Ozon</button>${mat?link('公共/素材库','查看素材库'):''}</div>
    </article>
   </div>`
 }
 // ================= 公共 / 平台店铺：跨平台店铺档案与授权统一管理（Temu / TikTok Shop / Shopee） =================
-const SHOP_PLATS=['Temu','TikTok Shop','Shopee'],SHOP_PLAT_CLS={Temu:'temu','TikTok Shop':'tiktok',Shopee:'shopee'},SHOP_PS=[10,20,50,100]
+const SHOP_PLATS=['Temu','TikTok Shop','Shopee','Ozon'],SHOP_PLAT_CLS={Ozon:'ozon',Temu:'temu','TikTok Shop':'tiktok',Shopee:'shopee'},SHOP_PS=[10,20,50,100]
 let shopEditing=''
 function shopFiltered(){
  const kws=(state.shopQ||'').trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -573,14 +573,14 @@ const PLAT_AUTH_TIP={
  'TikTok Shop':'授权方式：TikTok Shop Seller Center 应用授权（OAuth）；按店铺逐个授权，每个店铺独立 access_token 与到期日，授权范围按应用申请',
  Temu:'授权方式：Temu 店铺级授权；按店铺逐个授权，每个店铺独立令牌与到期日（全托管 / 半托管均按店铺授权），可随时撤销；接口路径以 Temu 开放平台官方文档为准'
 }
-const SHOP_MUT_ACTS=new Set(['shopAuth','shopAuthNext','shopAuthBack','shopAuthApply','shopAuthRevoke','shopRevokeDo'])
+const SHOP_MUT_ACTS=new Set(['shopOzon','shopOzonApply','shopAuth','shopAuthNext','shopAuthBack','shopAuthApply','shopAuthRevoke','shopRevokeDo'])
 let shopAuthCtx=null
 const todayStr=()=>new Date().toLocaleDateString('sv-SE')
 const dateAdd=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')}
 const platTag=p=>`<span class="platTag ${SHOP_PLAT_CLS[p]||''}">${esc(p)}</span>`
 function shopList(){
  const view=state.shopView==='auth'?'auth':'list'
- const head=title('平台店铺','Temu / TikTok Shop / Shopee 店铺档案与授权统一管理；「授权管理」按平台各自的授权模型维护，全部仅修改本机演示状态',
+ const head=title('平台店铺','Temu / TikTok Shop / Shopee / Ozon 店铺档案与授权统一管理；「授权管理」按平台各自的授权模型维护，全部仅修改本机演示状态',
   `<div class="shopHead"><span class="shopSeg" role="tablist" aria-label="平台店铺视图">${SHOP_VIEWS.map(([k,t])=>`<button class="${view===k?'on':''}" role="tab" aria-selected="${view===k}" data-act="shopView" data-key="${k}">${t}</button>`).join('')}</span><button class="text" data-act="shopExport">导出 CSV</button><button class="primary" data-act="shopAdd">＋ 新增店铺</button></div>`)
  if(view==='auth')return head+shopAuthView()
  const inScope=shopScoped
@@ -590,7 +590,7 @@ function shopList(){
  const maxPlat=Math.max(1,...SHOP_PLATS.map(p=>base.filter(r=>r.platform===p).length))
  const bars=`<article class="card shopDist"><div class="between"><div><h3>各平台店铺分布</h3><small>按顶部「主体 / 市场 / 店铺」范围统计；下方平台 / 授权状态 / 状态筛选只影响明细与导出</small></div>${state.owner||state.market||state.shop?`<span class="status wait">当前范围 ${base.length} 家</span>`:''}</div>
   <div class="shopBars">${SHOP_PLATS.map(p=>{const all=base.filter(r=>r.platform===p),on=all.filter(r=>r.status==='启用'),ok=all.filter(r=>r.auth==='已连接'),ms=new Set(all.map(r=>r.merchant).filter(m=>m!=='店铺级授权')).size
-   return `<div><div class="barHead"><span class="platTag ${SHOP_PLAT_CLS[p]}">${p}</span><b>${all.length} 家</b></div><small>启用 ${on.length} · 已连接 ${ok.length}${p==='Shopee'?' · merchant / 店铺级授权':` · ${p==='Temu'?'店铺级授权':`${ms} 个商家号`}`}</small><i><em style="width:${100*all.length/maxPlat}%"></em></i></div>`}).join('')}</div></article>`
+   return `<div><div class="barHead"><span class="platTag ${SHOP_PLAT_CLS[p]}">${p}</span><b>${all.length} 家</b></div><small>启用 ${on.length} · 已连接 ${ok.length}${p==='Ozon'?' · Seller / Performance 分开授权':p==='Shopee'?' · merchant / 店铺级授权':` · ${p==='Temu'?'店铺级授权':`${ms} 个商家号`}`}</small><i><em style="width:${100*all.length/maxPlat}%"></em></i></div>`}).join('')}</div></article>`
  const hasF=state.fPSPlat||state.fPSAuth||state.fPSSt||state.shopQ
  const toolbar=`<div class="filters toolbar">
   <input class="q" data-shopq value="${esc(state.shopQ||'')}" placeholder="搜索店铺 / 主体 / 商家编号 / 市场 / 店长（空格分词）" aria-label="搜索店铺">
@@ -606,10 +606,11 @@ function shopList(){
   const label=r.shopee!=null?storeLabel(stores[r.shopee]):`<div class="store"><i class="c${k%4}">${esc(r.code)}</i>${esc(r.name)}</div>`
   let op
   if(r.shopee!=null)op=`<button class="text" data-auth="${r.shopee}">${r.auth==='已连接'||r.auth==='即将到期'?'重新授权':'去授权'}</button>${r.auth==='已连接'||r.auth==='即将到期'?`<button class="text" data-act="shopAuthRevoke" data-key="S${r.shopee}">断开</button>`:''}`
+  else if(r.platform==='Ozon')op=ozArchiveButton(r)
   else if(r.platform==='Shopee')op=`<button class="text" data-act="shopAuth" data-key="${esc(r.id)}">${r.auth==='已连接'||r.auth==='即将到期'?'重新授权':'去授权'}</button>${r.auth==='已连接'||r.auth==='即将到期'?`<button class="text" data-act="shopAuthRevoke" data-key="${esc(r.id)}">断开</button>`:''}`
   else if(r.platform==='Temu')op=`<button class="text" data-act="shopAuth" data-key="${esc(r.id)}">${r.auth==='已连接'||r.auth==='即将到期'?'重新授权':'去授权'}</button>${r.auth==='已连接'||r.auth==='即将到期'?`<button class="text" data-act="shopAuthRevoke" data-key="${esc(r.id)}">撤销授权</button>`:''}<button class="text" data-act="shopEdit" data-key="${esc(r.id)}">编辑</button>`
   else op=`<button class="text" data-act="shopAuth" data-key="${esc(r.id)}">${r.auth==='已连接'||r.auth==='即将到期'?'重新授权':'去授权'}</button>${r.auth==='已连接'||r.auth==='即将到期'?`<button class="text" data-act="shopAuthRevoke" data-key="${esc(r.id)}">撤销</button>`:''}<button class="text" data-act="shopEdit" data-key="${esc(r.id)}">编辑</button>`
-  return [label,platTag(r.platform),`<b>${esc(r.owner)}</b><small>${esc(r.merchant)}</small>`,esc(r.market),`<span class="shopSt ${on?'on':'off'}">● ${esc(r.status)}</span>`,chip,`${esc(r.by)}<small>${esc(r.at)}</small>`,esc(r.mgr),`<span class="shopOps">${op}</span>`]
+  return [label+(r.platform==='Shopee'&&r.shopee==null?'<small>仅建档 · 未同步经营数据</small>':''),platTag(r.platform),`<b>${esc(r.owner)}</b><small>${esc(r.merchant)}</small>`,esc(r.market),`<span class="shopSt ${on?'on':'off'}">● ${esc(r.status)}</span>`,chip,`${esc(r.by)}<small>${esc(r.at)}</small>`,esc(r.mgr),`<span class="shopOps">${op}</span>`]
  })
  const tableHtml=`<div class="wrap shopTbl"><table><thead><tr>${['店铺名称','平台','主体 / 商家编号','市场','状态','授权状态','创建人 / 创建时间','店长','操作'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rowsHtml.length?rowsHtml.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="9" class="shopEmpty">当前筛选下没有匹配的店铺 · <button class="text" data-act="shopClear">清空筛选</button></td></tr>`}</tbody></table></div>`
  return head+statCards+bars+`<article class="card shopCard">${toolbar}${tableHtml}${list.length?pg.html:''}</article>`
@@ -624,20 +625,43 @@ function shopAuthView(){
  // 三个平台都是按店铺（授权对象）逐行查找定位
  const rowHit=r=>hit([r.name,r.owner,r.merchant,r.market,r.platform,r.id,r.mode||'',r.shopee!=null?('shop_id '+stores[r.shopee].shopId+' '+(stores[r.shopee].merchantId||'')+' '+stores[r.shopee].type):(r.shopId?('shop_id '+r.shopId):'')])
  const pass=r=>rowHit(r)&&(!st||r.auth===st)&&(!todo||r.auth!=='已连接')
+ const oz=all.filter(r=>r.platform==='Ozon'&&pass(r))
  const sh=shAll.filter(pass),tt=ttAll.filter(pass),tm=tmAll.filter(pass)
  const hasF=state.authQ||plat||st||todo
- const tabs=[['','全部'],['Shopee','Shopee'],['TikTok Shop','TikTok Shop'],['Temu','Temu']]
- const tabCnt={'':sh.length+tt.length+tm.length,Shopee:sh.length,'TikTok Shop':tt.length,Temu:tm.length}
+ const tabs=[['','全部'],['Shopee','Shopee'],['TikTok Shop','TikTok Shop'],['Temu','Temu'],['Ozon','Ozon']]
+ const tabCnt={'':sh.length+tt.length+tm.length+oz.length,Ozon:oz.length,Shopee:sh.length,'TikTok Shop':tt.length,Temu:tm.length}
  const toolbar=`<article class="card authToolCard"><div class="filters toolbar">
   <input class="q" data-authq value="${esc(state.authQ||'')}" placeholder="搜索店铺 / 主体 / 商家编号 / merchant_id / shop_id（空格分词）" aria-label="搜索授权">
   ${selectFilter('authSt','授权状态',['已连接','即将到期','待授权','已失效'].map(x=>[x,x]))}
   ${selectFilter('authTodo','处理状态',[['1','只看需处理']])}
   ${hasF?`<button class="text" data-act="shopAuthClear">✕ 清空筛选</button>`:''}
-  <span class="mk2Scope">命中 Shopee ${sh.length} · TikTok ${tt.length} · Temu ${tm.length} 家店铺</span>
+  <span class="mk2Scope">命中 Shopee ${sh.length} · TikTok ${tt.length} · Temu ${tm.length} · Ozon ${oz.length} 家店铺</span>
  </div>
  <div class="authTabs" role="tablist" aria-label="平台授权">${tabs.map(([k,t])=>`<button class="${plat===k?'on':''}" role="tab" aria-selected="${plat===k}" data-act="shopAuthPlat" data-key="${k}">${t}<i>${tabCnt[k]}</i></button>`).join('')}</div></article>`
- const cards=(!plat||plat==='Shopee'?shopeeAuthCard(sh):'')+(!plat||plat==='TikTok Shop'?ttAuthCard(tt):'')+(!plat||plat==='Temu'?temuAuthCard(tm):'')
+ const cards=(!plat||plat==='Ozon'?ozArchiveCard(oz):'')+(!plat||plat==='Shopee'?shopeeAuthCard(sh.filter(r=>r.shopee!=null))+shArchiveCard(sh.filter(r=>r.shopee==null)):'')+(!plat||plat==='TikTok Shop'?ttAuthCard(tt):'')+(!plat||plat==='Temu'?temuAuthCard(tm):'')
  return toolbar+`<div class="authWrap">${cards}</div>`
+}
+function shArchiveCard(rows){
+ if(!rows.length)return ''
+ return '<article class="card"><h3>Shopee · 新店档案</h3><p>授权与同步分开。以下店铺仅建档，尚未导入商品、订单或经营数据，不进入工作台统计。</p>'+table(['店铺','shop_id','授权','操作'],rows.map(r=>[esc(r.name),esc(r.shopId),esc(r.auth),btn('授权','shopAuth',r.id)+(r.auth==='已连接'?btn('断开','shopAuthRevoke',r.id):'')]))+'</article>'
+}
+function ozArchiveButton(r){
+ return roleOf()==='管理员'?btn(r.auth==='已连接'?'管理连接':'查看接入','shopOzon',r.id):'仅管理员管理'
+}
+function ozArchiveCard(rows){
+ return '<article class="card"><h3>Ozon · Seller 与 Performance</h3><p>Seller 按 Client-Id 管理经营范围。广告独立授权，断开 Seller 后停止工作台访问，保留历史数据。</p>'+table(['店铺','Client-Id','模式','Seller','Performance','操作'],rows.map(r=>[esc(r.name),esc(ozShop(r.ozIndex).clientId),esc(r.mode),esc(r.auth),r.perf?'已连接':'未连接',ozArchiveButton(r)]))+'</article>'
+}
+function ozArchiveManage(key,apply){
+ const row=ozShopArchives().find(r=>r.id===key)
+ if(!row||roleOf()!=='管理员')return notify('仅管理员可管理 Ozon 连接')
+ const s=ozShop(row.ozIndex),connected=row.auth==='已连接'
+ if(!s.apiKey)return modal('Ozon · 待接入', '<p>Client-Id '+esc(s.clientId)+' 尚无 Seller API 演示密钥和经营样本，保留待授权状态。</p>')
+ if(!apply)return modal('Ozon · '+esc(s.name),'<p>'+esc(row.merchant)+' · Seller '+row.auth+' · Performance '+(s.perf?'已连接':'未连接')+'</p><p>仅本机模拟。断开后该店将退出经营范围，历史记录保留。</p>'+btn(connected?'确认断开 Seller':'恢复 Seller 连接','shopOzonApply',key+'|'+row.auth,'primary'))
+ if(apply!==row.auth)return notify('授权状态已变化，请刷新')
+ const before=ozDb.disabled
+ ozDb.disabled=connected?[...before,s.i]:before.filter(i=>i!==s.i)
+ if(!ozSave()){ozDb.disabled=before;return notify('保存失败，连接未变更')}
+ dialog.close();render();notify('已更新 Seller 连接')
 }
 function shopeeAuthCard(list){
  const groups=new Map()
@@ -681,6 +705,7 @@ const SHOPEE_NEW_CAND={M1001:{name:'蓝鲸跨境·Shopee 新店',code:'SG',marke
 function shopeeNewAuth(){shopAuthCtx={kind:'shopeeNew',key:'',step:1,code:'',state:newStateStr(),merchant:''};shopAuthRender()}
 function shopAuth(key){
  const r=platformShops().find(x=>x.id===key);if(!r)return
+ if(r.platform==='Ozon')return ozArchiveManage(key)
  if(r.platform==='Temu'){shopAuthCtx={kind:'temu',key:r.id,step:1};return shopAuthRender()}
  if(r.platform==='Shopee'){if(r.shopee==null){shopAuthCtx={kind:'shopeeRow',key:r.id,step:1,code:'',state:newStateStr()};return shopAuthRender()}return}
  shopAuthCtx={kind:'tiktok',key:r.id,step:1,code:'',state:newStateStr()};shopAuthRender()
@@ -759,7 +784,7 @@ function shopeeNewAuthModal(c){
  if(!m){dialog.close();return notify('请先在上一步选择演示登录账号')}
  if(!c.code)c.code='5a54'+String(m.id).replace(/\D/g,'')+'c0de'
  const exist=stores.filter(x=>x.merchantId===m.id),cand=SHOPEE_NEW_CAND[m.id]
- const hasNew=cand&&platformShops().some(r=>r.platform==='Shopee'&&r.name===cand.name)
+ const hasNew=cand&&platformShops().some(r=>r.platform==='Shopee'&&String(r.shopId??stores[r.shopee]?.shopId)===String(cand.shopId))
  return modal('Shopee 授权 · 回调结果',`${steps}
   <div class="authBox">
    <div class="authKv"><span>回调地址</span><b>redirect_uri?code=${esc(c.code)}&amp;main_account_id=${esc(m.id)}</b><i>code 一次性 · 10 分钟有效</i></div>
@@ -841,13 +866,13 @@ function shopAuthApply(){
   const picks=[...document.querySelectorAll('#shopeePick input[type=checkbox]:checked:not(:disabled)')].map(el=>el.value).filter(Boolean)
   const ms={};stores.filter(x=>x.merchantId).forEach(x=>{ms[x.merchantId]={id:x.merchantId,name:x.merchantName,company:SHOP_OWNER_ALIAS[x.owner]||x.owner}})
   const added=[]
-  picks.forEach(mid=>{const m=ms[mid],cand=SHOPEE_NEW_CAND[mid];if(!m||!cand)return;if(platformShops().some(r=>r.platform==='Shopee'&&r.name===cand.name))return
+  picks.forEach(mid=>{const m=ms[mid],cand=SHOPEE_NEW_CAND[mid];if(!m||!cand)return;if(platformShops().some(r=>r.platform==='Shopee'&&String(r.shopId??stores[r.shopee]?.shopId)===String(cand.shopId)))return
    const id='TS'+(++db.shopReg.seq)
    db.shopReg.custom.unshift({id,platform:'Shopee',name:cand.name,code:cand.code,market:cand.market,owner:m.company,merchant:mid,merchantId:mid,shopId:cand.shopId,type:'跨境店',status:'启用',auth:'已连接',by:(member(state.user)||{}).name||'—',at,mgr:'王宁',shopee:null})
    db.shopReg.token[id]={at,exp:dateAdd(30)};added.push(cand.name);log(-1,'Shopee 授权接入新店铺 · '+cand.name+'（merchant '+mid+'）')})
   dialog.close()
   if(!added.length){notify('未勾选新店铺：该主账号下的 Shopee 店铺都已在 Tengo 中');return render()}
-  state.shopView='list';state.shopQ=added[0];state.page=1;save();notify('已接入 '+added.length+' 家 Shopee 店铺：'+added.join('、')+'（已连接）');return render()
+  state.shopView='list';state.shopQ=added[0];state.page=1;save();notify('已授权建档 '+added.length+' 家 Shopee 店铺，尚未同步经营数据');return render()
  }
  if(c.kind==='shopee'){
   const s=stores[c.key];const at2=db.disabled.indexOf(c.key);if(at2>=0)db.disabled.splice(at2,1)
@@ -891,7 +916,7 @@ function shopSave(){
  const g=id=>((document.getElementById(id)||{}).value||'').trim()
  const cur=shopEditing?platformShops().find(x=>x.id===shopEditing):null
  const platform=cur?cur.platform:g('shopPlatform'),name=g('shopName'),owner=g('shopOwner'),merchant=g('shopMerchant'),market=g('shopMarket'),status=g('shopSt'),mgr=g('shopMgr')
- if(!SHOP_PLATS.includes(platform)||platform==='Shopee')return notify('Shopee 店铺请在 Shopee 授权链路维护，不在这里新增')
+ if(!['Temu','TikTok Shop'].includes(platform))return notify('Shopee 店铺请在 Shopee 授权链路维护，不在这里新增')
  if(!name||!merchant)return notify('请填写店铺名称与商家编号')
  const code=SHOP_MARKET_CODES[market];if(!code)return notify('请选择市场')
  if(platformShops().some(x=>x.id!==shopEditing&&x.platform===platform&&x.name===name))return notify('同平台下已存在同名店铺：'+name)
@@ -911,6 +936,7 @@ function shopAction(d){
  if(act==='shopPage'){state.page=Math.max(1,+key||1);return render()}
  if(act==='shopPs'){const n=+key;if(SHOP_PS.includes(n)){state.shopPs=n;state.page=1}return render()}
  if(act==='shopClear'){state.fPSPlat='';state.fPSAuth='';state.fPSSt='';state.shopQ='';state.page=1;return render()}
+ if(act==='shopOzon'||act==='shopOzonApply')return ozArchiveManage(...key.split('|'))
  if(act==='shopAuth')return shopAuth(key)
  if(act==='shopAuthPlat'){state.authPlat=key||'';return render()}
  if(act==='shopAuthClear'){state.authQ='';state.authPlat='';state.authSt='';state.authTodo='';return render()}
@@ -987,7 +1013,9 @@ function outline(route){
 }
 function content(r){
  if(!r.public){
-  // 非 Shopee 平台：模块规划页（页面规划），不套用 Shopee 业务逻辑
+  const adapter=pkWorkspace(r.platform)
+  if(adapter)return adapter.page(r)
+  // 其他未接入平台：模块规划页（页面规划），不套用 Shopee 业务逻辑
   if(r.platform&&platforms.find(p=>p.key===r.platform&&!p.live))return outline(r)
   return business(r)
  }

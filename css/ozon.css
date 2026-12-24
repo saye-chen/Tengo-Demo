@@ -1,0 +1,1925 @@
+/* Ozon 平台模块样式：只补 Ozon 自有组件（标签、进度条、索引徽标、对比条），其余沿用 style.css */
+.ozBlue{color:#005bff}
+.ozGrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ozGrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ozTag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;line-height:18px;background:#eef0f7;color:#5b6180;white-space:nowrap}
+.ozTag.ok{background:#e6f6ee;color:#17864a}
+.ozTag.warn{background:#fff4e0;color:#a96500}
+.ozTag.bad{background:#fdeaea;color:#c2372b}
+.ozTag.info{background:#e6efff;color:#0b57d0}
+.ozBar{height:6px;background:#eef0f7;border-radius:3px;overflow:hidden;min-width:60px}
+.ozBar i{display:block;height:100%;background:#005bff}
+.ozBar.warn i{background:#e59a1a}
+.ozBar.bad i{background:#d0453a}
+.ozSub{display:block;font-style:normal;font-size:11px;color:#8a90a6;margin-top:2px}
+.ozIdxCell{display:flex;align-items:center;gap:8px}
+.ozStep{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#5b6180}
+.ozStep b{padding:2px 8px;border-radius:10px;background:#eef0f7;font-weight:500}
+.ozStep b.on{background:#005bff;color:#fff}
+.ozStep b.done{background:#e6f6ee;color:#17864a}
+/* 表格内紧凑步骤：不换行、缩小胶囊，用于列表行内展示进度 */
+.ozStep.mini{gap:2px;flex-wrap:nowrap;white-space:nowrap;font-size:11px;line-height:18px}
+.ozStep.mini b{padding:1px 6px;border-radius:8px;font-size:11px}
+.ozStep.mini i{font-style:normal;color:#b6bccd;font-size:10px}
+.ozKpiNote{display:block;font-size:11px;color:#8a90a6;margin-top:4px}
+.ozCell{display:flex;align-items:center;gap:8px}
+.ozDot{width:8px;height:8px;border-radius:50%;display:inline-block;background:#005bff}
+.ozChart{width:100%;height:auto;display:block}
+.ozModalRow{display:flex;gap:10px;margin:10px 0}
+.ozModalRow label{flex:1;font-size:12px;color:#5b6180;display:flex;flex-direction:column;gap:4px}
+.ozModalRow input,.ozModalRow select,.ozModalRow textarea{padding:6px 8px;border:1px solid #d9dceb;border-radius:6px;font:inherit;background:#fff}
+.ozAlert{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:8px;background:#fff7e8;border:1px solid #f3dfae;color:#7a5200;font-size:12px;margin-bottom:12px}
+.ozAlert.info{background:#eef4ff;border-color:#c9dbfb;color:#1b4c9c}
+.ozPlainList{margin:6px 0 0;padding-left:18px;font-size:12px;color:#5b6180;line-height:1.7}
+.ozMini{margin:0;padding:0;list-style:none;font-size:12px;color:#5b6180;line-height:1.8}
+.ozDraftActs{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ozDraftActs button{white-space:nowrap}
+@media(max-width:900px){.ozGrid2,.ozGrid3{grid-template-columns:1fr}}/* 经营概览（看板 / 商品分析 / 流量分析）：KPI 四列栅格 + 蓝色主题 + 图表补充 */
+.stats.ozKpiGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stats.ozKpiGrid>*{min-width:0;margin:0}
+@media(max-width:1140px){.stats.ozKpiGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ozDash .kpiBlock.hero{background:linear-gradient(120deg,#eef4ff 0%,#fff 46%);border-color:#c9dbfb}
+.ozDash .kpiBlock.hero h3{color:#0b46c4}
+.ozDash .kpiBlock.hero .kpiBh small{color:#7b93c2}
+.ozDash .kpiBlock.hero .kpiCell.chosen{background:linear-gradient(90deg,#e3edff,#f3f8ff);box-shadow:inset 3px 0 0 var(--oz-blue,#005bff)}
+.ozDash .kpiBlock.hero .kpiCell.chosen strong{color:#0b3ba8}
+.ozDash .kpiBlock.hero .kpiCell.chosen .kpiLb{color:#0b46c4}
+.ozDash .kpiBlock.hero .kpiCell[data-metric]:hover{background:#eff5ff}
+.ozDash .kpiBlock.sub .kpiCell.chosen{box-shadow:inset 2px 0 0 #5b9bff}
+.ozDash .kpiDot.g0{background:#3182d6}.ozDash .kpiDot.g1{background:#e9853c}.ozDash .kpiDot.g2{background:#10987a}
+.ozDash .adDonutV{font-size:17px}
+.ozDash .adDonutS{font-size:9.5px}
+.ozDash .adFnName{flex-basis:76px}
+.ozDash .adFnRow>b{flex:0 0 96px}
+.ozDash .adHBarLb{flex:0 0 200px!important}
+.ozDash .table .ozBar,.ozDash td .ozBar{margin:4px 0 2px}
+.ozDash .filters{margin-bottom:10px}
+.ozDash .panels{margin-bottom:16px}
+.ozDash td:first-child{min-width:180px}
+.ozDash td:last-child{min-width:190px}
+.ozDash table th,.ozDash table td{vertical-align:top;padding-left:9px;padding-right:9px}
+/* Ozon 采集箱（与 Shopee 采集箱同骨架：dxHead / dxPills / dxFilters / draftList / bulkDock / pager） */
+.ozDraftSt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:210px}
+.ozDraftSt small{white-space:nowrap}
+.ozDraftList td:nth-child(5) small{white-space:nowrap}
+.ozDraftList td:nth-child(3) .ownLine{white-space:nowrap}
+.ozDraftSt button{text-align:left;white-space:normal;line-height:1.35}
+.ozDraftList .prodCell{min-width:240px}
+.ozDraftList .prodCell .thumb.no{color:var(--sub);background:#f4f6fb}
+.ozonPage .dxPills button b,.dxWrap .dxPills button b{font-weight:700}
+/* Ozon 采集箱编辑弹窗：左侧发布目标 / 预检 / 流转 + 右侧后台式分块表单 */
+dialog.ozEdDlg{width:min(1080px,96vw)!important;padding:20px 22px}
+.ozEd{display:flex;gap:16px;align-items:flex-start}
+.ozEdSide{flex:0 0 262px;display:flex;flex-direction:column;gap:10px;position:sticky;top:0}
+.ozEdMain{flex:1;min-width:0}
+.ozEdCard{border:1px solid #e6e9f2;border-radius:12px;padding:10px 12px;background:#fafbff}
+.ozEdCard h4{margin:0 0 6px;font-size:12.5px;color:#44506a;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ozEdCard h4 b{font-size:11.5px}.ozEdCard h4 b.ok{color:#17864a}.ozEdCard h4 b.bad{color:#c2372b}
+.ozEdShop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+.ozEdMeta{display:grid;grid-template-columns:70px 1fr;gap:4px 8px;margin:8px 0 0;font-size:12px}
+.ozEdMeta dt{color:#8b94a9}.ozEdMeta dd{margin:0;min-width:0;word-break:break-all}
+.ozEdCheck{list-style:none;margin:0;padding:0;font-size:12px;display:flex;flex-direction:column;gap:3px;max-height:260px;overflow:auto}
+.ozEdCheck li.ok{color:#17864a}.ozEdCheck li.bad{color:#c2372b}
+.ozEdCheck small{display:block;color:#8b94a9;font-size:11px;padding-left:14px}
+.ozEdHist{list-style:none;margin:0;padding:0;font-size:11.5px;display:flex;flex-direction:column;gap:3px;max-height:120px;overflow:auto}
+.ozEdSec{border:1px solid #e6e9f2;border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.ozEdSec h4{margin:0 0 8px;font-size:13px;color:#1d2740}
+.ozEdSec h4 small{font-weight:400;color:#8b94a9;font-size:11.5px;margin-left:6px}
+.ozEdRow{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.ozEdRow label{flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px;font-size:12px;color:#5b6180}
+.ozEdRow label.grow{flex:1 1 100%}
+.ozEdRow em,.ozEdAttr em{font-style:normal;color:#98a1b5;font-size:11px;margin-left:4px}
+.ozEdRow input,.ozEdRow select{margin:0!important;padding:8px 10px!important;border:1px solid #d9dceb;border-radius:8px;font:inherit;background:#fff;width:100%;max-width:none}
+.ozEdRow.end{justify-content:flex-end;margin-bottom:0}
+.ozEdRow label.ozEdWhFld{flex:1.7}
+.ozEdAttrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 14px}
+.ozEdAttr label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#5b6180}
+.ozEdAttr.req label>em{color:#c2372b}
+.ozEdAttr small{color:#98a1b5;font-size:11px}
+.ozEdAttr input,.ozEdAttr select{margin:0!important;padding:8px 10px!important;border:1px solid #d9dceb;border-radius:8px;width:100%;max-width:none;background:#fff;font:inherit}
+.ozImgGrid{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.ozImgT{position:relative;width:96px;height:96px;border:1px solid #dfe3ee;border-radius:10px;overflow:hidden;background:#f5f7fc}
+.ozImgT.main{border-color:#005bff;box-shadow:0 0 0 1px #005bff}
+.ozImgT img{width:100%;height:100%;object-fit:cover;display:block}
+.ozImgPh{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#98a1b5;font-size:10px;padding:4px;text-align:center}
+.ozImgMain{position:absolute;left:0;top:0;background:#005bff;color:#fff;font-size:10px;font-weight:600;padding:1px 6px;border-bottom-right-radius:8px}
+.ozImgActs{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:2px;background:#0f1a3480;padding:2px;opacity:0;transition:.15s}
+.ozImgT:hover .ozImgActs{opacity:1}
+.ozImgActs button{background:none;border:0;color:#fff;font-size:10.5px;padding:1px 4px;cursor:pointer}
+.ozImgAdd{width:96px;height:96px;border:1px dashed #b9c1d9;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#5b6180;font-size:11px;cursor:pointer;background:#fafbff}
+.ozImgAdd:hover{border-color:#005bff;color:#005bff}
+.ozImgEmpty{flex:1;margin:0;font-size:11.5px;color:#8b94a9;align-self:center}
+.ozEdFootTip{margin-right:auto;color:#8b94a9;font-size:11.5px}
+@media(max-width:820px){.ozEd{flex-direction:column}.ozEdSide{flex:none;width:100%;position:static}}
+.ozDraftList .prodCell .thumb img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.ozEdCatFld{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;gap:3px}
+.ozCatCols{grid-template-columns:repeat(2,minmax(0,1fr));height:212px}
+.ozCatTid{color:#98a1b5;font-weight:400;font-size:11px;margin-left:4px}
+.ozSkuBar{font-size:12px;color:#5b6180;margin:10px 0 6px}.ozSkuBar b{color:#1f2a44}
+.ozSkuSpec{font-weight:600;color:#1f2a44;white-space:nowrap}
+.ozSkuScroll{overflow-x:auto;border:1px solid #e6e9f2;border-radius:10px}
+.ozSkuTbl{width:100%;border-collapse:collapse;font-size:12px}
+.ozSkuTbl th{background:#f5f7fc;color:#5b6180;font-weight:600;text-align:left;padding:6px 8px;white-space:nowrap}
+.ozSkuTbl td{padding:5px 8px;border-top:1px solid #eef0f7;vertical-align:middle}
+.ozSkuTbl input{margin:0!important;padding:5px 8px!important;border:1px solid #d9dceb;border-radius:6px;width:100%;min-width:80px;font:inherit;background:#fff}
+.ozSkuTbl td:last-child{width:46px;white-space:nowrap;text-align:right}
+.ozSkuTbl th:last-child{width:46px}
+.ozSkuEmpty td{color:#8b94a9;font-size:11.5px;line-height:1.6;padding:10px}
+.ozSkuFoot{display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}
+.ozSkuFoot .hintTxt{margin:0}
+.ozDDesc{width:100%;margin:0!important;padding:8px 10px!important;border:1px solid #d9dceb;border-radius:8px;font:12px/1.6 ui-monospace,Menlo,monospace;resize:vertical;box-sizing:border-box;background:#fff}
+.ozDescBar{display:flex;align-items:center;gap:10px;margin-top:5px;flex-wrap:wrap}
+.ozDescBar .hintTxt{margin:0}
+.ozDescPrev{margin-top:8px;border:1px dashed #cfd6ea;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#37435f;line-height:1.7;background:#fafbff}
+.ozDescPrev p{margin:0 0 6px}.ozDescPrev ul{margin:0 0 6px;padding-left:18px}
+/* 在线商品详情：信息网格（标签 + 值） */
+.ozDetGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 18px;margin:0;padding:0}
+.ozDetGrid>div{min-width:0}
+.ozDetGrid dt{font-size:11px;color:#8b94a9;margin-bottom:2px}
+.ozDetGrid dt em{font-style:normal;font-size:10.5px;color:#a3abbd}
+.ozDetGrid dt small{color:#a3abbd;font-size:10.5px}
+.ozDetGrid dd{margin:0;font-size:12.5px;color:#1d2740;line-height:1.55;word-break:break-word}
+.ozDetGrid dd small{color:#8b94a9;font-size:11px}
+.ozDetHint{display:block;color:#98a1b5;font-size:11px;margin-top:1px}
+
+/* 在线商品：提示条横排不被按钮挤断、搜索框最小宽度、「更多」操作弹窗、分页每页条数 */
+.ozAlert>span{flex:1;min-width:0;line-height:1.6}
+.ozAlert button{white-space:nowrap;flex:none}
+.pager select{padding:2px 6px;border:1px solid #d9dceb;border-radius:6px;background:#fff;font:inherit}
+.ozMoreActs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+.ozMoreActs button:not(.primary){padding:8px 10px;border:1px solid #d9dceb;border-radius:8px;background:#fff;font-size:13px}
+
+/* 在线商品：单行紧凑工具栏（状态胶囊 + 排序下拉 + 定宽圆角搜索框）与紧凑表格、行内操作 */
+.ozAlert>span{display:block}
+.ozAlertTx button{display:inline-flex;align-items:center;height:auto;padding:0 3px;background:transparent;border:0;color:#0b57d0;font:inherit;text-decoration:underline;vertical-align:baseline}
+.filters input[data-ozq],.ozOlTools input[data-ozq]{width:230px;min-width:0;flex:none;height:34px;padding:0 12px;border:1px solid #e3e6f0;border-radius:8px;background:#f7f8fc;font-size:12.5px;color:#1f2437;outline:none;box-sizing:border-box}
+.filters input[data-ozq]:focus,.ozOlTools input[data-ozq]:focus{background:#fff;border-color:#8b7ff0;box-shadow:0 0 0 3px rgba(91,92,240,.12)}
+.ozOlBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ozOlChips{display:flex;flex-wrap:wrap;gap:6px}
+.ozOlChips button{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #e3e6f0;border-radius:8px;padding:6px 12px;font-size:12.5px;color:#3a415c;line-height:18px}
+.ozOlChips button:hover{border-color:#c9cdf0}
+.ozOlChips button.active{background:#eef0ff;border-color:#c9cdf0;color:#4b3fd6;font-weight:600}
+.ozOlTools{display:flex;align-items:center;gap:8px;margin-left:auto}
+.ozSortSel select{height:34px;padding:0 10px;border:1px solid #e3e6f0;border-radius:8px;background:#fff;font-size:12.5px;color:#3a415c}
+.ozSearchIco{position:relative;display:inline-flex;align-items:center}
+.ozSearchIco>svg{position:absolute;left:10px;color:#9aa1b8;pointer-events:none}
+.ozSearchIco input[data-ozq]{padding-left:30px}
+.ozOlTbl{table-layout:fixed;width:100%}
+.ozOlCard{padding:4px 14px 8px}
+.ozOlCard table th{padding:12px 10px;font-size:11.5px;font-weight:600;color:#8a93a8;white-space:nowrap;text-align:left;border-bottom:1px solid #eef0f6;overflow:hidden;text-overflow:ellipsis}
+.ozOlCard table td{padding:13px 10px;vertical-align:top;border-bottom:1px solid #f1f3f8;overflow-wrap:anywhere;white-space:normal}
+.ozOlCard table tbody tr:last-child td{border-bottom:0}
+.ozOlCard table tbody tr:hover td{background:#fbfbff}
+.ozOlCard table td:last-child{white-space:nowrap}
+.ozOlCard table th.ozCk{padding:12px 0;text-align:center;overflow:visible}
+.ozOlCard table td.ozCk{padding-left:14px;padding-right:4px}
+.ozOlCard table th.ozCk input[type=checkbox],.ozOlCard table td.ozCk input[type=checkbox]{width:15px;height:15px;margin:0;display:inline-block;vertical-align:middle}
+.ozOlProd{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.ozOlThumb{flex:0 0 42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#efeaff,#e3f0ff);color:#5b4bdb;box-shadow:inset 0 0 0 1px #e4defb}
+.ozOlProdTx{min-width:0}
+.ozOlProdTx>b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;color:#1a2339;line-height:1.45}
+.ozOlMeta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px;font-size:11.5px;color:#7a8399;line-height:1.5}
+.ozOlMeta code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;padding:1px 5px;border-radius:5px;background:#f1f3fa;color:#4a5670;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ozOlCat{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ozOlShop .store{font-weight:600;color:#1a2339}
+.ozOlShop .store i{width:26px;height:26px;font-size:10.5px;border-radius:8px}
+.ozOlShop .store span,.ozOlShop .store{font-size:13px}
+.ozOlPrice{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ozOlPrice b{font-size:13.5px;font-weight:650;color:#1a2339;font-variant-numeric:tabular-nums}
+.ozOlPrice .ozIdxCell{margin:0}
+.ozOlSub{display:block;margin-top:3px;font-size:11.5px;color:#8a93a8;line-height:1.5}
+.ozOlSub.danger{color:#b93a2e}
+.ozOlSub.danger{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ozOlBlue{font-size:13.5px;font-weight:650;color:#2f6fe4;font-variant-numeric:tabular-nums}
+.ozOlSkus{display:flex;flex-direction:column;gap:3px}
+.ozOlSku{display:flex;align-items:center;gap:6px;font-size:12px;color:#3b4660;line-height:1.5}
+.ozOlSku b{font-size:11px;font-weight:600;color:#5b6180;background:#f1f3fa;padding:0 5px;border-radius:5px}
+.ozOlSku span{font-variant-numeric:tabular-nums}
+.ozOlNum{font-size:13px;font-variant-numeric:tabular-nums}
+.ozOlState{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;background:#f1f3f8;color:#5f6a82}
+.ozOlState::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.75}
+.ozOlState.ok{background:#e9f8f0;color:#137a4b}
+.ozOlState.info{background:#e6efff;color:#0b57d0}
+.ozOlState.warn{background:#fff5e6;color:#a0651a}
+.ozOlState.bad{background:#ffeceb;color:#b93a2e}
+.ozOlState.gray{background:#f1f3f8;color:#6b7488}
+.ozActs{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.ozOlEdit{padding:6px 12px;border-radius:9px;background:#5b4bdb;color:#fff;font-size:12px;font-weight:600;box-shadow:0 3px 8px #5b4bdb2e}
+.ozOlEdit:hover{background:#4c3cc9}
+.ozOlQuick{padding:6px 9px;border-radius:9px;font-size:12px;color:#4b3fd6;background:#f3f1ff}
+.ozOlQuick:hover{background:#e7e3ff}
+.ozOlMoreBtn{width:28px;height:28px;padding:0;border-radius:8px;background:#f3f4fa;color:#5f6a82;font-size:15px;line-height:1;display:grid;place-items:center}
+.ozOlMoreBtn:hover{background:#e9e7fb;color:#4b3fd6}
+@media(max-width:1080px){.ozOlCard{overflow-x:auto}.ozOlTbl{min-width:860px}}
+
+/* 在线商品 · 操作按钮体系：每行 1 主 + 1 次 + ⋯（其余收进更多弹窗），三视图同高同宽 */
+.ozOps{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.ozOpr{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 10px;border:0;border-radius:8px;font-size:12px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s}
+.ozOpr--pri{background:#5b4bdb;color:#fff;box-shadow:0 3px 8px #5b4bdb2e}
+.ozOpr--pri:hover{background:#4c3cc9}
+.ozOpr--sec{background:#f3f1ff;color:#4b3fd6}
+.ozOpr--sec:hover{background:#e7e3ff}
+.ozOpr--more{width:30px;padding:0;background:#f3f4fa;color:#5f6a82;font-size:16px;font-weight:600}
+.ozOpr--more:hover{background:#e9e7fb;color:#4b3fd6}
+.ozOpr:focus-visible{outline:2px solid #5043cf;outline-offset:2px}
+
+/* 弹窗统一组件：商品摘要条 / 只读指标 / 表单两列网格 / 字段级校验 / 说明块 / 已选清单 */
+.ozDlgHero{display:flex;align-items:center;gap:12px;padding:10px 12px;margin:2px 0 12px;border:1px solid #e8eaf4;border-radius:12px;background:#fafaff}
+.ozDlgHero .ozOlThumb{flex:0 0 44px;height:44px;border-radius:11px}
+.ozDlgHeroTx{flex:1;min-width:0}
+.ozDlgHeroTx>b{display:block;font-size:13.5px;color:#1a2339;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozDlgHeroTx .ozOlMeta{margin-top:3px}
+.ozDlgHeroSt{flex:none;display:flex;align-items:center;gap:6px}
+.ozDlgMeta{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px;padding:8px 12px;border-radius:10px;background:#f6f7fc;font-size:12px;color:#6b7488}
+.ozDlgMeta b{color:#1a2339;font-weight:600;font-variant-numeric:tabular-nums}
+.ozDlgMeta .ozOlBlue{font-size:12px}
+.ozDlgMeta em{font-style:normal;color:#98a1b5;margin-left:3px}
+.ozDlgMeta button{height:24px;padding:0 8px;margin-left:6px;border:0;border-radius:6px;background:#e9e5ff;color:#4b3fd6;font-size:11.5px;font-weight:600;cursor:pointer}
+.ozDlgMeta button:hover{background:#dcd6ff}
+.ozFldErr{display:none;font-size:11.5px;line-height:1.4;color:#b93a2e}
+.ozFld.bad .ozFldErr{display:block}
+.ozFld.bad :is(input,select){border-color:#e0867c!important;background:#fffafa!important}
+.ozEdRow label.bad .ozFldErr,.ozEdAttr label.bad .ozFldErr{display:block}
+.ozEdRow label.bad :is(input,select),.ozEdAttr label.bad :is(input,select){border-color:#e0867c!important;background:#fffafa!important}
+.ozDlgCheck{margin:6px 0 4px;padding:8px 10px;border:1px solid #e8eaf4;border-radius:10px;max-height:220px}
+dialog .actions button:disabled,.bulkDock button:disabled{opacity:.45;cursor:not-allowed}
+.ozDlgNote{display:flex;gap:8px;margin:10px 0 2px;padding:8px 10px;border-radius:9px;background:#f6f7fc;color:#5b6180;font-size:12px;line-height:1.6}
+.ozDlgNote.warn{background:#fff8ec;color:#8a5a14}
+.ozDlgNote code{font-family:ui-monospace,Menlo,monospace;font-size:11px;padding:0 4px;border-radius:4px;background:#e9ecf8}
+.ozDlgPicks{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px;max-height:88px;overflow:auto}
+.ozDlgPicks span{padding:2px 7px;border-radius:6px;background:#f1f3fa;font-size:11.5px;color:#4a5670;font-family:ui-monospace,Menlo,monospace}
+.ozDlgPicks span.skip{background:#ffeceb;color:#b93a2e}
+.ozDlgPicks span.chg{background:#e6efff;color:#0b57d0}
+/* 更多操作弹窗：按用途分组、单行图标 + 标题 + 说明，危险操作独立配色 */
+.ozMoreMenu{display:flex;flex-direction:column;gap:12px;margin:2px 0 4px;max-height:62vh;overflow:auto}
+.ozMoreGrp>h5{margin:0 0 5px;font-size:11.5px;font-weight:600;color:#8a93a8}
+.ozMoreGrp>div{border:1px solid #e6e8f2;border-radius:11px;overflow:hidden;background:#fff}
+.ozMoreIt{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-bottom:1px solid #f1f3f8;background:#fff;text-align:left;cursor:pointer}
+.ozMoreIt:last-child{border-bottom:0}
+.ozMoreIt:hover{background:#f7f5ff}
+.ozMoreIt[disabled]{cursor:not-allowed;opacity:.66}
+.ozMoreIt[disabled]:hover{background:#fff}
+.ozMoreIt>i{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#f3f1ff;color:#5b4bdb}
+.ozMoreIt>span{flex:1;min-width:0}
+.ozMoreIt>span>b{display:block;font-size:13px;font-weight:600;color:#1a2339;line-height:1.4}
+.ozMoreIt>span>small{display:block;margin-top:1px;font-size:11.5px;font-weight:400;color:#8a93a8;line-height:1.45}
+.ozMoreIt--pri>i{background:#5b4bdb;color:#fff}
+.ozMoreIt--danger>i{background:#ffeceb;color:#b93a2e}
+.ozMoreIt--danger>span>b{color:#b93a2e}
+.ozMoreIt--danger:hover{background:#fff6f5}
+/* 弹窗表单：两列网格（短字段并排、长字段整行）+ 字段级校验行 */
+.ozFormGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:2px 0}
+.ozFormGrid--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ozFormGrid .ozFld{display:flex;flex-direction:column;gap:4px;min-width:0;margin:0;font-size:12px;color:#5b6180}
+.ozFormGrid .ozFld.full{grid-column:1/-1}
+.ozFormGrid .ozFld>em{font-style:normal;color:#98a1b5;font-size:11px;margin-left:4px}
+.ozFormGrid .ozFld :is(input,select){width:100%;max-width:none;height:36px;margin:0!important;padding:0 10px!important;border:1px solid #d9dceb;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#1a2339;box-sizing:border-box}
+.ozFormGrid .ozFld :is(input,select):focus{outline:0;border-color:#8d82f2;box-shadow:0 0 0 3px #6051df1f}
+.ozFormGrid .ozFld input:disabled{background:#f5f6fb;color:#8a93a8}
+@media(max-width:560px){.ozFormGrid,.ozFormGrid--3{grid-template-columns:1fr}}
+dialog:has(.ozDlgHero) .actions{border-top:1px solid #eef0f6;padding-top:12px}
+dialog:has(.ozDlgHero){width:min(560px,94vw)}
+
+/* 商品管理 · 发布记录 / 模板管理（第 70 轮：行密度、列宽与操作区） */
+.ozTkActs{display:flex;align-items:center;gap:2px;flex-wrap:nowrap;white-space:nowrap}
+.ozTkActs button{padding:5px 8px;border-radius:9px;font-size:12.5px;white-space:nowrap}
+.ozTkActs button.primary{padding:6px 12px}
+.tkWrap .tkTable td:nth-last-child(2){width:212px;min-width:212px}
+.tkWrap .tkTable td:last-child{white-space:nowrap}
+/* Ozon 发布记录列少，整表拉伸会把「结果 / 下一步」撑宽：结果列定宽、操作列定宽 140 并允许主按钮与次要链接分两行（避免随按钮文案越撑越宽），余量留给商品列 */
+.ozPubWrap .tkTable td:nth-last-child(2){width:172px;min-width:172px}
+.ozPubWrap .tkTable td:last-child{width:140px;min-width:140px;white-space:normal}
+.ozPubWrap .ozTkActs{flex-wrap:wrap;gap:4px 2px}
+.ozPubWrap .tkTable .reasonTxt{max-width:172px}
+/* 发布记录状态区：处理中 / 待核实 / 失败 / 审核中 / 已上架 / 被拒 六格（3 列 × 2 行） */
+.ozPubWrap .tkBand .tkGrid{flex:0 0 366px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ozPubWrap .tkGrid .tkTile.info b{color:#0b57d0}
+.tplTbl td:last-child{white-space:nowrap}
+.tplTbl .tpActs{gap:2px;min-width:0}
+.tplTbl .tpActs button{padding:5px 8px;font-size:12px}
+.ozTplSum{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;color:#5f6a82;line-height:1.55;max-width:340px}
+.ozNowrap{white-space:nowrap}
+.ozMini{display:inline-block;padding:1px 6px;margin:0 4px 4px 0;border-radius:6px;background:#f3f4fa;color:#5f6a82;font-size:11.5px;white-space:nowrap}
+
+/* Ozon 采集箱列表：定宽列规划（勾选 40 · 商品自适应 · 店铺 126 · 售价 116 · 库存 116 · 负责人 82 · 状态 136 · 操作 196） */
+/* 操作列固定「主操作 + 次操作 + ⋯」三段：编辑 / 任务 / 商品卡 / 详情 / 再发布 中选一个当次操作，低频动作收进 ⋯ */
+.ozDkCard{padding:4px 14px 8px}
+.ozDkCard .wrap{overflow-x:auto}
+.ozDkTbl{min-width:1104px}
+.ozDkTbl .ozOlThumb{overflow:hidden;border-radius:11px}
+.ozDkTbl .ozOlThumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ozDkTbl .ozOlThumb.no{background:#f4f6fb;color:#98a1b5;box-shadow:inset 0 0 0 1px #e6e9f2}
+.ozDkTbl td:nth-child(2){min-width:264px}
+.ozDkTbl .ozOlMeta code{max-width:132px}
+.ozDkTbl .ozOlCat{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ozDkMiss{color:#b93a2e;font-size:11.5px;white-space:nowrap;flex:none}
+.ozDkOwner{font-size:11.5px;color:#8a93a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozDkTbl .ozDraftSt{gap:3px;max-width:100%}
+.ozDkTbl .ozDraftSt .ozOlSub{margin-top:0}
+.ozDkTbl .ozOlSub{overflow-wrap:anywhere}
+.ozDkWhy{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;padding:0;border:0;background:none;color:#b93a2e;font:inherit;font-size:11.5px;line-height:1.45;text-align:left;cursor:pointer}
+.ozDkWhy:hover{text-decoration:underline}
+.ozDkLink{white-space:nowrap}
+.ozDkTbl .dxActs{gap:4px}
+.ozDkTbl .dxActs button{white-space:nowrap}
+.ozTkShop .store{margin-bottom:2px}
+.ozTkShop small{display:block;padding-left:26px;color:#8a93a8;font-size:11.5px;white-space:nowrap}
+.ozNowrap small{display:inline}
+
+/* Ozon 采集箱操作列：与在线商品 ozOlEdit / ozOlQuick 同尺寸，主按钮不再占满整列 */
+.ozDkTbl .dxActs button{padding:6px 12px;border-radius:9px;font-size:12px;font-weight:600;line-height:1.4}
+.ozDkTbl .dxActs button.primary{padding:6px 12px;box-shadow:0 3px 8px #5b4bdb2e}
+.ozDkTbl .dxActs button:not(.primary):not(.text){padding:6px 9px;border-radius:9px;font-size:12px;font-weight:500;color:#4b3fd6;background:#f3f1ff}
+.ozDkTbl .dxActs button:not(.primary):not(.text):hover{background:#e7e3ff;color:#4b3fd6}
+.ozDkTbl .dxActs .dxMoreBtn{width:28px;height:28px;padding:0;border-radius:8px;background:#f3f4fa;color:#5f6a82;font-size:15px;line-height:1;display:grid;place-items:center;box-shadow:none}
+/* 采集箱「再次发布」弹窗：目标店铺列表（本店 / 已有同货号的店提示自动顺延 offer_id） */
+.ozRepubList{display:flex;flex-direction:column;gap:8px;margin:10px 0 8px}
+.ozRepubRow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #e6e9f2;border-radius:11px;cursor:pointer}
+.ozRepubRow:hover{border-color:#c9c3f5;background:#faf9ff}
+.ozRepubRow input{width:16px;height:16px;flex:none;accent-color:#5b4bdb}
+.ozRepubRow:has(input:disabled){opacity:.55;cursor:not-allowed;background:#fafbfe}
+.ozRepubRow:has(input:disabled):hover{border-color:#e6e9f2}
+.ozRepubSh{flex:none;min-width:176px}
+.ozRepubSh b{display:block;font-size:13px;color:#1c2233}
+.ozRepubSh small{display:block;color:#8a93a8;font-size:11.5px;white-space:nowrap}
+.ozRepubNote{flex:1;text-align:right;font-size:12px;color:#5f6a82}
+.ozRepubNote.bad{color:#b93a2e}
+.ozDkTbl .dxActs .dxMoreBtn:hover{background:#e9e7fb;color:#4b3fd6}
+
+/* 在线商品：类目缩略图配色（商品卡无真实图片文件时按类目区分，避免 28 张缩略图全一样） */
+.ozOlThumb.ozCi0,.ozImgPh.ozCi0{background:linear-gradient(135deg,#efeaff,#e3f0ff);color:#5b4bdb;box-shadow:inset 0 0 0 1px #e4defb}
+.ozOlThumb.ozCi1,.ozImgPh.ozCi1{background:linear-gradient(135deg,#e2f1ff,#d7ecff);color:#2f7fd8;box-shadow:inset 0 0 0 1px #d3e6fa}
+.ozOlThumb.ozCi2,.ozImgPh.ozCi2{background:linear-gradient(135deg,#fff0e1,#ffe7cf);color:#c9721c;box-shadow:inset 0 0 0 1px #f6dfc8}
+.ozOlThumb.ozCi3,.ozImgPh.ozCi3{background:linear-gradient(135deg,#fff7d6,#ffefba);color:#a8800f;box-shadow:inset 0 0 0 1px #f3e5b5}
+.ozOlThumb.ozCi4,.ozImgPh.ozCi4{background:linear-gradient(135deg,#ffe9f1,#ffdbe8);color:#cc4e86;box-shadow:inset 0 0 0 1px #f6d6e3}
+.ozOlThumb.ozCi5,.ozImgPh.ozCi5{background:linear-gradient(135deg,#eef1f7,#e6eaf3);color:#6b7590;box-shadow:inset 0 0 0 1px #e1e5ef}
+/* 库存视图：数字列右对齐、等宽数字；0 库存标红 */
+.ozStkTbl .ozNum{display:block;text-align:right;font-variant-numeric:tabular-nums}
+.ozStkTbl .ozNum.ozZero{color:#c2372b;font-weight:600}
+/* 改库存弹窗：下拉与输入等宽（覆盖全局 select max-width:155px） */
+.ozModalRow select{max-width:none;width:100%;min-width:0}
+dialog .ozModalRow input[type=number],.ozModalRow input{width:100%;min-width:0;max-width:none;box-sizing:border-box}
+
+/* 广告活动与商品选择 */
+.ozAdDesk .filters{gap:6px;margin:0 0 14px;flex-wrap:wrap}
+.ozAdDesk .filters select{width:auto;min-width:80px}
+.ozAdDesk .ozSearchIco input{width:190px}
+.ozAdDesk td,.ozAdDesk th{padding:13px 9px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ozAdDesk small,.ozAdGoods small{display:block;color:#606b84;margin-top:5px;font-size:12px}
+.ozAdDesk .ozAdWarn{color:#9e5208}
+.ozAdName{white-space:normal;min-width:145px;max-width:235px;overflow-wrap:anywhere}
+.ozAdOps{display:flex;gap:9px;align-items:center}
+.ozAdGoods{max-height:245px;overflow:auto;border:1px solid #e3e8f3;border-radius:10px}
+.ozAdGoods label{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer}
+.ozAdGoods label{border-radius:8px}
+.ozAdGoods label.ozAdOff{opacity:.5;cursor:not-allowed;background:#f6f7fb}
+.ozAdGoods label:has(:checked){background:#f0efff}
+.ozAdGoods input[type=checkbox]{width:16px;height:16px}
+.ozAdDesk input[type=checkbox],.ozAdGoods input{accent-color:#6155ee}
+
+/* Ozon 营销活动（第 86 轮 UI 重设计）：列表单元格、开关、详情两栏、向导机制卡 / 分段 / 标签输入 / 商品清单 */
+.ozMkName{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;color:#1a2339;line-height:1.45;font-weight:600}
+.ozMkStack{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.ozMkCode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:13px;letter-spacing:.6px;color:#1a2339}
+.ozMkCopy{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:#f3f4fa;color:#5f6a82;margin-left:4px;vertical-align:middle}
+.ozMkCopy:hover{background:#e9e7fb;color:#4b3fd6}
+.ozSwitch{position:relative;display:inline-flex;align-items:center;width:34px;height:20px;border-radius:99px;background:#d7dbe8;transition:background .15s;vertical-align:middle;flex:none;padding:0}
+.ozSwitch i{position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #1a23392e;transition:left .15s}
+.ozSwitch.on{background:#5b4bdb}
+.ozSwitch.on i{left:16px}
+.ozMkSwWrap{display:flex;align-items:center;gap:8px}
+.ozMkDet{display:flex;gap:16px;align-items:flex-start}
+.ozMkDetL{flex:0 0 250px;display:flex;flex-direction:column;gap:10px}
+.ozMkDetR{flex:1;min-width:0}
+.ozMkCard{border:1px solid #e6e9f2;border-radius:12px;padding:10px 12px;background:#fafbff}
+.ozMkCard h4{margin:0 0 6px;font-size:12px;color:#8a93a8;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.ozMkKv{display:grid;grid-template-columns:76px 1fr;gap:5px 8px;font-size:12.5px;margin:0}
+.ozMkKv dt{color:#8a93a8}
+.ozMkKv dd{margin:0;color:#1a2339;overflow-wrap:anywhere}
+@media(max-width:820px){.ozMkDet{flex-direction:column}.ozMkDetL{flex:none;width:100%}}
+.ozMkFieldLbl{margin:10px 0 6px;font-size:12px;font-weight:600;color:#44506a}
+.ozMechCards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:4px 0 10px}
+.ozMechCard{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 10px 9px;border:1px solid #e3e6f0;border-radius:11px;background:#fff;text-align:left;line-height:1.35}
+.ozMechCard b{font-size:12.5px;color:#1a2339}
+.ozMechCard small{font-size:11px;color:#8a93a8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ozMechCard.on{border-color:#8b7ff0;background:#f5f3ff;box-shadow:0 0 0 3px #5b4bdb1a}
+.ozMechCard.on b{color:#3f2fd0}
+@media(max-width:860px){.ozMechCards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ozSeg{display:inline-flex;padding:3px;border-radius:10px;background:#eff0f7;gap:2px;margin:2px 0 6px}
+.ozSeg button{padding:5px 12px;border-radius:8px;background:transparent;color:#5f6a82;font-size:12.5px;box-shadow:none}
+.ozSeg button.on{background:#fff;color:#3f2fd0;box-shadow:0 2px 8px #1a233914;font-weight:600}
+.ozChipIn{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border:1px solid #dfe3ee;border-radius:10px;background:#fff;min-height:40px}
+.ozChipIn .ozTag{display:inline-flex;align-items:center;gap:4px}
+.ozChipIn .ozChipX{padding:0 2px;background:transparent;color:inherit;font-size:13px;line-height:1;box-shadow:none}
+.ozChipIn input{border:0!important;outline:none!important;flex:1;min-width:110px;margin:0!important;padding:2px 4px!important;font-size:12.5px;background:transparent!important;width:auto!important;max-width:none!important;box-shadow:none!important}
+.ozMkQuickAdd{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.ozMkQuickAdd button{padding:2px 8px;border-radius:99px;background:#f3f4fa;font-size:11.5px;color:#4a5670;box-shadow:none}
+.ozMkQuickAdd button:hover{background:#e9e7fb;color:#4b3fd6}
+.ozMkPickBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+.ozMkPickBar .ozSearchIco{flex:1 1 200px;max-width:300px}
+.ozMkPickBar .ozSearchIco input{padding:7px 10px 7px 30px!important;margin:0!important;border:1px solid #dfe3ee;border-radius:9px;font-size:12.5px;width:100%!important}
+.ozMkSelCnt{font-size:12px;color:#5f6a82;margin-left:auto;white-space:nowrap}
+.ozMkPickList{max-height:300px;overflow:auto;border:1px solid #e6e9f2;border-radius:11px;padding:4px 8px;background:#fff}
+.ozMkPick{display:flex;align-items:center;gap:9px;padding:7px 4px;border-bottom:1px solid #f1f3f8;font-size:12.5px;cursor:pointer}
+.ozMkPick:last-child{border-bottom:0}
+.ozMkPick>input{flex:none;width:15px;height:15px;margin:0!important}
+.ozMkPick>div{flex:1;min-width:0}
+.ozMkPick b{display:block;font-weight:600;color:#1a2339;line-height:1.4}
+.ozMkPick small{display:block;color:#8a93a8;font-size:11.5px;line-height:1.5}
+.ozMkPick.off{opacity:.55;cursor:not-allowed}
+.ozMkFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
+.ozMkFootBtns{display:flex;align-items:center;gap:8px;margin-left:auto}
+dialog .ozMkFootBtns button.primary, dialog .actions button.primary{padding:8px 14px;border-radius:10px;font-weight:600}
+dialog .ozModalRow textarea{margin:0}
+dialog textarea#ozPwCodes{margin:0 0 4px}
+
+/* Ozon 客户运营 */
+.ozCsScale{display:grid;align-items:center;gap:26px;grid-template-columns:minmax(170px,200px) minmax(0,1fr) minmax(210px,270px)}
+.ozCsScore small{display:block;color:#6b7590;font-size:12px}
+.ozCsScoreV{display:flex;align-items:baseline;gap:5px;margin-top:2px}
+.ozCsScoreV strong{font-size:34px;line-height:1.1;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.ozCsScoreV em{font-size:23px;line-height:1}
+.ozCsSub{display:block;margin-top:4px;font-size:12px;color:#8a93a8}
+.ozCsScore .ozCsStars{display:inline-block;margin-top:4px}
+.ozCsScale em,.ozCsStars{color:#d4830b;font-style:normal}
+.ozCsStars{letter-spacing:2px}
+.ozCsStars span{color:#dce1ea}
+.ozCsHist{display:grid;gap:5px;min-width:0}
+.ozCsHist button{display:grid;grid-template-columns:36px minmax(0,1fr) 30px 42px;align-items:center;gap:10px;height:27px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:#4b5670;font-size:12.5px;text-align:left}
+.ozCsHist button:hover{background:#f5f6fb}
+.ozCsHist button>span:first-child{color:#5c6880;white-space:nowrap}
+.ozCsHistBar{height:8px;border-radius:99px;background:#edf0f6;overflow:hidden}
+.ozCsHistBar i{display:block;height:100%;border-radius:99px;background:#e9a23b}
+.ozCsHist b{font-variant-numeric:tabular-nums;font-weight:700;color:#25334c;text-align:right}
+.ozCsHist em{font-style:normal;font-size:11.5px;color:#8a93a8;text-align:right;font-variant-numeric:tabular-nums}
+.ozCsHist [aria-pressed=true]{background:#f1efff;box-shadow:inset 0 0 0 1px #c6c0f8}
+.ozCsHist [aria-pressed=true] button>span:first-child,.ozCsHist [aria-pressed=true]>span:first-child{color:#4338ca;font-weight:600}
+.ozCsHist [aria-pressed=true] b{color:#4338ca}
+.ozCsHist [aria-pressed=true] .ozCsHistBar i{background:#5b52e0}
+.ozCsScaleSide{display:grid;gap:12px;border-left:1px solid #e6eaf2;padding-left:24px}
+.ozCsScaleSide>div{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:2px}
+.ozCsScaleSide small{grid-area:1/1;color:#6b7590;font-size:12px}
+.ozCsScaleSide span{grid-area:2/1;font-size:11.5px;color:#8a93a8}
+.ozCsScaleSide b{grid-area:1/2/3/3;align-self:center;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+.ozM2Stat.bad::before{background:#e0603c}
+.ozM2Stat.bad .ozM2Dot{background:#e0603c;box-shadow:0 0 0 3px rgba(224,96,60,.16)}
+.ozM2Stat.bad .ozM2StatBar i{background:#e0603c}
+.ozCsTools{margin:16px 0;gap:6px;flex-wrap:wrap}
+.ozCsTools .ozSearchIco{margin-left:auto}
+.ozCsRow,.ozCsQuestion,.ozCsInbox{display:grid;gap:20px;overflow-wrap:anywhere}
+.ozCsRow{grid-template-columns:minmax(185px,25%) minmax(0,1fr) auto;align-items:center;margin-bottom:10px}
+.ozCsProduct,.ozCsActions,.ozCsPanel,.ozCsInbox section,.ozCsShipment{display:grid;gap:8px;min-width:0}
+.ozCsProduct b{font-size:14px;line-height:1.45}
+.ozCsProduct small{color:#8a93a8;font-size:11.5px}
+.ozCsMeta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ozCsMeta small{color:#8a93a8;font-size:11.5px;margin-left:auto}
+.ozCsBody h3{margin:8px 0 0;font-size:15px;line-height:1.5}
+.ozCsMedia{display:flex;gap:6px;margin-top:8px}
+.ozCsQuote{background:#f4f6fb;border-radius:9px;padding:10px 12px;margin-top:6px;overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px;line-height:1.6}
+.ozCsQuote b{display:block;font-size:11.5px;color:#8a93a8;font-weight:600;margin-bottom:2px}
+.ozCsPanel summary,.ozCsRow~details summary{cursor:pointer}
+.ozCsActions{justify-items:center}
+.ozCsActions .primary{padding:10px 20px;border-radius:10px;font-weight:600;white-space:nowrap}
+.ozCsActions .text{font-size:12.5px}
+.ozCsQuestions.card{padding:0 20px}
+.ozCsQuestion{grid-template-columns:68px minmax(0,1.4fr) minmax(160px,1fr) auto;align-items:center;padding:18px 0}
+.ozCsQuestion+.ozCsQuestion{border-top:1px solid #e6eaf2}
+.ozCsBody,.ozCsEditor,.ozCsPanel{min-width:0;overflow-wrap:anywhere}
+.ozCsAge{display:grid;gap:3px;text-align:center;padding:10px 0;border-radius:12px;color:#17725d;background:#ecf8f4}
+.ozCsAge.late{color:#a64018;background:#fff1e7}
+.ozCsAge b{font-size:18px}
+.ozCsAge small{color:inherit}
+.ozCsEditor textarea{display:block;width:100%;min-height:88px;padding:12px;border:1px solid #ccd3e3;border-radius:10px;resize:vertical;font:inherit}
+.ozCsEditor textarea:focus{outline:2px solid #7367f0;outline-offset:1px}
+.ozCsInbox.card{grid-template-columns:minmax(244px,27%) minmax(0,1fr) minmax(190px,22%);padding:0;gap:0}
+.ozCsList{min-width:0;padding:8px;max-height:670px;overflow:auto}
+.ozCsInbox section,.ozCsShipment{align-content:start;padding:20px;border-left:1px solid #e6eaf2}
+.ozCsInbox section{grid-template-rows:auto auto minmax(180px,1fr) auto}
+.ozCsChatSub{color:#8a93a8}
+.ozCsShipment{gap:16px}
+.ozCsShipment small{display:block;margin:4px 0}
+.ozCsShipment button{justify-self:start}
+.ozCsReturn{padding-top:14px;border-top:1px solid #e6eaf2}
+.ozCsInbox .ozCsContact{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:3px 10px;align-items:center;width:100%;height:auto;text-align:left;padding:11px 10px;margin-bottom:4px;color:#25334c;border-radius:10px}
+.ozCsList .ozCsContact[aria-pressed=true]{background:#efefff;color:#4338ca;box-shadow:inset 3px 0 #635bff}
+.ozCsContact[aria-pressed=true] .ozCsWho small{color:#5b55b8}
+.ozCsAv{grid-row:1/3;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#ecebfb;color:#4a3fd0;font-weight:700;font-size:13px}
+.ozCsWho{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap}
+.ozCsWho b{font-weight:600}
+.ozCsWho small{color:#8a93a8;font-size:11.5px}
+.ozCsSideTag{display:flex;align-items:center;gap:6px;justify-self:end}
+.ozCsSideTag strong{color:#493bcc;font-size:11.5px;background:#ecebff;border-radius:99px;padding:2px 7px}
+.ozCsSideTag small{color:#9aa2b6;font-size:11px;white-space:nowrap}
+.ozCsPreview{grid-column:2/4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:#5f6a82}
+.ozCsPhrases,.ozCsFooter{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ozCsPhrases{margin-bottom:10px}
+.ozCsPhrases button{font-size:12px;padding:5px 9px;background:#f3f4fc;color:#45448a}
+.ozCsFooter{margin-top:10px;justify-content:flex-end}
+.ozCsFooter small{margin-right:auto;color:#8a93a8}
+.ozCsThread{display:flex;flex-direction:column;gap:14px;min-height:180px;max-height:360px;overflow:auto;padding:16px 4px 16px 0;align-items:flex-start;border-top:1px solid #edf0f6}
+.ozCsThread>div{max-width:84%}
+.ozCsThread>div>small{display:block;margin:0 4px 4px;color:#8a93a8;font-size:11px}
+.ozCsThread>div>div{background:#eef2f8;padding:10px 14px;border-radius:4px 14px 14px;white-space:pre-wrap;font-size:13.5px;line-height:1.55}
+.ozCsThread .mine{align-self:flex-end;text-align:right}
+.ozCsThread .mine>div{background:#5146d5;color:white;text-align:left;border-radius:14px 4px 14px 14px}
+.ozCsNoSend{margin:0;font-size:13px;color:#6b7590}
+.ozCsRank{font-size:13px}
+.ozCsRank summary{cursor:pointer;padding:4px 0 10px}
+@media(max-width:1190px){
+ .ozCsInbox.card{grid-template-columns:250px minmax(0,1fr)}
+ .ozCsShipment{grid-column:1/-1;border-top:1px solid #e6eaf2;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ozCsScale{grid-template-columns:minmax(170px,200px) minmax(0,1fr)}.ozCsScaleSide{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-left:0;padding-left:0;border-top:1px solid #e6eaf2;padding-top:14px}
+}
+@media(max-width:940px){
+ .ozCsQuestion{grid-template-columns:60px minmax(0,1fr);gap:12px}
+ .ozCsRow{grid-template-columns:minmax(0,1fr);gap:12px}
+ .ozCsQuestion .ozCsProduct,.ozCsRow .ozCsProduct{grid-column:1/-1}
+ .ozCsInbox.card{grid-template-columns:minmax(0,1fr)}
+ .ozCsList{max-height:240px}.ozCsShipment{grid-template-columns:1fr 1fr}
+ .ozCsScale{grid-template-columns:minmax(0,1fr)}
+ .ozCsActions{display:flex;flex-wrap:wrap;justify-content:center;grid-column:1/-1}
+ .ozCsTools .ozSearchIco{margin-left:0}
+}
+
+.ozAdDesk .ozAdOps button{min-height:30px;padding:3px}
+@media(max-width:1350px){
+ .ozAdDesk td:last-child,.ozAdDesk th:last-child{position:sticky;right:0;background:white;box-shadow:-2px 0 6px #2536620d}
+}
+
+/* 交件队列在窄窗口横向滚动时保留操作列 */
+.ozDispatch td:last-child,.ozDispatch th:last-child{position:sticky;right:0;background:var(--card,#fff);white-space:nowrap;box-shadow:-1px 0 #e9edf5}
+.ozDispatch td .primary{font-size:12px;padding:7px 12px;min-width:92px}
+.ozDispatch button:focus-visible{outline:3px solid #4238c9;outline-offset:2px}
+.ozDispatch td:first-child button{display:inline-block;margin-bottom:4px}
+
+/* 订单履约：紧凑指标条与按可用宽度切换的单据布局 */
+.ozFul,.ozFulGrid{container-type:inline-size;min-width:0}
+.ozFulTools{display:flex;align-items:center;gap:10px}
+.ozFulMetrics{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 18px}
+.ozFulMetrics>div{display:flex;align-items:center;gap:11px;flex:1 1 180px;max-width:272px;min-width:0;padding:12px 14px 12px 12px;background:white;border:1px solid #e3e8f1;border-radius:14px;box-shadow:0 3px 10px #23375504}
+.ozFulMetrics>div>div{min-width:0}
+.ozFulMetrics i{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#eef0ff;color:#5247ce}
+.ozFulMetrics>div:nth-child(2) i{background:#fff3dc;color:#995809}
+.ozFulMetrics>div:nth-child(3) i{background:#e2f8f4;color:#087462}
+.ozFulMetrics>div:last-child i{background:#ffedea;color:#bd4336}
+.ozFulMetrics strong,.ozFulMetrics small{display:block;font-variant-numeric:tabular-nums}
+.ozFulMetrics strong{font-size:23px;letter-spacing:-.4px;margin:4px 0}
+.ozFulMetrics small,.ozFulGrid small,.ozFulKey{font-size:12px;color:#586982}
+.ozFulTools{flex-wrap:wrap}
+.ozFul .filters{gap:6px;flex-wrap:wrap;margin:10px 0}
+.ozFul .filters button{font-size:12px;padding:7px 11px}
+.ozFul .filters input{width:220px;max-width:100%}
+.ozFulGrid .store{margin-top:5px}
+.ozFulGrid td{line-height:1.6;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ozFulGrid td button{white-space:nowrap}
+.ozFulGrid td:last-child>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ozFulGrid .text{padding:3px 0}
+.ozFulGrid tbody tr:has(.ozTag.bad) td:first-child{box-shadow:inset 3px 0 #e26854}
+.ozFul button:focus-visible{outline:3px solid #4238c9;outline-offset:2px}
+.ozFulKey{display:none}
+@container (max-width:880px){
+ .ozFulMetrics>div{flex:1 1 calc(50% - 5px);max-width:none}
+ .ozFulMetrics strong{font-size:20px}
+ .ozFul .heading{align-items:flex-start;flex-wrap:wrap;gap:10px}
+ .ozFulGrid table,.ozFulGrid tbody,.ozFulGrid tr,.ozFulGrid td{display:block;min-width:0;width:auto}
+ .ozFulGrid thead{display:none}
+ .ozFulGrid tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(305px,100%),1fr));gap:12px}
+ .ozFulGrid tbody tr{border:1px solid #e0e6f0;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+ .ozFulGrid tbody td,.ozFulGrid tbody td:last-child{position:static;padding:7px 12px;border:0;display:grid;grid-template-columns:88px minmax(0,1fr);gap:5px;box-shadow:none}
+ .ozFulGrid tbody td:first-child{background:#f5f7fc;padding:11px 12px}
+ .ozFulGrid tbody td:last-child{margin-top:auto;border-top:1px solid #edf0f6;padding:10px 12px}
+ .ozFulKey{display:block;align-self:center}
+ .ozFulGrid td button{white-space:normal;min-height:32px}
+}
+@container (max-width:450px){
+ .ozFulMetrics i{display:none}
+ .ozFulMetrics strong{font-size:19px}
+ .ozFul .card{padding:12px}
+ .ozFul .filters button{padding:7px 8px}
+ .ozFulGrid tbody td,.ozFulGrid tbody td:last-child{grid-template-columns:75px minmax(0,1fr)}
+}
+
+/* 商品管理：横向滚动时保留操作列 */
+.ozOlTbl{font-variant-numeric:tabular-nums}
+.ozOlTbl tbody tr:hover td{background:#f6f7ff}
+.ozDkTbl .dxActs{justify-content:flex-start}
+.ozDkTbl .dxActs button{padding-inline:8px}
+.ozVariants{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.ozVariants button{border:1px solid #dcdafa;background:#f5f5ff;color:#4338ac;border-radius:8px;padding:8px 12px}
+:is(.ozOlCard,.ozVariants,.ozTkActs,.tpActs) button:focus-visible{outline:2px solid #5043cf;outline-offset:2px}
+@media(min-width:760px){
+ .ozOlTbl :is(td,th):last-child{position:sticky;right:0;z-index:1;box-shadow:-1px 0 #ebedf6}
+ .ozOlTbl td:last-child{background:white}
+ .ozOlTbl th:last-child{background:#f7f8fc}
+}
+
+/* 广告投放：报表日期与活动预算周期独立 */
+.ozAdNav,.ozAdNav>div{display:flex;align-items:center}
+.ozAdNav{gap:14px;margin:8px 0 18px;border-bottom:1px solid #dce2ee;flex-wrap:wrap}
+.ozAdNav small{margin-left:auto;color:#606b84}
+.ozAdNav button{border:0;background:none;border-radius:0;padding:13px 15px 15px;color:#596580;box-shadow:none}
+.ozAdNav button[aria-pressed=true]{color:#5646e7;box-shadow:inset 0 -3px #6556ed;font-weight:650}
+.ozAdNav span{font-size:12px;background:#e8ebf5;padding:2px 7px;border-radius:12px;margin-left:4px}
+.ozAdNav button[aria-pressed=true] span{background:#e4e0ff}
+.ozAdRange{background:#e9ecf5;border-radius:9px;padding:3px;margin-bottom:7px}
+.ozAdRange button{padding:6px 11px;font-size:12px;border-radius:7px}
+.ozAdRange button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #22325c17}
+.ozAdOverview{display:grid;grid-template-columns:minmax(340px,39%) minmax(0,1fr);align-items:center;margin-bottom:18px;padding:20px 24px;gap:24px}
+.ozAdFigures{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;border-right:1px solid #e5e9f2}
+.ozAdFigures>div{display:grid;gap:4px;font-size:13px;color:#485571}
+.ozAdFigures strong{font-size:clamp(21px,1.7vw,28px);letter-spacing:-.6px;font-variant-numeric:tabular-nums;color:#16203b}
+.ozAdFigures small,.ozAdGraph p{font-size:12px;color:#65728b}
+.ozAdGraph .adChartWrap{margin:0;padding:0}
+.ozAdGraph .adChart{width:100%;height:auto;display:block;max-height:185px}
+.ozAdGraph .adLegend{margin:0 0 5px}
+.ozAdGraph p{text-align:center}
+.ozAdMeter{width:112px;font-size:13px}
+.ozAdMeter span{float:right;font-size:12px;color:#5f6984}
+.ozAdMeter progress{display:block;appearance:none;width:100%;height:5px;margin:6px 0;border:0;border-radius:4px;overflow:hidden;background:#e8eaf7}
+.ozAdMeter progress::-webkit-progress-bar{background:#e8eaf7}
+.ozAdMeter progress::-webkit-progress-value{background:#6759ed;border-radius:4px}
+.ozAdDesk td{padding:11px 9px}
+.ozAdDesk tbody tr:hover td{background:#f8f9ff}
+.ozAdDesk td:first-child input,.ozAdDesk th:first-child input{cursor:pointer;width:15px;height:15px}
+.ozAdNav button:focus-visible,.ozAdDesk button:focus-visible,.ozAsTile button:focus-visible{outline:2px solid #4d43df;outline-offset:2px}
+@media(max-width:1330px){
+ .ozAdDesk .filters{gap:4px}
+ .ozAdDesk .filters button{padding-inline:8px}
+ .ozAdDesk .ozSearchIco input{width:168px}
+ .ozAdGraph .adLegendHint{display:none}
+}
+@media(max-width:1100px){
+ .ozAdOverview{grid-template-columns:1fr;gap:14px}
+ .ozAdFigures{grid-template-columns:repeat(4,1fr);border:0}
+}
+@media(max-width:650px){
+ .ozAdOverview{padding:15px}
+ .ozAdFigures{grid-template-columns:1fr 1fr}
+ .ozAdNav{gap:6px}
+ .ozAdNav small{display:none}
+ .ozAdRange{margin-left:auto}
+}
+.ozAdFind,.ozAsTile header,.ozAsSummary,.ozAsTile footer,.ozAsLogic{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ozAdFind{margin:0 0 10px;gap:12px;align-items:center;flex-wrap:wrap}
+.ozAdFind h4{margin:0;font-size:14px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;min-width:0}
+.ozAdFind h4 em{font-style:normal;font-weight:400;font-size:12px;color:#6a7490}
+.ozAdFind input[type=search]{width:260px;max-width:42%;height:36px;flex:none}
+/* 广告 / 策略表单：三列栅格对齐（跨两列字段与三列字段共用列边），选品列表整行吸附、提示改成分点 */
+.ozAdForm .ozModalRow,.ozAsForm .ozModalRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin:12px 0}
+.ozAdForm .ozModalRow label,.ozAsForm .ozModalRow label{min-width:0}
+.ozSpan2{grid-column:span 2}
+.ozAdPick{margin:16px 0 0}
+.ozAdGoods{max-height:252px;overflow:auto;scroll-snap-type:y proximity}
+.ozAdGoods label{height:63px;box-sizing:border-box;scroll-snap-align:start;overflow:hidden}
+.ozAdGoods label span{min-width:0}
+.ozAdGoods small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ozAdCount{margin:8px 0 0;font-size:12px;color:#5b6180;min-height:18px;font-variant-numeric:tabular-nums}
+.ozFormTip{margin:12px 0 0;padding:10px 12px 10px 26px;border-radius:10px;background:#f6f7fb;color:#59637d;font-size:12px;line-height:1.75}
+.ozFormTip li::marker{color:#8b93ab}
+.ozAsPrev{padding:8px 10px;border:1px dashed #d5d9ea;border-radius:8px;background:#fafbff;font-size:12px;color:#5b6180;min-width:0;min-height:40px;box-sizing:border-box;grid-column:1/-1;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.ozAsPrev small{font-size:11px;color:#7b8299}
+.ozAsPrev b{font-size:13px;color:#223255;overflow-wrap:anywhere}
+.ozAsPrev b.ozAsPrevErr{color:#a5394a}
+.ozAdGoods label[hidden]{display:none}
+.ozAsTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:stretch}
+.ozAsTile{display:flex;flex-direction:column;gap:16px;padding:20px;margin:0;min-width:0}
+.ozAsTile header{align-items:flex-start;flex:1}
+.ozAsTile h3{margin:6px 0 0;font-size:17px;overflow-wrap:anywhere}
+.ozAsTile small,.ozAsSummary{font-size:12px;color:#596985}
+.ozAsTile .ozTag{flex-shrink:0}
+.ozAsLogic{background:#f2f4fa;border-radius:10px;padding:15px;color:#50617d}
+.ozAsLogic small{display:block;margin:0 0 6px}
+.ozAsLogic b{font-size:14px;color:#223255;overflow-wrap:anywhere}
+.ozAsLogic>div:last-child{text-align:right}
+.ozAsTile.up .ozAsLogic{background:#eaf8f4}
+.ozAsTile.up .ozAsLogic>div:last-child b{color:#08735e}
+.ozAsTile.down .ozAsLogic{background:#eeefff}
+.ozAsTile.down .ozAsLogic>div:last-child b{color:#5144c7}
+.ozAsTile>strong{font-size:19px;letter-spacing:-.35px}
+.ozAsTile footer{border-top:1px solid #e7ebf4;padding-top:12px;flex-wrap:wrap;justify-content:flex-start}
+.ozAsTile footer button{padding:5px 2px;font-size:13px;min-height:34px}
+.ozAsTile footer button.primary{margin-left:auto;padding:6px 16px}
+.ozAsTile [data-act=ozASDel]{color:#a5394a}
+@media(min-width:1220px){.ozAsTiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+dialog:has(#ozAN,#ozAsName) .ozModalRow :is(input,select){height:40px;min-height:40px;margin:0;font-size:14px}
+dialog:has(#ozAN,#ozAsName) .ozModalRow label{gap:7px;min-width:0}
+.ozAdHistory{margin:12px 0;color:#4e45bd}
+.ozAdHistory summary{cursor:pointer;font-weight:600;padding:10px}
+.ozAdHistory td{overflow-wrap:anywhere}
+@media(max-width:640px){
+ dialog:has(#ozAN,#ozAsName) .ozModalRow{flex-direction:column}
+ .ozAdForm .ozModalRow,.ozAsForm .ozModalRow{grid-template-columns:1fr}
+ .ozSpan2{grid-column:auto}
+ .ozAdFind input[type=search]{width:100%;max-width:none}
+ .ozAdDesk td:last-child,.ozAdDesk th:last-child{position:static}
+}
+@media(max-width:1140px){
+ .ozAdDesk .wrap table,.ozAdDesk .wrap tbody{display:block;width:100%;min-width:0}
+ .ozAdDesk .wrap thead{display:none}
+ .ozAdDesk .wrap tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;position:relative;border-top:1px solid #e6eaf3;padding:16px 0}
+ .ozAdDesk .wrap td{display:block;position:static;white-space:normal;border:0;padding:0;box-shadow:none}
+ .ozAdDesk .wrap td:nth-last-child(8){position:absolute;left:0;top:17px}
+ .ozAdDesk .wrap td:nth-last-child(7){grid-column:span 3}
+ .ozAdDesk .wrap td:nth-last-child(8)+td{padding-left:28px}
+ .ozAdDesk .wrap td:nth-last-child(6){text-align:right}
+ .ozAdDesk .wrap td:nth-last-child(5):before{content:"周预算 / 消耗"}
+ .ozAdDesk .wrap td:nth-last-child(4):before{content:"花费"}
+ .ozAdDesk .wrap td:nth-last-child(3):before{content:"估算成交额"}
+ .ozAdDesk .wrap td:nth-last-child(2):before{content:"ROAS / ДРР"}
+ .ozAdDesk .wrap td:before{display:block;color:#596985;font-size:12px;margin-bottom:5px}
+ .ozAdDesk .wrap td:last-child{grid-column:1/-1}
+ .ozAdDesk .ozAdName{max-width:none;min-width:0}
+ .ozAdDesk .ozAdOps{justify-content:flex-end;gap:18px}
+ .ozAdDesk .ozAdOps button{min-height:36px}
+}
+@media(max-width:650px){
+ .ozAdNav button{font-size:12px;padding:10px 6px}
+ .ozAdNav .ozAdRange button{padding:6px}
+ .ozAdNav span{margin-left:1px;padding:2px 4px}
+ .ozAdGraph .adChartWrap{min-height:0;height:auto}
+ .ozAdGraph svg.adChart{min-height:0;max-height:105px}
+ .ozAdDesk .wrap tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ozAdDesk .wrap td:nth-last-child(7){grid-column:span 1}
+ .ozAdDesk .ozAdMeter{max-width:100%}
+ .ozAdDesk .filters{gap:7px}
+}
+@media(max-width:1140px){
+ .ozAdDesk .wrap thead:has(input){display:block}
+ .ozAdDesk .wrap thead tr{display:block;border:0;padding:6px 0 12px}
+ .ozAdDesk .wrap th{display:none}
+ .ozAdDesk .wrap th:has(input){display:flex;align-items:center;gap:8px;background:transparent;padding:0;border:0}
+ .ozAdDesk .wrap th:has(input):after{content:"选择本页可操作的 CPC"}
+}
+
+/* Ozon 财务对账 */
+.ozFinMetrics,.ozFinLedger,.ozFinStrip,.ozFinPanels,.ozFinForm{font-variant-numeric:tabular-nums}
+.ozFinMetrics.card{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:22px 0}
+.ozFinMetrics>div{display:grid;gap:7px;padding:0 20px;overflow-wrap:anywhere}
+.ozFinMetrics>div+div{border-left:1px solid #e5e8f1}
+.ozFinMetrics strong{font-size:clamp(17px,1.52vw,26px);letter-spacing:-.5px}
+.ozFinMetrics>div:first-child strong,.ozFinStrip>b:last-child{color:#5045cc}
+.ozFinAlert.card,.ozFinStrip,.ozFinFile{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.ozFinAlert.card{padding:14px 20px;margin:14px 0;background:#f2f2ff;border-color:#dcdcf8}
+.ozFinAlert small{margin-left:14px;color:#525e7a}
+.ozFinPanels{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin:14px 0}
+.ozFinPanels>.card{min-width:0;margin:0}
+.ozFinPanels .ozFinFee{display:grid;align-items:center;grid-template-columns:66px 1fr 50px minmax(105px,auto);gap:10px;text-align:right;width:100%;background:transparent;padding:13px 4px;border-radius:8px;font-size:13px}
+.ozFinPanels .ozFinFee:hover{background:#f4f5fb}
+.ozFinFee i,.ozFinFee em{display:block;height:7px;border-radius:8px;background:#edf0f7}
+.ozFinSpace,.ozFinLedger.card{margin:16px 0}
+.ozFinLedger .filters{margin-top:0}
+.ozFinLedger td,.ozFinLedger th{white-space:nowrap}
+.ozFinStrip{margin:12px 0;padding:13px 16px;background:#f2f4fb;border-radius:10px}
+.ozFinMinus{color:#b63b2a}
+.ozFinPeriod,.ozFinFile small{display:block;margin-top:5px}
+.ozFinFile{padding:18px 0;border-bottom:1px solid #edf0f7}
+.ozFinFile>div{flex:1;min-width:190px}
+.ozFinFile svg{vertical-align:middle;color:#5045cc;margin-right:8px}
+.ozFinForm{margin-top:16px;padding:14px;background:#f5f6fc;border-radius:12px}
+.ozFinForm summary,.ozFinPanels~details summary{cursor:pointer;font-weight:600}
+.ozFinForm>div:first-of-type{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+.ozFinForm label{display:grid;gap:6px;min-width:0}
+.ozFinForm input{width:100%;min-width:0}
+@media(max-width:1150px){.ozFinPanels{grid-template-columns:1fr}.ozFinMetrics.card{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}.ozFinAlert small{display:block;margin:8px 0 0}}
+@media(max-width:640px){.ozFinMetrics>div{padding:0 9px}.ozFinMetrics strong{font-size:15px}.ozFinForm>div:first-of-type{grid-template-columns:1fr}.ozFinPanels .ozFinFee{grid-template-columns:60px 1fr 44px auto;gap:5px;font-size:12px}.ozFinSpace{flex-wrap:wrap;gap:10px}}
+.ozFinLabel{display:none}
+.ozFinResponsive td>div{overflow-wrap:anywhere}
+@media(max-width:820px){
+ .ozFinResponsive .wrap table,.ozFinResponsive tbody{display:block;width:100%;min-width:0}
+ .ozFinResponsive thead{display:none}
+ .ozFinResponsive tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px 0;border-bottom:1px solid #dee3ef;gap:10px}
+ .ozFinResponsive tbody tr td{display:block;min-width:0;white-space:normal;text-align:left;padding:2px;border:none}
+ .ozFinResponsive .ozFinLabel{display:block;color:#59677d;font-size:12px;margin-bottom:4px}
+ .ozFinResponsive .ozFinPeriod{white-space:normal}
+ .ozFinResponsive td button{min-height:32px}
+}
+
+.ozPartial,.ozSkuResult header{display:flex;align-items:center;gap:16px;padding:13px 18px;border-radius:12px;flex-wrap:wrap}
+.ozPartial{background:#fffaef;border:1px solid #f3dfb7;color:#755218;margin:12px 0}
+.ozPartial .tkTile{display:flex;align-items:center;gap:8px;color:#874a09;background:transparent;border:0;padding:0}
+.ozPartial .tkTile b{font-size:20px}
+.ozPartial>button:last-child{margin-left:auto}
+dialog.ozSkuDialog.wide{width:min(1040px,96vw)}
+.ozSkuResult header{justify-content:space-between;background:#f2f4ff;color:#373586;line-height:1.8;margin:16px 0}
+.ozSkuResult header strong{font-size:16px}
+.ozSkuResult .wrap{overflow:auto;border:1px solid #e4e7f1;border-radius:12px}
+.ozSkuResult table{min-width:770px;width:100%;font-variant-numeric:tabular-nums}
+.ozSkuResult td{line-height:1.7;white-space:normal}
+.ozSkuResult td small{display:block;color:#65718a}
+.ozSkuResult input[type=text]{width:126px;border-color:#aaa6e9}
+.ozSkuResult tr:has(input:checked){background:#f6f6ff}
+.ozSkuResult details{margin:15px 0;color:#536180;overflow-wrap:anywhere}
+.ozSkuResult summary{cursor:pointer}
+.ozSkuFeedback{color:#aa321d}
+
+/* 模板管理：商品模板 / 尺码表编辑器（ozEd 左右分栏）侧栏字段 */
+.ozTlFld{display:block;margin:8px 0 2px;font-size:12px;color:#5a6072}
+.ozTlFld input,.ozTlFld select{display:block;width:100%;margin-top:4px;height:32px;padding:0 8px;border:1px solid #dfe3ef;border-radius:8px;font-size:13px;background:#fff;color:#1d2033}
+.ozEdShops{font-size:12px;color:#3b4054}
+.ozEdShops .pick{display:flex;align-items:center;gap:6px}
+
+/* 模板管理：发货仓单选卡片 / 店铺选择卡 / 试算与创建预览小表 / 快捷成本档 */
+.ozWhList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ozWhPick{display:flex;gap:8px;align-items:flex-start;padding:9px 11px;border:1px solid #e3e6f0;border-radius:10px;cursor:pointer;background:#fff}
+.ozWhPick:has(input:checked){border-color:#3f2fd0;background:#f7f6ff;box-shadow:0 0 0 1px #3f2fd0 inset}
+.ozWhPick input{margin-top:3px;flex:none}
+.ozWhPick span{min-width:0}
+.ozWhPick b{display:block;font-size:13px;color:#1d2033;line-height:1.4}
+.ozWhPick small{display:block;color:#7a8099;font-size:12px;line-height:1.5;margin-top:1px}
+.ozTplMini{width:100%;border-collapse:collapse;font-size:12.5px}
+.ozTplMini th,.ozTplMini td{padding:7px 9px;border-bottom:1px solid #eef0f6;text-align:left;vertical-align:top}
+.ozTplMini th{color:#5a6072;font-weight:500;background:#f8f9fd;white-space:nowrap}
+.ozPrBad{color:#c2372b;font-size:12px;margin:4px 0 0}
+.ozPrBad:empty{display:none}
+.ozTplNotes{margin:4px 0 0;padding-left:18px;color:#4a4f66;font-size:12.5px;line-height:1.8}
+.ozTplNotes li{margin:0}
+.ozTplQuick{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.ozTplQuick button{padding:4px 11px;font-size:12px;border:1px solid #dfe3ef;border-radius:999px;background:#f7f8fc;color:#4a4f66;cursor:pointer;line-height:1.6}
+.ozTplQuick button:hover{border-color:#3f2fd0;color:#3f2fd0;background:#f5f4ff}
+
+/* —— 列表行版式统一（第 105 轮）：ozTidy 行高定死、每格 ≤ 2 行主副信息、单行不折行（超长省略 + title）、垂直居中 —— */
+.ozTidy table td{vertical-align:middle;padding-top:10px;padding-bottom:10px;line-height:1.4;white-space:normal}
+.ozTidy table th{vertical-align:middle}
+.ozTidy .ozNS{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozTidy .ozOlMeta.ozNS{display:flex;flex-wrap:nowrap;gap:4px;align-items:center;margin-top:3px}
+.ozTidy .ozOlMeta.ozNS>*{flex:none}
+.ozTidy .ozOlMeta.ozNS .ozOlCat{flex:0 1 auto;min-width:0}
+.ozTidy .ozOlProd{align-items:center}
+.ozTidy .ozOlProdTx{min-width:0;flex:1}
+.ozTidy .ozOlProdTx>b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset}
+.ozTidy .ozOlThumb{flex:0 0 40px;height:40px;border-radius:10px}
+.ozTidy .ozOlShop .store{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ozTidy .ozOlShop .store span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ozTidy .ozOlNum{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozTidy .ozTag{height:20px;line-height:20px;padding:0 7px;font-size:11px;border-radius:10px;box-sizing:border-box}
+.ozTidy .ozDraftSt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;max-width:100%}
+.ozTidy .ozDraftSt .ozOlSub{margin-top:0;display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozTidy .ozDkWhy{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset}
+.ozTidy .ozOpr{height:28px}
+.ozTidy .ozOpr--more{width:28px;height:28px}
+.ozTidy .ozOlState{padding:2px 8px;font-size:11.5px}
+.ozTidy .ozMkStack{flex-direction:column;gap:4px}
+.ozTidy .ozMkSwWrap{flex-wrap:nowrap}
+.ozTidy .ozOlSub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.ozTidy .ozOlPrice b{line-height:1.4}
+
+/* 我的促销 · 向导与弹窗细节（第 105 轮：内联报错 / 可点步骤 / 窄字段 / 摘要 / 清单差异） */
+.ozStep button{padding:2px 9px;border-radius:10px;background:#eef0f7;border:0;color:#5b6180;font-size:12px;font-weight:500;box-shadow:none;cursor:default}
+.ozStep button.on{background:#005bff;color:#fff}
+.ozStep button.done{background:#e6f6ee;color:#17864a;cursor:pointer}
+.ozStep button.done:hover{background:#d5f0e2}
+.ozStepArrow{color:#b6bccd;font-size:11px}
+.ozModalRow.narrow label{flex:0 1 210px;max-width:210px}
+.ozPwErr{margin:4px 0 0;font-size:12px;line-height:1.45;color:#c2372b}
+.ozPwErr[hidden]{display:none}
+.ozFormErr{margin:8px 0;padding:8px 10px;border:1px solid #f2c4c4;border-radius:10px;background:#fff5f4;color:#b23142;font-size:12.5px;line-height:1.45}
+.ozMkLockTip{margin-left:8px;font-weight:400;font-size:11.5px;color:#8a93a8}
+.ozMkHint{align-self:center;margin-left:4px;font-size:11.5px;color:#8a93a8}
+.ozMechCard.locked{opacity:.5;cursor:not-allowed}
+.ozMechCard:disabled{cursor:not-allowed}
+.ozPwSum{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;padding:8px 10px;border:1px dashed #d9dcec;border-radius:10px;background:#fafbff;font-size:12px;color:#5f6a82}
+.ozPwSum b{color:#1a2339;font-weight:600}
+.ozMkDiff{margin-right:auto;font-size:12px;color:#5f6a82}
+
+/* —— 平台活动 / 批量策略补充（第 105 轮） —— */
+.ozTagRow{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+.ozTidy .ozTagRow .ozTag{flex:none}
+.ozStTgtName{min-width:0;flex:0 1 auto;font-size:12.5px;color:#1d2740;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozStSeg{display:inline-flex;gap:4px;padding:3px;margin-bottom:8px;border-radius:10px;background:#f1f3fa}
+.ozStSeg button{height:30px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:#5b6180;font-size:12.5px;cursor:pointer}
+.ozStSeg button.on{background:#fff;color:#2e2a8f;font-weight:600;box-shadow:0 1px 2px rgba(20,30,60,.12)}
+.ozTidy .ozMkName{font-size:13px;line-height:1.4}
+.ozTidy td .ozOlBlue{display:block}
+.ozNextYr{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;background:#eef0f7;color:#5f6a82;font-size:10.5px;line-height:16px;vertical-align:1px;white-space:nowrap}
+
+/* —— 第 107 轮：营销活动（平台活动 / 我的促销 / 促销码）UI 2.0 —— 对齐 Shopee 营销页：信息条 → 带占比统计卡 → 统一筛选条 → 四段式卡片 → 分页 —— */
+.ozM2Info{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;border:1px solid #e6e9f2;background:#f8f9fd;border-radius:10px;font-size:12px;color:#4a5670;margin-bottom:12px}
+.ozM2ApiTag{flex:none;padding:2px 8px;border-radius:6px;background:#1b2a4e;color:#fff;font-weight:700;font-size:11px;letter-spacing:.3px}
+.ozM2Scene{flex:1;min-width:240px;line-height:1.5}
+.ozM2Scene b{color:#1a2339;margin-right:6px}
+.ozM2Details{flex:none;font-size:12px;color:#4b3fd6}
+.ozM2Details summary{cursor:pointer;user-select:none;list-style:none}
+.ozM2Details summary::-webkit-details-marker{display:none}
+.ozM2Details summary::after{content:" 展开 ▾"}
+.ozM2Details[open] summary::after{content:" 收起 ▴"}
+.ozM2DetailBody{position:absolute;z-index:30;right:24px;width:min(560px,60vw);margin-top:6px;padding:12px 14px;background:#fff;border:1px solid #e6e9f2;border-radius:12px;box-shadow:0 14px 36px rgba(20,28,60,.16);font-size:12px;color:#4a5670;line-height:1.65}
+
+.ozM2Stats{display:grid;width:100%;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin-bottom:12px}
+.ozM2Stat{position:relative;display:flex;flex-direction:column;gap:4px;align-items:stretch;padding:11px 13px 10px 15px;border:1px solid #e6e9f2;border-radius:12px;background:#fff;text-align:left;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.ozM2Stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#c8cfdd}
+.ozM2Stat.on::before{background:#12a05c}.ozM2Stat.info::before{background:#3b7be0}.ozM2Stat.warn::before{background:#e0992c}.ozM2Stat.off::before{background:#b6bdcc}
+.ozM2StatTop{display:flex;align-items:center;gap:5px;font-size:12px;color:#5c6880;line-height:1.3}
+.ozM2StatTop small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.ozM2Dot{flex:none;width:7px;height:7px;border-radius:50%;background:#b6bdcc}
+.ozM2Stat.on .ozM2Dot{background:#12a05c;box-shadow:0 0 0 3px rgba(18,160,92,.16)}.ozM2Stat.info .ozM2Dot{background:#3b7be0;box-shadow:0 0 0 3px rgba(59,123,224,.16)}.ozM2Stat.warn .ozM2Dot{background:#e0992c;box-shadow:0 0 0 3px rgba(224,153,44,.18)}.ozM2Stat.off .ozM2Dot{background:#b6bdcc}
+.ozM2StatTop em{flex:none;padding:0 5px;border-radius:6px;background:#f1f3f9;color:#5c6880;font-style:normal;font-size:11px;line-height:17px;font-variant-numeric:tabular-nums}
+.ozM2Stat>b{font-size:24px;line-height:1.15;color:#151d33;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.ozM2StatBar{display:block;height:4px;border-radius:99px;background:#eef1f7;overflow:hidden}
+.ozM2StatBar i{display:block;height:100%;border-radius:99px;background:#c8cfdd}
+.ozM2Stat.on .ozM2StatBar i{background:#12a05c}.ozM2Stat.info .ozM2StatBar i{background:#3b7be0}.ozM2Stat.warn .ozM2StatBar i{background:#e0992c}
+.ozM2StatSub{font-size:11px;color:#8a93a8;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.ozM2Stat{cursor:pointer}
+button.ozM2Stat:hover{border-color:#c9c4f5;box-shadow:0 4px 14px rgba(75,63,214,.10)}
+button.ozM2Stat.active{border-color:#4b3fd6;background:#f6f4ff;box-shadow:0 0 0 2px rgba(75,63,214,.12)}
+
+.ozM2Toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px 8px 12px;margin-bottom:10px;border:1px solid #e6e9f2;border-radius:12px;background:#fff}
+.ozM2FilterTag{flex:none;font-size:12px;font-weight:700;color:#7a869c;letter-spacing:1px;padding-right:8px;border-right:1px solid #edf0f6}
+.ozM2Sel{position:relative;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 26px 0 10px;border:1px solid #dfe3ee;border-radius:9px;background:#f8f9fd;font-size:12px;color:#5c6880;cursor:pointer}
+.ozM2Sel>span{flex:none;color:#8a93a8}
+.ozM2Sel select{appearance:none;-webkit-appearance:none;border:0;outline:0;background:transparent;font-size:12px;font-weight:600;color:#1a2339;max-width:190px;cursor:pointer;padding:0 2px}
+.ozM2Sel>i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;color:#8a93a8;font-size:11px;pointer-events:none}
+.ozM2Sel.on{border-color:#4b3fd6;background:#f4f2ff;box-shadow:0 0 0 2px rgba(75,63,214,.10)}
+.ozM2Sel.on>span{color:#4b3fd6}.ozM2Sel.on select{color:#352c9e}.ozM2Sel.on>i{color:#4b3fd6}
+.ozM2Toolbar>input.q, .ozM2Toolbar input.q{flex:1 1 180px;min-width:150px;height:36px;padding:0 12px;border:1px solid #dfe3ee;border-radius:9px;background:#f8f9fd;font-size:12px;color:#1a2339;outline:0}
+.ozM2Toolbar input.q:focus{border-color:#4b3fd6;background:#fff;box-shadow:0 0 0 2px rgba(75,63,214,.10)}
+.ozM2Clear{flex:none;height:36px;padding:0 10px;border:1px solid #dfe3ee;border-radius:9px;background:#fff;font-size:12px;color:#5c6880}
+.ozM2Clear:hover{border-color:#4b3fd6;color:#4b3fd6}
+.ozM2Scope{font-size:12px;color:#7a869c;line-height:1.4}
+.ozM2Show{margin-left:auto;flex:none;font-size:12px;color:#5c6880;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.ozM2Pager{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px;font-size:12px;color:#5c6880}
+.ozM2Pager small{margin-right:4px;color:#8a93a8}
+.ozM2Pg{height:30px;padding:0 12px;border:1px solid #dfe3ee;border-radius:8px;background:#fff;font-size:12px;color:#33405c}
+.ozM2Pg:hover:not(:disabled){border-color:#4b3fd6;color:#4b3fd6}
+.ozM2Pg:disabled{opacity:.45;cursor:not-allowed}
+
+.ozM2Empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:36px 20px;border:1px dashed #dfe3ee;border-radius:12px;background:#fff;text-align:center}
+.ozM2Empty b{font-size:13px;color:#1a2339}.ozM2Empty p{margin:0;font-size:12px;color:#8a93a8}
+
+/* 卡片通用 */
+.ozM2List{display:flex;flex-direction:column;gap:10px}
+.ozM2Card{display:flex;flex-direction:column;gap:9px;padding:13px 15px 12px;border:1px solid #e6e9f2;border-radius:12px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.ozM2Card:hover{border-color:#cfd4e4;box-shadow:0 6px 20px rgba(26,35,57,.06)}
+.ozM2CardHead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ozM2CardTitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1}
+.ozM2CardTitle h3{margin:0;font-size:14px;font-weight:700;color:#151d33;line-height:1.35;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ozM2CardTitle code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#7a869c;background:#f4f6fb;padding:1px 6px;border-radius:5px;white-space:nowrap}
+.ozM2CardTitle .ozTag{flex:none}
+.ozM2Badge{flex:none;display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:7px;background:#f1f3f9;color:#5c6880;font-size:12px;font-weight:600;white-space:nowrap}
+.ozM2Badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ozM2Badge.on{background:#e8f7ef;color:#0f8a4f}.ozM2Badge.info{background:#eaf2ff;color:#2f6bd6}.ozM2Badge.warn{background:#fff4e2;color:#b97414}.ozM2Badge.off{background:#f1f3f9;color:#7a869c}
+.ozM2OpsRow{flex:none;display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.ozM2Op{height:28px;padding:0 9px;border:0;border-radius:7px;background:transparent;font-size:12px;font-weight:600;color:#33405c;white-space:nowrap;cursor:pointer}
+.ozM2Op:hover{background:#f1f3fb;color:#4b3fd6}
+.ozM2Op.danger{color:#d24343}.ozM2Op.danger:hover{background:#fdeeee;color:#b72929}
+.ozM2CardMeta{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;font-size:12px;color:#5c6880}
+.ozM2Shop{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;color:#33405c}
+.ozM2ShopPill{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:20px;padding:0 6px;border-radius:6px;background:#eef0f7;color:#5f6a82;font-style:normal;font-size:11px;font-weight:700}
+.ozM2ShopPill.platform{background:#1b2a4e;color:#fff}
+.ozM2Owner{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.ozM2Owner b{font-weight:600;color:#33405c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.ozM2Owner code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#7a869c}
+.ozM2Time{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#5c6880;min-width:0}
+.ozM2Time em{font-style:normal;font-weight:600;color:#33405c;white-space:nowrap}
+.ozM2Bar{display:block;height:4px;border-radius:99px;background:#eef1f7;overflow:hidden;min-width:64px}
+.ozM2Bar i{display:block;height:100%;border-radius:99px;background:#b6bdcc}
+.ozM2Bar i.on{background:#12a05c}.ozM2Bar i.info{background:#3b7be0}.ozM2Bar i.warn{background:#e0992c}
+.ozM2Time .ozM2Bar{flex:none;width:110px;min-width:110px;height:5px}
+
+.ozM2Rule{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#5c6880}
+.ozM2Rule b{color:#1a2339}
+.ozM2Rule>span{padding:2px 8px;border-radius:6px;background:#f4f6fb;color:#4a5670}
+
+.ozM2Goods{border:1px solid #eef0f6;border-radius:10px;background:#fafbff;padding:4px 12px}
+.ozM2Good{display:flex;flex-direction:column;gap:3px;padding:7px 0;border-bottom:1px dashed #e8ebf3}
+.ozM2Good:last-of-type{border-bottom:0}
+.ozM2GoodTop{display:flex;align-items:center;gap:8px;min-width:0}
+.ozM2GoodTop b{font-size:12px;font-weight:600;color:#1a2339;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ozM2GoodTop code{flex:none;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:#8a93a8}
+.ozM2Variants{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ozM2Var{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#5c6880;white-space:nowrap}
+.ozM2Var i{font-style:normal;color:#8a93a8}
+.ozM2Var em{font-style:normal;font-weight:700;color:#d24343;font-variant-numeric:tabular-nums}
+.ozM2Var s{color:#a0a8ba;font-size:11px;text-decoration:line-through}
+.ozM2Off{display:inline-block;padding:0 5px;border-radius:5px;background:#fdeeee;color:#c93636;font-size:11px;font-weight:700;line-height:17px}
+.ozM2MoreGoods{display:block;width:100%;text-align:left;border:0;background:transparent;cursor:pointer;font-size:12px;color:#4b3fd6;padding:6px 0 7px;border-top:1px dashed #e8ebf3}
+.ozM2MoreGoods:hover{text-decoration:underline}
+
+.ozM2Codes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border:1px solid #eef0f6;border-radius:10px;background:#fafbff}
+.ozM2Codes::before{content:"促销码";font-size:11px;color:#8a93a8;margin-right:2px}
+.ozM2CodeChip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 8px;border:1px solid #e6e9f2;border-radius:7px;background:#fff}
+.ozM2CodeChip code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:700;letter-spacing:.4px;color:#1a2339}
+.ozM2CodeChip small{font-size:11px;color:#8a93a8}
+.ozM2CodeChip.more{padding:0 8px;font-size:11px;color:#7a869c;background:#f4f6fb;border-style:dashed}
+.ozM2Copy{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:#f3f4fa;color:#5f6a82;flex:none}
+.ozM2Copy:hover{background:#e9e7fb;color:#4b3fd6}
+
+.ozM2Facts{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;font-size:12px;color:#7a869c}
+.ozM2Facts b{color:#33405c;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* 我的促销：商品行内价格；促销码：码票 */
+.ozM2CodeTitle{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;font-weight:700;letter-spacing:1px;color:#151d33;line-height:1.3;margin:0}
+.ozM2Kind{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;background:#eef0f7;color:#4a5670;font-size:11px;font-weight:700;white-space:nowrap}
+.ozM2Kind.k-code,.ozM2Kind.k-platform{background:#fff4e2;color:#b97414}
+.ozM2Kind.k-seller{background:#eaf2ff;color:#2f6bd6}
+.ozM2Kind.k-disc{background:#e8f7ef;color:#0f8a4f}
+.ozM2Ticket{display:flex;align-items:stretch;border:1px solid #e6e9f2;border-radius:10px;background:#fafbff;overflow:hidden}
+.ozM2TicketVal{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:96px;padding:10px 14px;background:#f4f2ff;border-right:1px dashed #d8d4f4;text-align:center}
+.ozM2TicketVal b{font-size:20px;line-height:1.1;color:#3a2fb8;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.ozM2TicketVal small{font-size:11px;color:#7a869c}
+.ozM2TicketInfo{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:8px 12px}
+.ozM2TicketRule{font-size:12px;color:#4a5670;line-height:1.5}
+.ozM2TicketCode{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#7a869c}
+.ozM2TicketCode code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;font-weight:700;letter-spacing:.8px;color:#1a2339;background:#fff;border:1px solid #e6e9f2;border-radius:6px;padding:1px 8px}
+.ozM2Prog{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:#5c6880;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ozM2Prog .ozM2Bar{width:84px;min-width:84px;flex:none}
+.ozM2Used{font-size:12px;color:#5c6880}.ozM2Used b{color:#33405c}
+
+/* 平台活动：三列卡 */
+.ozM2CampGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;align-items:stretch}
+.ozM2Camp{display:flex;flex-direction:column;gap:9px;padding:13px 14px 12px;border:1px solid #e6e9f2;border-radius:12px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.ozM2Camp:hover{border-color:#cfd4e4;box-shadow:0 6px 20px rgba(26,35,57,.06)}
+.ozM2CampTop{display:flex;align-items:center;gap:7px;min-width:0}
+.ozM2CampTop h3{flex:1;min-width:0;margin:0;font-size:14px;font-weight:700;color:#151d33;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ozM2CampTop code{flex:none;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#7a869c;background:#f4f6fb;padding:1px 6px;border-radius:5px}
+.ozM2CampTimes{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start}
+.ozM2CampTimes small{display:block;font-size:11px;color:#8a93a8;line-height:1.3;margin-bottom:2px}
+.ozM2CampTimes b{display:block;font-size:12px;font-weight:600;color:#33405c;line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozM2CampTime b{margin-bottom:6px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ozM2CampTime b em{font-style:normal;font-size:12px;font-weight:600}
+.ozM2CampTime .ozM2Bar{height:5px}
+.ozM2Cd.warn{color:#c93636}.ozM2Cd.info{color:#2f6bd6}.ozM2Cd.off{color:#8a93a8}
+.ozM2CampSite{text-align:right}
+.ozM2Big{font-size:20px !important;line-height:1.15 !important;letter-spacing:-.3px}
+.ozM2Camp .ozM2Rule{margin-top:-2px;gap:4px 12px}
+.ozM2Camp .ozM2Rule>span{background:transparent;padding:0}
+.ozM2Req{margin:0;font-size:12px;line-height:1.6;color:#5c6880;background:#f8f9fd;border-radius:9px;padding:7px 10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ozM2Req span{display:inline-block;margin-right:6px;padding:0 6px;border-radius:5px;background:#eef0f7;color:#5a6580;font-size:11px;font-weight:600;line-height:17px;vertical-align:1px}
+.ozM2CampOps{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:auto;padding-top:2px}
+.ozM2CampOps .primary{height:30px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:600;background:#4b3fd6;color:#fff;border:0;white-space:nowrap}
+.ozM2CampOps .primary:hover{background:#3d32bd}
+
+/* —— 第 113 轮：广告总览数据板块（整齐排布 / 数值列右对齐 / 多店铺对比）与策略自动运行标记 —— */
+.ozAdOvStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ozAdOvStat{--c:#6155ee;position:relative;display:grid;gap:4px;align-content:start;padding:13px 16px 12px;overflow:hidden;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 9%,#fff) 0%,#fff 52%);border:1px solid color-mix(in srgb,var(--c) 18%,#e6e9f2);transition:border-color .15s,box-shadow .15s,transform .15s}
+.ozAdOvStat:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--c);opacity:.85}
+.ozAdOvStat:hover{border-color:color-mix(in srgb,var(--c) 42%,#e6e9f2);box-shadow:0 6px 18px color-mix(in srgb,var(--c) 16%,transparent);transform:translateY(-1px)}
+.ozAdOvStat.isHot{background:linear-gradient(135deg,#fff4f2 0%,#fff 60%)}
+.ozAdOvStatHead{display:flex;align-items:center;gap:7px;min-width:0}
+.ozAdOvIco{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:8px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c)}
+.ozAdOvStatHead small{font-size:12.5px;font-weight:600;color:#4c5670;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozAdOvDelta{margin-left:auto;flex-shrink:0;font-style:normal;font-size:11px;font-weight:600;line-height:18px;padding:0 6px;border-radius:99px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozAdOvDelta.up{color:#0b7a5e;background:#e3f6ef}
+.ozAdOvDelta.down{color:#b23c3c;background:#fdeaea}
+.ozAdOvStat strong{font-size:23px;line-height:28px;letter-spacing:-.55px;color:var(--c);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozAdOvStat:first-child strong,.ozAdOvStat:nth-child(2) strong{color:#151d33}
+.ozAdOvBar{height:5px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,#eef1f8);overflow:hidden}
+.ozAdOvBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 60%,#fff))}
+.ozAdOvHint{font-style:normal;font-size:12px;color:#65728b;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozAdH{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:8px;background:color-mix(in srgb,var(--c,#6155ee) 13%,#fff);color:var(--c,#6155ee)}
+.ozAdOvCard{margin-bottom:14px;padding:16px 18px}
+.ozAdOvCard>h3{font-size:15px;line-height:24px;margin:0 0 10px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ozAdOvCard>h3 small{font-weight:400;font-size:12px;color:#65728b}
+.ozAdOvRow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;margin-bottom:14px;align-items:stretch}
+.ozAdOvRow--half{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ozAdOvRow>.ozAdOvCard{margin-bottom:0;display:flex;flex-direction:column}
+.ozAdOvRow--trend .adChartWrap{flex:1;display:flex;flex-direction:column;justify-content:center}
+.ozAdOvMix{display:grid;grid-template-columns:172px minmax(0,1fr);gap:16px;align-items:center}
+.ozAdOvMix .adDonutBox{margin:0;gap:0}
+.ozAdOvMix .adDonutSvg{width:160px;height:160px;flex:0 0 160px}
+.ozAdOvMix .adDonutLeg{display:none}
+.ozAdOvTbl{min-width:0}
+.ozAdOvTbl .wrap{overflow-x:auto}
+.ozAdOvTbl table{width:100%;border-collapse:collapse}
+.ozAdOvTbl th,.ozAdOvTbl td{white-space:nowrap;padding:10px 10px;font-variant-numeric:tabular-nums}
+.ozAdOvTbl th{font-size:12px;font-weight:500;color:#65728b}
+.ozAdOvTbl td{font-size:13px;vertical-align:middle}
+.ozAdOvTbl td small{display:block;margin-top:3px;font-size:11.5px;color:#7b8399}
+.ozAdOvTbl--num th:not(:first-child),.ozAdOvTbl--num td:not(:first-child){text-align:right}
+.ozAdOvTbl--shop tbody tr:last-child td{border-top:1px solid #e1e5f0;background:#fafbff;font-weight:600}
+.ozAdOvTbl--shop th:nth-child(2),.ozAdOvTbl--shop td:nth-child(2){text-align:right}
+.ozAdOvTbl--risk th:nth-child(3),.ozAdOvTbl--risk td:nth-child(3){text-align:center}
+.ozAdOvTbl--risk th:nth-child(n+4),.ozAdOvTbl--risk td:nth-child(n+4){text-align:right}
+.ozAdMixList{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ozAdMixRow{padding:8px 10px;border:1px solid #e8ebf3;border-radius:10px;background:#fafbfe;min-width:0}
+.ozAdMixTop{display:flex;align-items:baseline;gap:8px;min-width:0}
+.ozAdMixTop b{font-size:13px;white-space:nowrap}
+.ozAdMixTop span{font-size:11.5px;color:#65728b;white-space:nowrap}
+.ozAdMixTop em{font-style:normal;margin-left:auto;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozAdMixBar{height:4px;border-radius:99px;background:#edf0f8;margin:6px 0 5px;overflow:hidden}
+.ozAdMixBar i{display:block;height:100%;border-radius:99px}
+.ozAdMixMeta{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11.5px;color:#65728b;font-variant-numeric:tabular-nums}
+.ozAdMixMeta b{font-weight:600;color:#3c455c}
+.ozAdFeed{display:flex;flex-direction:column}
+.ozAdFeedRow{display:grid;grid-template-columns:82px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid #eef1f7}
+.ozAdFeedRow:last-child{border-bottom:0}
+.ozAdFeedRow .t{font-size:12px;color:#65728b;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozAdFeedRow .m{min-width:0}
+.ozAdFeedRow .m b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ozAdFeedRow .m small{font-size:11.5px;color:#65728b}
+.ozAdFeedRow .v{text-align:right;white-space:nowrap}
+.ozAdFeedRow .v b{display:block;font-size:13px;font-variant-numeric:tabular-nums}
+.ozAdFeedRow .v small{font-size:11px;color:#7b8399}
+.ozAdOvCard .hintTxt{margin-top:10px}
+.ozAdPager{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:10px}
+.ozAdPager small{font-size:12px;color:#65728b;margin-right:4px;font-variant-numeric:tabular-nums}
+.ozAdPager button{padding:3px 8px;min-height:28px;font-size:12.5px}
+.ozAdPager button:disabled{opacity:.4;cursor:default}
+.ozAsTags{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.ozAsCov{display:block;font-size:12px;color:#586486;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ozAsPrev .ozAsCov{margin-top:3px}
+@media(max-width:1100px){.ozAdOvStats{grid-template-columns:repeat(2,minmax(0,1fr))}.ozAdOvRow,.ozAdOvRow--half,.ozAdOvMix{grid-template-columns:1fr}}
+
+/* 履约总览：BI 看板 —— 分组 KPI（订单 / 履约 / 售后）+ 趋势与漏斗 + 紧凑待办 + 结构分析；订单板块店铺筛选与批量勾选 */
+.ozOvKpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.ozOvBlk{padding:13px 15px 14px}
+.ozOvBlkH{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:13.5px}
+.ozOvBlkH span{display:inline-flex;align-items:center;gap:6px}
+.ozOvBlkH i{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:#eef0ff;color:#5247ce}
+.ozOvBlkH small{font-size:11.5px;font-weight:400;color:#8a90a6}
+.ozOvCells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ozOvCell{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;width:100%;padding:8px 10px;border:1px solid #e8ebf3;border-radius:10px;background:#fafbfe;text-align:left;line-height:1.35;cursor:pointer}
+.ozOvCell:hover{border-color:#9fbcf7;background:#f4f8ff}
+.ozOvCell small{font-size:11.5px;color:#5f6b84;white-space:nowrap}
+.ozOvCell strong{font-size:19px;letter-spacing:-.3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ozOvCell em{font-size:11px;font-style:normal;color:#8a90a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ozOvTbl td{padding:9px 10px;vertical-align:middle;line-height:1.45}
+.ozOvTbl th{white-space:nowrap}
+.ozOvTodo table{table-layout:fixed;width:100%}
+.ozOvTodo th:nth-child(1){width:58px}.ozOvTodo th:nth-child(2){width:148px}.ozOvTodo th:nth-child(3){width:58px}.ozOvTodo th:nth-child(5){width:88px}
+.ozOvTodo tbody tr{height:42px}
+.ozOvTodo td:nth-child(4){color:#4d5a73;font-size:12.5px}
+.ozOvAct{color:#005bff !important;font-weight:600;white-space:nowrap}
+.ozPri{display:inline-block;min-width:28px;padding:1px 6px;border-radius:6px;font-size:11px;font-weight:700;text-align:center;letter-spacing:.2px}
+.ozPriP0{background:#ffeceb;color:#c43b2c}.ozPriP1{background:#fff3dc;color:#995809}.ozPriP2{background:#e8efff;color:#3f6ad8}
+.ozOv>.card{margin-top:14px}
+.ozOv>.ozOvKpis+.card{margin-top:0}
+.ozOv>.panels{margin-top:14px;margin-bottom:0}
+.ozOv>.signal{margin:14px 0 0}
+.ozFulGrid td input[type=checkbox],.ozOvTbl td input[type=checkbox]{width:15px;height:15px;margin:0;vertical-align:middle}
+.ozFulGrid .bulkDock{margin-top:10px}
+.ozOv .between>button.ozOvLink{white-space:nowrap}
+.ozOv>.panels.duo{align-items:stretch}
+.ozOv .panels.duo>article{display:flex;flex-direction:column}
+.ozOv .panels.duo>article>.between{flex:none}
+.ozOv .panels.duo .adChart{min-height:0}
+.ozOv .panels.duo .adChartWrap{max-width:640px}
+.ozOv .ozOvSum{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:auto;padding-top:10px;border-top:1px dashed #e3e7f0;font-size:12px;color:#5b6780;font-variant-numeric:tabular-nums}
+.ozOv .ozOvSum b{color:#1c2333;font-size:13px}
+.ozOv .ozOvFunnelCard .adFunnel{flex:1;display:flex;flex-direction:column}
+.ozOv .ozOvFunnelCard .adFunnel>.hintTxt{margin-top:auto;padding-top:10px}
+@media(max-width:1140px){.ozOv>.panels.duo{grid-template-columns:1fr}}
+@media(max-width:1140px){.ozOvKpis{grid-template-columns:1fr}}
+@media(max-width:760px){.ozOvTodo table{table-layout:auto}.ozOvTodo th:nth-child(n){width:auto}}
+
+/* 第 109 轮 · Ozon 财务对账五页：6 项 KPI / 双组告警条 / 对账勾选 / 费用汇总行 */
+.ozFinMetrics.six{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}
+.ozFinMetrics.six>div{border-left:0}
+.ozFinMetrics.six>div:nth-child(3n+2),.ozFinMetrics.six>div:nth-child(3n){border-left:1px solid #e5e8f1}
+.ozFinMetrics.six>div:nth-child(n+4){padding-top:18px;border-top:1px solid #e5e8f1}
+.ozFinAlertGrp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ozFinAlertGrp small{margin-left:6px;color:#525e7a}
+.ozFinAlertOps{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.ozFinFeeSum{margin-top:4px;padding-top:13px;border-top:1px dashed #e3e6f0}
+.ozFinPanels .ozFinFeeSum b{color:#b63b2a}
+.ozFinDot{display:inline-block;width:8px;height:8px;border-radius:8px;margin-right:7px;vertical-align:middle}
+.ozFinWrw{white-space:normal}
+.ozFinCkCell{display:flex;align-items:center;gap:8px}
+.ozFinCk{display:inline-flex;align-items:center}
+.ozFinCk input{width:15px;height:15px;margin:0}
+.ozFinLedger .ozFinResponsive td small.ozFinPeriod{font-weight:400;color:#5b6180;white-space:normal}
+.ozFinLedger .ozFinTableGap{margin-top:8px}
+.ozFinForm select{width:100%;min-width:0}
+@media(max-width:1150px){
+ .ozFinMetrics.six{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ozFinMetrics.six>div{border-left:0;padding-top:0;border-top:0}
+ .ozFinMetrics.six>div:nth-child(even){border-left:1px solid #e5e8f1}
+ .ozFinMetrics.six>div:nth-child(n+3){padding-top:18px;border-top:1px solid #e5e8f1}
+ .ozFinAlertOps{margin-left:0;width:100%}
+}
+@media(max-width:640px){.ozFinMetrics.six{grid-template-columns:1fr}.ozFinMetrics.six>div{border-left:0;padding-top:0;border-top:0}.ozFinMetrics.six>div+div{padding-top:16px;border-top:1px solid #e5e8f1}}
+
+/* —— 第 110 轮：营销活动 · 营销概览（KPI / 14 天节奏 / 待办 / 成交 TOP5 / 机制分布 / 快捷新建）—— */
+.ozMvKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:10px;margin-bottom:12px}
+.ozMvKpi{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 14px 11px 16px;border:1px solid #e6e9f2;border-radius:12px;background:#fff;text-align:left;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.ozMvKpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#c8cfdd}
+.ozMvKpi.on::before{background:#12a05c}.ozMvKpi.info::before{background:#3b7be0}.ozMvKpi.warn::before{background:#e0992c}
+.ozMvKpi:hover{border-color:#c9c4f5;box-shadow:0 4px 14px rgba(75,63,214,.10)}
+.ozMvKpiT{display:flex;align-items:center;gap:5px;font-size:12px;color:#5c6880;line-height:1.3}
+.ozMvKpiT i{flex:none;width:7px;height:7px;border-radius:50%;background:#b6bdcc}
+.ozMvKpi.on .ozMvKpiT i{background:#12a05c;box-shadow:0 0 0 3px rgba(18,160,92,.16)}
+.ozMvKpi.info .ozMvKpiT i{background:#3b7be0;box-shadow:0 0 0 3px rgba(59,123,224,.16)}
+.ozMvKpi.warn .ozMvKpiT i{background:#e0992c;box-shadow:0 0 0 3px rgba(224,153,44,.18)}
+.ozMvKpi>strong{font-size:23px;line-height:1.2;color:#151d33;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.ozMvKpiS{font-size:11px;color:#8a93a8;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ozMvGo{margin-top:auto;padding-top:4px;font-size:11.5px;font-weight:600;color:#4b3fd6}
+.ozMvKpi:hover .ozMvGo{color:#352c9e}
+
+.ozMvGrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;margin-bottom:12px;align-items:stretch}
+.ozMvPanel{display:flex;flex-direction:column;min-width:0;padding:13px 15px 14px;border:1px solid #e6e9f2;border-radius:12px;background:#fff}
+.ozMvPanelH{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.ozMvPanelH h3{margin:0 0 2px;font-size:14px;font-weight:700;color:#151d33}
+.ozMvPanelH small{display:block;font-size:12px;color:#8a93a8;line-height:1.45}
+.ozMvLegend{flex:none;display:flex;align-items:center;gap:10px;font-size:11.5px;color:#7a869c}
+.ozMvLegend span{display:inline-flex;align-items:center;gap:4px}
+.ozMvLegend i{width:8px;height:8px;border-radius:3px;background:#7c6ff0}
+.ozMvLegend i.today{background:#12a05c}
+
+.ozMvRhythm{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;flex:1;min-height:148px;padding-top:4px}
+.ozMvDay{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
+.ozMvDay b{font-size:11.5px;font-weight:700;color:#33405c;line-height:1;font-variant-numeric:tabular-nums}
+.ozMvDay i{display:block;width:100%;max-width:26px;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#9a90f5,#7c6ff0)}
+.ozMvDay small{font-size:10.5px;color:#8a93a8;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ozMvDay.today i{background:linear-gradient(180deg,#3cc57f,#12a05c)}
+.ozMvDay.today small{color:#0f8a4f;font-weight:700}
+.ozMvDay.zero b{visibility:hidden}
+.ozMvDay.zero i{background:#e6e9f2}
+
+.ozMvTodos{display:flex;flex-direction:column;gap:8px;flex:1}
+.ozMvTodos .ozMvTodo{flex:1}
+.ozMvTodo{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid #edf0f6;border-radius:10px;background:#fbfcfe}
+.ozMvTodoDot{flex:none;width:7px;height:7px;border-radius:50%;background:#b6bdcc}
+.ozMvTodo.warn .ozMvTodoDot{background:#e0992c}.ozMvTodo.info .ozMvTodoDot{background:#3b7be0}
+.ozMvTodoT{flex:1;min-width:0}
+.ozMvTodoT b{display:block;font-size:12.5px;color:#1a2339;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ozMvTodoT small{display:block;font-size:11.5px;color:#8a93a8;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ozMvTodoN{flex:none;font-size:12px;font-weight:700;color:#33405c;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozMvOp{flex:none;height:28px;padding:0 10px;border:1px solid #dfe3ee;border-radius:8px;background:#fff;font-size:12px;font-weight:600;color:#4b3fd6;white-space:nowrap}
+.ozMvOp:hover{border-color:#4b3fd6;background:#f6f4ff}
+
+.ozMvRanks{display:flex;flex-direction:column;gap:2px;flex:1;justify-content:space-between}
+.ozMvRank{display:flex;align-items:center;gap:10px;width:100%;padding:8px 6px;border:0;border-radius:9px;background:transparent;text-align:left;transition:background .12s}
+.ozMvRank:hover{background:#f7f8fc}
+.ozMvRankNo{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#f1f3f9;color:#5c6880;font-style:normal;font-size:12px;font-weight:700}
+.ozMvRankNo.top{background:#efeaff;color:#4b3fd6}
+.ozMvRankMain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ozMvRankMain b{font-size:12.5px;color:#151d33;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ozMvRankMeta{display:flex;align-items:center;gap:6px;font-size:11px;color:#8a93a8;line-height:1.4}
+.ozMvRankBar{flex:none;width:120px;height:6px;border-radius:99px;background:#eef1f7;overflow:hidden}
+.ozMvRankBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#9a90f5,#6f61ea)}
+.ozMvRankVal{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:84px}
+.ozMvRankVal b{font-size:12.5px;color:#151d33;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozMvRankVal small{font-size:11px;color:#8a93a8;font-variant-numeric:tabular-nums}
+
+.ozMvMechs{display:flex;flex-direction:column;gap:11px;flex:1;justify-content:space-between}
+.ozMvMechTop{display:flex;align-items:baseline;gap:8px;margin-bottom:5px}
+.ozMvMechTop b{flex:none;font-size:12.5px;color:#1a2339}
+.ozMvMechTop small{flex:1;min-width:0;font-size:11.5px;color:#8a93a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozMvMechTop em{flex:none;font-style:normal;font-size:12.5px;font-weight:700;color:#33405c;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozMvMechBar{display:block;height:6px;border-radius:99px;background:#eef1f7;overflow:hidden}
+.ozMvMechBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7fb2ff,#3b7be0)}
+
+.ozMvTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.ozMvTool{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #e6e9f2;border-radius:11px;background:#fff;text-align:left;transition:border-color .15s,box-shadow .15s}
+.ozMvTool:hover{border-color:#c9c4f5;box-shadow:0 4px 14px rgba(75,63,214,.10)}
+.ozMvToolPlus{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#f1effe;color:#4b3fd6}
+.ozMvTool>span:last-child{min-width:0}
+.ozMvTool b{display:block;font-size:12.5px;color:#151d33;line-height:1.4}
+.ozMvTool small{display:block;font-size:11.5px;color:#8a93a8;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ozMvEmpty{padding:22px 12px;border:1px dashed #dfe3ee;border-radius:10px;font-size:12px;color:#8a93a8;text-align:center}
+
+@media(max-width:1100px){.ozMvGrid{grid-template-columns:1fr}}
+@media(max-width:900px){.ozMvTools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.ozMvRankBar{display:none}.ozMvRhythm{gap:2px}.ozMvDay small{font-size:9px}}
+
+/* 第 115 轮：财务概览看板精细化 / 利润公式链 / 多店铺维度 */
+.ozFinKpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:14px 0}
+.ozFinKpi{display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left;padding:16px 18px 14px;min-width:0;background:#fff;border:1px solid #e6e9f2;border-radius:14px;transition:border-color .15s,box-shadow .15s;font-variant-numeric:tabular-nums}
+.ozFinKpi:hover{border-color:#c9c4f5;box-shadow:0 6px 18px rgba(75,63,214,.10)}
+.ozFinKpiHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ozFinKpiHead small{font-size:12.5px;color:#5b6580;font-weight:600;white-space:nowrap}
+.ozFinKpi strong{font-size:clamp(18px,1.5vw,25px);letter-spacing:-.5px;color:#151d33;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozFinKpi:first-child strong{color:#5045cc}
+.ozFinDelta{flex:none;display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 8px;border-radius:99px;font-size:11.5px;font-weight:700;background:#f1f3f9;color:#6b7590;white-space:nowrap}
+.ozFinDelta.up{background:#e7f7ee;color:#0f8a4f}
+.ozFinDelta.down{background:#fdecea;color:#b63b2a}
+.ozFinSpark{display:block;width:100%;height:40px;margin:2px 0 0}
+.ozFinSplit{display:flex;height:8px;border-radius:99px;overflow:hidden;background:#eef1f7;margin-top:8px}
+.ozFinSplit i{display:block;height:100%;min-width:1px}
+.ozFinSplitLeg{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;font-size:11.5px;color:#6b7590}
+.ozFinSplitLeg span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ozFinSplitLeg i{width:7px;height:7px;border-radius:2px}
+.ozFinKpiSubs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto;padding-top:10px;border-top:1px dashed #e6e9f2}
+.ozFinKpiSubs span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ozFinKpiSubs small{font-size:11px;color:#8a93a8;white-space:nowrap}
+.ozFinKpiSubs b{font-size:12.5px;color:#27314a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozFinTodosCard{margin:14px 0}
+.ozFinTodos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.ozFinTodo{display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid #e9ecf4;border-radius:11px;background:#fbfcfe;text-align:left;min-width:0;transition:border-color .15s,background .15s}
+.ozFinTodo:hover{border-color:#c9c4f5;background:#f8f7ff}
+.ozFinTodoIco{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#eef1f8;color:#6b7590}
+.ozFinTodo.bad .ozFinTodoIco{background:#fdecea;color:#c43a2a}
+.ozFinTodo.warn .ozFinTodoIco{background:#fff3e0;color:#c97712}
+.ozFinTodo.info .ozFinTodoIco{background:#eaf2ff;color:#2f6fd6}
+.ozFinTodo.ok .ozFinTodoIco{background:#e7f7ee;color:#0f8a4f}
+.ozFinTodoTxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ozFinTodoTxt b{font-size:13px;color:#151d33;white-space:nowrap}
+.ozFinTodoTxt small{font-size:11.5px;color:#7a869c;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ozFinTodo em{flex:none;font-style:normal;font-size:12.5px;font-weight:700;color:#33405c;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozFinTodo>svg{flex:none;color:#a4adc2}
+.ozFinFlow{margin:14px 0}
+.ozFinFlowBar{display:flex;height:16px;border-radius:9px;overflow:hidden;background:#eef1f7;margin:16px 0 12px}
+.ozFinFlowBar i{display:block;height:100%;min-width:2px;border-right:1px solid #fff}
+.ozFinFlowBar i:last-child{border-right:0}
+.ozFinFlowLegs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.ozFinFlowLeg{display:grid;grid-template-columns:10px 1fr auto;grid-template-areas:"dot label val" "dot pct val";align-items:center;column-gap:7px;padding:8px 10px;border:1px solid #edf0f6;border-radius:10px;background:#fbfcfe;text-align:left;min-width:0}
+.ozFinFlowLeg:hover{border-color:#c9c4f5;background:#f8f7ff}
+.ozFinFlowLeg>i{grid-area:dot;width:9px;height:9px;border-radius:3px}
+.ozFinFlowLeg>span{grid-area:label;font-size:12px;color:#4a5670;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozFinFlowLeg>b{grid-area:val;font-size:12.5px;color:#151d33;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozFinFlowLeg>small{grid-area:pct;font-size:11px;color:#8a93a8;font-variant-numeric:tabular-nums}
+.ozFinFlowEq{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#f4f5fb;font-size:12.5px;color:#4a5670}
+.ozFinFlowEq b{color:#151d33;font-variant-numeric:tabular-nums}
+.ozFinFlowEq i{font-style:normal;color:#9aa3ba;font-weight:700}
+.ozFinFlowEq .key b{color:#5045cc}
+.ozFinLegend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 2px;font-size:11.5px;color:#6b7590}
+.ozFinLegend span{display:inline-flex;align-items:center;gap:5px}
+.ozFinLegend i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.ozFinLegend i.ln{height:0;border-top:2px dashed #a9b0c8;width:16px;border-radius:0}
+.ozFinLegend i.av{height:0;border-top:2px dashed #5045cc;width:16px;border-radius:0}
+.ozFinTrendFoot{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#6b7590;margin-top:6px}
+.ozFinTrendFoot b{color:#27314a;font-variant-numeric:tabular-nums}
+.ozFinTrendTiles{flex:1 1 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px;min-height:52px}
+.ozFinTrendTile{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:8px 10px;border:1px solid #edf0f6;border-radius:10px;background:#fbfcfe;min-width:0}
+.ozFinTrendTile small{font-size:11px;color:#8a93a8;white-space:nowrap}
+.ozFinTrendTile b{display:block;font-size:12.5px;color:#151d33;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozFinTrendTile b .ozFinDelta{font-size:11.5px}
+@media(max-width:640px){.ozFinTrendTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ozFinPanels .ozFinFee{flex:1 1 auto;grid-template-columns:92px 1fr 58px 62px minmax(102px,auto);padding:11px 4px}
+.ozFinPanels .ozFinFee>span{text-align:left;white-space:nowrap}
+.ozFinPanels .ozFinFee small{font-size:11.5px;color:#6b7590;white-space:nowrap}
+.ozFinPanels .ozFinFee b{font-size:12.5px}
+.ozFinFeeHead{display:grid;grid-template-columns:92px 1fr 58px 62px minmax(102px,auto);gap:10px;padding:8px 4px 6px;font-size:11px;color:#8a93a8;text-align:right}
+.ozFinFeeHead span:first-child{text-align:left}
+.ozFinFeeHead small{font-size:11px;white-space:nowrap}
+.ozFinSettle{margin:14px 0}
+.ozFinSettleMeta{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12px;color:#6b7590}
+.ozFinStages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.ozFinStage{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 14px;border:1px solid #e9ecf4;border-radius:11px;background:#fbfcfe;text-align:left;min-width:0;transition:border-color .15s,background .15s}
+.ozFinStage:hover{border-color:#c9c4f5;background:#f8f7ff}
+.ozFinStage small{font-size:12px;color:#5b6580;font-weight:600}
+.ozFinStage b{font-size:19px;color:#151d33;letter-spacing:-.3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozFinStage em{font-style:normal;font-size:11.5px;color:#8a93a8}
+.ozFinStage span{font-size:11.5px;color:#4a5670;background:#eef1f8;border-radius:6px;padding:1px 6px}
+.ozFinShopTbl td{vertical-align:top;white-space:nowrap}
+.ozFinShopTbl tfoot td{padding-top:13px;border-top:2px solid #e3e7f2;background:#fafbfe;font-variant-numeric:tabular-nums}
+.ozFinShopName{display:flex;align-items:center;gap:7px}
+.ozFinRank{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#f1f3f9;color:#5c6880;font-size:11.5px;font-weight:700;font-style:normal}
+.ozFinRank.top{background:#efeaff;color:#4b3fd6}
+.ozFinCellSub{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11.5px;color:#7a869c;font-variant-numeric:tabular-nums}
+.ozFinCellSub small{font-size:11.5px;color:#7a869c}
+.ozFinMBar{flex:none;display:inline-block;width:54px;height:5px;border-radius:99px;background:#edf0f7;overflow:hidden}
+.ozFinMBar i{display:block;height:100%;border-radius:99px}
+.ozFinFilterNote{margin-left:auto;font-size:12px;color:#7a869c;align-self:center}
+.ozFinHeadOps{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.ozFinEq{margin:14px 0;padding:18px 20px 14px}
+.ozFinEqExtra{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;font-size:12px;color:#6b7590}
+.ozFinEqExtra span{display:inline-flex;align-items:center;gap:6px}
+.ozFinEqExtra b{color:#151d33;font-variant-numeric:tabular-nums}
+.ozFinPanels>.card{display:flex;flex-direction:column}
+.ozFinPanels>.card>.hintTxt{margin-top:auto;padding-top:8px}
+.ozFinEqFlow{display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding-bottom:4px}
+.ozFinEqStep{flex:1 1 0;min-width:132px;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid #e9ecf4;border-radius:12px;background:#fbfcfe;font-variant-numeric:tabular-nums}
+.ozFinEqStep small{font-size:12px;color:#5b6580;font-weight:600;white-space:nowrap}
+.ozFinEqStep b{font-size:clamp(15px,1.22vw,20px);color:#151d33;letter-spacing:-.3px;white-space:nowrap}
+.ozFinEqStep em{font-style:normal;font-size:11.5px;color:#8a93a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozFinEqStep.key{background:#f4f3ff;border-color:#d8d4fa}
+.ozFinEqStep.key b{color:#4b3fd6}
+.ozFinEqStep.total{background:linear-gradient(135deg,#f6f5ff,#eef8f3);border-color:#cfd6f5}
+.ozFinEqOp{flex:none;display:grid;place-items:center;width:20px;font-size:18px;font-weight:700;color:#9aa3ba}
+.ozFinEqBar{display:flex;height:12px;border-radius:8px;overflow:hidden;background:#eef1f7;margin-top:14px}
+.ozFinEqBar i{display:block;height:100%;min-width:2px;border-right:1px solid #fff}
+.ozFinEqBar i:last-child{border-right:0}
+.ozFinEqLegend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;font-size:12px;color:#4a5670}
+.ozFinEqLegend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.ozFinEqLegend i{width:9px;height:9px;border-radius:3px}
+.ozFinEqLegend b{color:#151d33;font-variant-numeric:tabular-nums}
+.ozFinEqLegend small{font-size:11.5px;color:#8a93a8}
+@media(max-width:1180px){
+ .ozFinKpis,.ozFinTodos{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ozFinFlowLegs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ozFinStages{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ozFinEqFlow{flex-wrap:wrap}
+ .ozFinEqOp{display:none}
+ .ozFinEqStep{flex:1 1 30%}
+}
+@media(max-width:700px){
+ .ozFinKpis,.ozFinTodos,.ozFinStages{grid-template-columns:1fr}
+ .ozFinFlowLegs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ozFinPanels .ozFinFee,.ozFinFeeHead{grid-template-columns:80px 1fr 50px 56px 88px;gap:6px;font-size:12px}
+}
+
+/* 第 110 轮追加：营销总览 · 全部店铺营销表现表 */
+.ozMvBoard{margin-bottom:12px}
+.ozMvBoard .between{align-items:flex-start;gap:12px}
+.ozMvBoardOps{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ozMvBoard .ozOvTbl td small{display:block;font-size:11.5px;color:#8a90a6;line-height:1.4}
+.ozMvBoard .ozOvTbl td .ozBar{margin:4px 0 2px}
+@media(max-width:900px){.ozMvBoard .between{flex-direction:column}.ozMvBoardOps{flex-wrap:wrap}}
+.ozMvPager{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:10px}
+.ozMvPager small{margin-right:auto;font-size:12px;color:#7a869c}
+.ozMvPager .ozMvOp:disabled{opacity:.45;cursor:not-allowed}
+
+/* 仓储与供货：三页工具条紧凑化（1280 窗口 / 900px 内容宽下 chips + 店铺 + 排序 + 搜索仍单行，避免换行后整段留白） */
+.ozSupWrap .ozOlBar{gap:6px;flex-wrap:nowrap}
+.ozSupWrap .ozOlChips{flex-wrap:nowrap;min-width:0;overflow:hidden}
+.ozSupWrap .ozOlChips button{padding:5px 8px;font-size:12px;line-height:17px;white-space:nowrap}
+.ozSupWrap .ozSortSel select{height:32px;padding:0 8px;font-size:12px}
+.ozSupWrap .ozOlTools{gap:6px;min-width:0}
+.ozSupWrap .ozOlTools input[data-ozq]{width:164px;height:32px;font-size:12px}
+@media(max-width:1120px){.ozSupWrap .ozOlBar{flex-wrap:wrap}.ozSupWrap .ozOlChips{flex-wrap:wrap}}
+
+/* —— 第 126 轮：Ozon 经营总览（多店多国多主体 BI 主看板）/ 经营分析 / 商品分析 / 流量分析 —— */
+.ozBiz>*{margin-bottom:14px}
+.ozBiz>*:last-child{margin-bottom:0}
+.ozBizRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+.ozBizRow--geo{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.ozBizRow>*{margin:0;min-width:0;display:flex;flex-direction:column}
+.ozBizRow>article>.between{flex:none}
+.ozBizRow>article>.hintTxt{margin-top:auto;padding-top:8px}
+.ozBizRow .adChartWrap{max-width:640px}
+.ozBizRow .adChart{min-height:0}
+@media(max-width:1000px){.ozBizRow,.ozBizRow--geo{grid-template-columns:1fr}}
+/* 表格 */
+.ozBiz .ozBizTbl td:first-child,.ozBiz .ozBizTbl td:last-child{min-width:0}
+.ozBiz .ozBizTbl td:first-child{min-width:150px}
+.ozBiz .ozBizTbl th,.ozBiz .ozBizTbl td{padding:9px 8px;vertical-align:middle;line-height:1.45}
+.ozBiz .ozBizTbl th{white-space:nowrap;font-size:12px;color:#65728b;font-weight:500}
+.ozBiz .ozBizTbl td{font-size:13px}
+.ozBiz .ozBizTbl td small{display:block;margin-top:3px;font-size:11.5px;color:#7b8399;white-space:nowrap}
+.ozBiz .ozBizTbl .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozBiz .ozBizTbl tfoot td{padding-top:10px;border-top:1px solid #e1e5f0;background:#fafbff;font-weight:600}
+.ozBiz .ozBizTbl tbody tr:hover td{background:#fafbff}
+.ozBiz .ozBizTbl .ozBar{margin:4px 0 0;min-width:70px}
+.ozBizTbl td .muted{color:#a3abbd}
+/* 结论条 */
+.ozBizSignal{margin-bottom:14px}
+.ozBizSignal b{color:#2f2a7a}
+.ozBizSignal .ozOvLink{margin-left:10px}
+.ozBizClear{margin-left:4px}
+.ozBizLinks{display:inline-flex;gap:10px;align-items:center;flex:none;white-space:nowrap}
+/* 主 KPI 卡 */
+.ozBizKpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ozBizKpi{--c:#005bff;position:relative;display:grid;gap:4px;align-content:start;padding:13px 15px 10px 17px;border:1px solid color-mix(in srgb,var(--c) 18%,#e6e9f2);border-radius:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 9%,#fff) 0%,#fff 55%);text-align:left;overflow:hidden;transition:border-color .15s,box-shadow .15s,transform .15s}
+.ozBizKpi:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--c);opacity:.85}
+.ozBizKpi:hover{border-color:color-mix(in srgb,var(--c) 42%,#e6e9f2);box-shadow:0 6px 18px color-mix(in srgb,var(--c) 16%,transparent);transform:translateY(-1px)}
+.ozBizKpi.chosen{border-color:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 22%,transparent)}
+.ozBizKpi.static{cursor:default}
+.ozBizKpi.static:hover{transform:none;box-shadow:none;border-color:color-mix(in srgb,var(--c) 18%,#e6e9f2)}
+.ozBizKpiHead{display:flex;align-items:center;gap:7px;min-width:0}
+.ozBizIco{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:8px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c)}
+.ozBizKpiHead small{font-size:12.5px;font-weight:600;color:#4c5670;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizD{margin-left:auto;flex:none;font-style:normal;font-size:11px;font-weight:600;line-height:18px;padding:0 6px;border-radius:99px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozBizD.up{color:#0b7a5e;background:#e3f6ef}
+.ozBizD.down{color:#b23c3c;background:#fdeaea}
+.ozBizD.flat{color:#6a7490;background:#eef0f6}
+.ozBizKpi>strong{font-size:23px;line-height:29px;letter-spacing:-.55px;color:var(--c);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizKpi:nth-child(1)>strong,.ozBizKpi:nth-child(4)>strong{color:#151d33}
+.ozBizKpiFoot{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;min-width:0}
+.ozBizKpiFoot small{font-size:11.5px;color:#7b8399;white-space:nowrap}
+.ozBizStatSub{display:block;font-size:11.5px;color:#7b8399;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizSpark{width:96px;height:26px;flex:none;max-width:46%}
+/* 次级 KPI 分组 */
+.ozBizGroups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:1720px){.ozBizGroups{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ozBizGroup{--c:#005bff;padding:12px 13px 13px;min-width:0}
+.ozBizGroupH{display:flex;align-items:center;gap:7px;margin:0 0 9px;font-size:13px;font-weight:700;color:#1a2339;white-space:nowrap}
+.ozBizGroupH small{margin-left:auto;font-weight:400;font-size:11px;color:#8a93a8;overflow:hidden;text-overflow:ellipsis}
+.ozBizMinis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ozBizMini{--c:#005bff;display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;width:100%;padding:8px 10px;border:1px solid #e8ebf3;border-radius:10px;background:#fafbfe;text-align:left;line-height:1.35;transition:border-color .12s,background .12s}
+button.ozBizMini{cursor:pointer}
+button.ozBizMini:hover{border-color:#9fbcf7;background:#f4f8ff}
+.ozBizMini.chosen{border-color:var(--c);background:color-mix(in srgb,var(--c) 6%,#fff)}
+.ozBizMini.isHot{border-color:#f3c9c3;background:#fff7f6}
+.ozBizMiniHead{display:flex;align-items:center;gap:5px;min-width:0;width:100%}
+.ozBizMiniHead small{font-size:11.5px;color:#5f6b84;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizMini .ozBizIco{width:20px;height:20px;flex-basis:20px;border-radius:7px}
+.ozBizMini>strong{font-size:18px;letter-spacing:-.3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ozBizMini>em{font-size:11px;font-style:normal;color:#8a90a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* 店铺小倍数图（柱 + 7 日均线） */
+.ozBizTrends{display:grid;gap:10px}
+.ozBizTrend>*{width:100%;max-width:100%}
+.ozBizTrend{display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px 12px;border:1px solid #e8ebf3;border-radius:10px;background:#fafbfe;text-align:left;transition:border-color .12s,background .12s}
+.ozBizTrend:hover{border-color:#9fbcf7;background:#f4f8ff}
+.ozBizTrend.chosen{border-color:#005bff;background:#f4f8ff}
+.ozBizTrendH{display:flex;align-items:center;gap:6px;min-width:0}
+.ozBizTrendH b{font-size:12.5px;color:#151d33;white-space:nowrap}
+.ozBizTrendH small{font-size:11px;color:#7b8399;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizChart{display:block;width:100%;height:88px;align-self:stretch}
+.ozBizTrendF{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.ozBizTrendF b{font-size:13px;font-variant-numeric:tabular-nums;color:#151d33}
+.ozBizTrendF small{font-size:11px;color:#8a93a8;font-variant-numeric:tabular-nums}
+/* 排名 / 状态灯 / 国家卡 */
+.ozBizRank{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;margin-right:6px;border-radius:7px;background:#f1f3f9;color:#5c6880;font-size:11.5px;font-weight:700;vertical-align:middle}
+.ozBizRank.top{background:#eef4ff;color:#005bff}
+.ozBizShopLink{display:inline-flex;align-items:center;padding:0;border:0;background:none;vertical-align:middle;text-align:left;color:#151d33}
+.ozBizShopLink:hover{color:#005bff;text-decoration:underline}
+.ozBizHealth{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;white-space:nowrap}
+.ozBizHealth i{width:7px;height:7px;border-radius:50%;background:#12a05c;box-shadow:0 0 0 3px rgba(18,160,92,.15)}
+.ozBizHealth.warn{color:#a96500}.ozBizHealth.warn i{background:#e0992c;box-shadow:0 0 0 3px rgba(224,153,44,.18)}
+.ozBizHealth.bad{color:#c2372b}.ozBizHealth.bad i{background:#d0453a;box-shadow:0 0 0 3px rgba(208,69,58,.16)}
+.ozBizCountries{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.ozBizCountry{padding:12px 14px;border:1px solid #e8ebf3;border-radius:12px;background:#fafbfe;min-width:0}
+.ozBizCountry.chosen{border-color:#0e9384;background:#f3fbf8}
+.ozBizCountryH{display:flex;align-items:center;gap:7px;width:100%;padding:0;border:0;background:none;text-align:left;min-width:0}
+.ozBizCountryH b{font-size:13.5px;color:#151d33;white-space:nowrap}
+.ozBizCountryH small{font-size:11.5px;color:#7b8399;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizCountryH svg{margin-left:auto;flex:none;color:#9aa3ba}
+.ozBizCountryH:hover b{color:#0e9384}
+.ozBizFlag{display:inline-grid;place-items:center;flex:none;width:26px;height:20px;border-radius:5px;background:#e6f4f1;color:#0e7a6c;font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.3px;vertical-align:middle;margin-right:6px}
+.ozBizCountryH .ozBizFlag{margin-right:0}
+.ozBizCountryVal{display:flex;align-items:center;gap:8px;margin-top:9px}
+.ozBizCountryVal strong{font-size:21px;letter-spacing:-.4px;color:#151d33;font-variant-numeric:tabular-nums}
+.ozBizCountryBar{height:5px;border-radius:99px;background:#e9edf5;overflow:hidden;margin:7px 0 9px}
+.ozBizCountryBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#39b39f,#0e9384)}
+.ozBizCountryMeta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 10px;margin:0}
+.ozBizCountryMeta div{min-width:0}
+.ozBizCountryMeta dt{font-size:11px;color:#8a93a8;line-height:1.3}
+.ozBizCountryMeta dd{margin:1px 0 0;font-size:12.5px;font-weight:600;color:#1a2339;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 值得关注 */
+.ozBizAlerts .ozBizAlertList{display:grid;grid-template-columns:1fr;gap:8px}
+.ozBizAlert{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid #e8ebf3;border-radius:10px;background:#fbfcfe;min-width:0}
+.ozBizAlert>div{flex:1;min-width:0}
+.ozBizAlert b{display:block;font-size:12.5px;color:#1a2339;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizAlert small{display:block;font-size:11.5px;color:#7b8399;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizAlertIco{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:8px;background:#e6efff;color:#0b57d0}
+.ozBizAlert.bad{border-color:#f3c9c3;background:#fff7f6}
+.ozBizAlert.bad .ozBizAlertIco{background:#fdeaea;color:#c2372b}
+.ozBizAlert.warn .ozBizAlertIco{background:#fff4e0;color:#a96500}
+.ozBizAlert.ok{border-color:#c9ead9;background:#f5fcf8}
+.ozBizAlert.ok .ozBizAlertIco{background:#e6f6ee;color:#17864a}
+.ozBizAlertOp{flex:none;height:28px;padding:0 10px;border:1px solid #dfe3ee;border-radius:8px;background:#fff;font-size:12px;font-weight:600;color:#005bff;white-space:nowrap}
+.ozBizAlertOp:hover{border-color:#005bff;background:#f2f7ff}
+/* 经营分析：增量拆解 / 利润瀑布 / 帕累托 */
+.ozBizContribGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ozBizContribGrid>div{min-width:0}
+.ozBizContribGrid h4{display:flex;align-items:baseline;gap:6px;margin:0 0 8px;font-size:12.5px;color:#1a2339}
+.ozBizContribGrid h4 small{font-weight:400;color:#8a93a8}
+.ozBizContrib{display:flex;flex-direction:column;gap:7px}
+.ozBizContribRow{display:grid;grid-template-columns:minmax(56px,84px) minmax(40px,1fr) auto 44px;align-items:center;gap:7px;font-size:12px}
+.ozBizContribLb{color:#4a5670;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizContribTrack{height:8px;border-radius:99px;background:#eef1f7;overflow:hidden}
+.ozBizContribTrack i{display:block;height:100%;border-radius:99px}
+.ozBizContribTrack i.up{background:linear-gradient(90deg,#5fcf9f,#12a05c)}
+.ozBizContribTrack i.down{background:linear-gradient(90deg,#f0958a,#d0453a)}
+.ozBizContribRow b{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.ozBizContribRow b.up,.ozBizTbl b.up{color:#0b7a5e}
+.ozBizContribRow b.down,.ozBizTbl b.down{color:#b23c3c}
+.ozBizContribRow small{font-size:11px;color:#8a93a8;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ozBizOp{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:6px;background:#eef0f7;color:#5b6180;font-weight:700;font-size:12px}
+.ozBizChips{gap:6px;margin-bottom:10px}
+.ozBizChips button{padding:5px 10px;font-size:12px}
+.ozBizSparkCell .ozBizSpark{width:84px;height:24px;max-width:none}
+.ozBizRankUp{font-style:normal;font-size:11px;color:#0b7a5e;font-weight:600;white-space:nowrap}
+.ozBizRankDown{font-style:normal;font-size:11px;color:#b23c3c;font-weight:600;white-space:nowrap}
+.ozBizRankFlat{font-style:normal;font-size:11px;color:#9aa3ba}
+.ozBiz .ozFinFlowEq{margin:10px 0 10px}
+.ozBizSplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:center}
+.ozBizSplit>div{min-width:0}
+@media(max-width:1050px){.ozBizSplit{grid-template-columns:1fr}}
+.ozWf{display:block;width:100%;height:auto}
+.ozWfV{font-size:11px;fill:#2a3350;font-weight:600}
+.ozWfL{font-size:11px;fill:#55607c}
+.ozWfA{font-size:10.5px;fill:#8a90a6}
+.ozWfNote{font-size:10.5px;fill:#9aa3ba}
+.ozBizPareto{display:block;width:100%;height:auto;margin:4px 0 2px}
+.ozBizLegDot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+/* 商品分析：价格指数分布双条 / 商品体检 */
+.ozIdxDist{display:flex;flex-direction:column;gap:13px;margin:8px 0 6px}
+.ozIdxDistRow{display:grid;grid-template-columns:118px minmax(0,1fr) 148px;gap:12px;align-items:center}
+.ozIdxDistLb b{display:block;font-size:12.5px;color:#1a2339;white-space:nowrap}
+.ozIdxDistLb small{display:block;margin-top:2px;font-size:11px;color:#7b8399;white-space:nowrap}
+.ozIdxDistBars{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ozIdxBar{position:relative;display:block;height:15px;border-radius:99px;background:#f1f3f9;overflow:hidden}
+.ozIdxBar i{display:block;height:100%;border-radius:99px;background:#c3cbe0}
+.ozIdxBar.amt i{background:var(--c)}
+.ozIdxBar small{position:absolute;left:8px;top:0;line-height:15px;font-size:10px;color:#56617c}
+.ozIdxDistVal{text-align:right;min-width:0}
+.ozIdxDistVal b{display:block;font-size:12.5px;color:#1a2339;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozIdxDistVal small{display:block;margin-top:2px;font-size:11px;color:#7b8399;white-space:nowrap}
+.ozBizDx{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+.ozBizDx h4{display:flex;align-items:baseline;gap:8px;margin:4px 0 0;font-size:12.5px;color:#1a2339}
+.ozBizDx h4 small{font-weight:400;font-size:11px;color:#8a93a8}
+.ozBizDxRow{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e8ebf3;border-radius:10px;background:#fbfcfe;min-width:0}
+.ozBizDxMain,.ozBizDxRow>div{flex:1;min-width:0}
+.ozBizDxMain b,.ozBizDxRow>div b{display:block;font-size:12.5px;color:#1a2339;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizDxMain small,.ozBizDxRow>div small{display:block;margin-top:2px;font-size:11px;color:#7b8399;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozBizDxAmt{flex:none;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozBizDxNo{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:7px;background:#eef1f8;color:#5c6880;font-style:normal;font-size:11.5px;font-weight:700}
+.ozBizDxNo.bad{background:#fdeaea;color:#c2372b}
+.ozBizDxEmpty{display:flex;align-items:center;gap:6px;font-size:12px;color:#0b7a5e;padding:4px 2px}
+@media(max-width:1180px){.ozBizKpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.ozBizContribGrid{grid-template-columns:1fr}}
+@media(max-width:900px){.ozBizGroups{grid-template-columns:1fr}}
+@media(max-width:720px){.ozBizKpis{grid-template-columns:1fr}.ozBizTrends{grid-template-columns:1fr!important}.ozIdxDistRow{grid-template-columns:1fr;gap:6px}.ozIdxDistVal{text-align:left}}
+/* 第 127 轮：商品明细建议列 / 体检双列 / 流量漏斗脚注 */
+.ozBizTbl td .ozBizAdvice{white-space:normal;max-width:120px;min-width:88px;font-size:11.5px;color:#5f6b84;line-height:1.45}
+.ozBizDx--2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:1000px){.ozBizDx--2{grid-template-columns:1fr}}
+.ozBizFnFoot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #edf0f6}
+.ozBizFnFoot small{display:block;font-size:11px;color:#8a93a8}
+.ozBizFnFoot b{display:block;margin-top:2px;font-size:15px;color:#151d33;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozBizRow--wide{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+@media(max-width:1000px){.ozBizRow--wide{grid-template-columns:1fr}}
+@media(max-width:1320px){.ozBiz .ozBizTbl th,.ozBiz .ozBizTbl td{padding:8px 6px}}
+.ozBiz .ozBizTbl .ozIdxCell .ozBar{min-width:44px}
+.ozBizSplit .ozBizTbl td:first-child{min-width:92px!important}
+.ozBizSplit .ozBizTbl th,.ozBizSplit .ozBizTbl td{padding:8px 6px}
+@media(max-width:1320px){.ozBiz .ozBizTbl td:first-child small{white-space:normal}}
+@media(max-width:1320px){.ozBizTbl--detail td small{white-space:normal}.ozBizTbl--detail td .ozBizAdvice{min-width:72px;max-width:110px}}
+@media(max-width:1320px){.ozBiz .ozBizTbl--detail th,.ozBiz .ozBizTbl--detail td{padding:8px 5px}}
+
+/* —— AI 自动化（ozAuto*）：版式对齐 Ozon 营销 2.0（ozM2*）与 Shopee 自动化精细度 —— */
+.ozAutoPage .dxPills button b{font-variant-numeric:tabular-nums}
+.ozAutoPage .dxPills button.warn b{color:#d24343}
+.ozAutoPage .dxPills button.on{color:#352c9e}
+.ozAutoPage .dxPills button i.dot{width:6px;height:6px;border-radius:50%;background:#c2c8d8;display:inline-block}
+.ozAutoPage .dxPills button.on i.dot{background:#4b3fd6}
+.ozAutoStat .ozM2Stat{padding-bottom:11px}
+.ozAutoStat .ozM2Stat>b{font-size:23px}
+.ozAutoStat .ozM2StatSub{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:30px;line-height:1.4}
+.ozAutoStat .ozM2StatTop small{color:#5c6880}
+.ozAutoSec{margin-bottom:14px}
+.ozAutoSec .autoSecHead{margin-bottom:10px}
+.ozAutoPage .autoBi{margin-bottom:14px}
+.ozAutoPage .ozAlert{margin-bottom:12px}
+/* 规则 / 执行卡片 */
+.ozAutoRuleCard{padding:12px 14px 11px;gap:8px}
+.ozAutoRuleCard:hover{border-color:#cfd4e4;box-shadow:0 6px 20px rgba(26,35,57,.06)}
+.ozAutoRuleCard .ozM2CardTitle h3{max-width:320px}
+.ozAutoRuleCard .ozM2Rule{gap:6px}
+.ozAutoChain{display:flex;align-items:center;flex-wrap:wrap;gap:4px 2px}
+.ozAutoChain .autoChip{margin:0 2px 0 0;background:#f4f2ff;color:#3a2fb8;font-weight:600}
+.ozAutoChain .autoChip i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:#4b3fd6;color:#fff;font-size:10px;margin-right:4px;font-weight:700}
+.ozAutoChain .autoArrow{color:#a3abc0;font-size:11px;margin:0 2px}
+.ozAutoRuleFoot{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:#7a869c;padding-top:8px;border-top:1px dashed #e8ebf3}
+.ozAutoRuleFoot .ozAutoScopeTxt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px}
+.ozAutoRuleFoot .ozM2OpsRow{margin-left:auto;gap:2px}
+.ozM2OpPri{height:28px;padding:0 12px;border:0;border-radius:8px;background:#4b3fd6;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
+.ozM2OpPri:hover{background:#3b30bd}
+.ozAutoRunCard{padding:12px 14px 11px;gap:7px}
+.ozAutoRunCard .ozM2CardTitle{flex-wrap:wrap;gap:6px}
+.ozAutoRunCard .ozM2CardTitle h3{max-width:340px}
+.ozAutoRunCard .ozM2CardTitle code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#5c6880;background:#f4f6fb;padding:1px 6px;border-radius:5px}
+.ozAutoRunStats{font-size:12.5px;color:#5c6880}
+.ozAutoRunStats .autoBrief b{color:#1a2339}
+/* 提醒中心 */
+.ozAutoNoticeCard{padding:6px 16px}
+.ozAutoNoticeCard .autoNotice:hover{background:#fafbff}
+.ozAutoNoticeCard .autoNoticeBody,.ozAutoNoticeCard .ozAutoNoticeBody{flex:1;min-width:0}
+.ozAutoNoticeCard .autoNotice .tx{white-space:normal}
+.ozAutoNoticeCard .ozM2OpsRow{gap:2px;align-items:center;flex:none}
+.ozAutoNoticeCard .autoNotice .dot{cursor:default}
+/* 规则 / 执行弹窗 */
+.ozAwSecT{margin:12px 0 6px;font-size:12.5px;color:#44506a}
+.ozAwChainView{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;margin-bottom:8px}
+/* 新建 / 编辑向导 */
+.ozAwTrigGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:56vh;overflow:auto;padding:2px}
+@media(max-width:900px){.ozAwTrigGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.ozAwTrigGrid{grid-template-columns:1fr}}
+.ozAwTrigGrid .autoTrigCard{padding:10px 12px;gap:2px;border-radius:10px}
+.ozAwTrigGrid .autoTrigCard b{font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ozAwTrigGrid .autoTrigCard span{font-size:11.5px;color:#5b6478;line-height:1.45}
+.ozAwTrigGrid .autoTrigCard small{font-size:10.5px;color:#8a93a8;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ozAwPickTick{font-style:normal;flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#4b3fd6;color:#fff;font-size:10px}
+.ozAwForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.ozAwForm .ozAwField.full{grid-column:1 / -1}
+.ozAwField{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;color:#4a5670}
+.ozAwFieldTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ozAwFieldTop b{font-size:12.5px;color:#1a2339;font-weight:600}
+.ozAwFieldTop em{font-style:normal;font-size:11px;color:#8a93a8}
+.ozAwFieldActs{display:inline-flex;align-items:center;gap:10px}
+.ozAwField input[type=text],.ozAwField input[type=number]{height:36px;padding:0 10px;border:1px solid #dfe3ee;border-radius:9px;background:#fbfcff;font-size:13px;color:#1a2339;width:100%;min-width:0}
+.ozAwField input:focus{outline:0;border-color:#4b3fd6;background:#fff;box-shadow:0 0 0 2px rgba(75,63,214,.10)}
+.ozAwField>small{font-size:11px;color:#8a93a8;line-height:1.45}
+.ozAwInputUnit{display:flex;align-items:center;border:1px solid #dfe3ee;border-radius:9px;background:#fbfcff;overflow:hidden}
+.ozAwInputUnit input{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;flex:1}
+.ozAwInputUnit i{flex:none;font-style:normal;padding:0 10px;font-size:12px;color:#7a869c;border-left:1px solid #edf0f6;height:20px;display:flex;align-items:center;min-width:34px;justify-content:center}
+.ozAwShopPick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:160px;overflow:auto;padding:2px}
+@media(max-width:640px){.ozAwShopPick{grid-template-columns:1fr}}
+dialog .fGrid .ozAwShopPick label.autoShopItem{padding:7px 9px}
+/* 动作编排：左动作库 + 右动作链 */
+.ozAwActWrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(250px,0.9fr);gap:12px;align-items:start}
+@media(max-width:980px){.ozAwActWrap{grid-template-columns:1fr}}
+.ozAwActLib,.ozAwActChain{border:1px solid #e6e9f2;border-radius:11px;background:#fbfcff;padding:9px 10px 10px;min-width:0}
+.ozAwActChain{background:#f8f7ff;border-color:#e1ddfa}
+.ozAwActHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:7px}
+.ozAwActHead b{font-size:12.5px;color:#1a2339}
+.ozAwActHead b em{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#4b3fd6;color:#fff;font-size:11px;margin-left:4px}
+.ozAwActHead small{font-size:11px;color:#8a93a8}
+.ozAwActGrid{display:flex;flex-direction:column;gap:5px;max-height:44vh;overflow:auto;padding-right:2px}
+.ozAwActCard{display:flex;flex-direction:column;gap:2px;align-items:stretch;text-align:left;padding:8px 10px;border:1px solid #e3e7f1;border-radius:9px;background:#fff;cursor:pointer;transition:border-color .12s,background .12s}
+.ozAwActCard:hover:not(:disabled){border-color:#b8aef5;background:#faf9ff}
+.ozAwActCard.on{border-color:#8d7ff0;background:#f1efff;box-shadow:0 0 0 2px rgba(141,127,240,.14)}
+.ozAwActCard.off,.ozAwActCard:disabled{opacity:.56;cursor:not-allowed;background:#f6f7fb}
+.ozAwActTop{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ozAwActTop b{font-size:12.5px;color:#1a2339;font-weight:600}
+.ozAwActCard>small{font-size:11px;color:#5c6880;line-height:1.45}
+.ozAwActCard>em{font-style:normal;font-size:10.5px;color:#8a93a8;line-height:1.4}
+.ozAwActCard>em.rare{color:#b0782a}
+.ozAwTag{flex:none;font-style:normal;font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:6px;background:#eef0f7;color:#7a869c;white-space:nowrap}
+.ozAwTag.on{background:#4b3fd6;color:#fff}
+.ozAwTag.off{background:#eceef4;color:#9aa3b5}
+.ozAwChainItem{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid #e3e0fa;border-radius:9px;background:#fff;margin-bottom:5px}
+.ozAwChainItem>div{flex:1;min-width:0}
+.ozAwChainItem b{display:block;font-size:12.5px;color:#1a2339;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozAwChainItem small{display:block;font-size:10.5px;color:#8a93a8;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozAwStepNo{flex:none;font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#4b3fd6;color:#fff;font-size:11px;font-weight:700}
+.ozAwOrd{flex:none;display:inline-flex;align-items:center;gap:2px}
+.ozAwOrd button{width:23px;height:23px;padding:0;border:1px solid #e6e9f2;border-radius:6px;background:#fff;font-size:11px;color:#5c6880;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.ozAwOrd button:hover:not(:disabled){border-color:#4b3fd6;color:#4b3fd6}
+.ozAwOrd button.danger:hover:not(:disabled){border-color:#d24343;color:#d24343;background:#fdeeee}
+.ozAwOrd button:disabled{opacity:.35;cursor:not-allowed}
+.ozAwChainItem.hasParam{align-items:flex-start}
+.ozAwChainItem.hasParam .ozAwStepNo{margin-top:2px}
+.ozAwChainItem.hasParam .ozAwOrd{margin-top:1px}
+.ozAwParam{display:flex;align-items:center;gap:6px;margin-top:5px;flex-wrap:wrap;font-size:11px;color:#5c6880;line-height:1.2}
+.ozAwParam>span:first-child{flex:none;color:#3a4359;font-weight:600}
+.ozAwParamIn{display:inline-flex;align-items:center;border:1px solid #cfc9f2;border-radius:7px;background:#fff;overflow:hidden;height:24px}
+.ozAwParamIn input{width:52px!important;height:22px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:0 2px 0 7px!important;font-size:11.5px!important;text-align:right;font-weight:600;color:#1a2339}
+.ozAwParamIn i{flex:none;font-style:normal;font-size:10.5px;color:#7a869c;padding:0 6px;border-left:1px solid #edf0f6;height:16px;display:flex;align-items:center;white-space:nowrap}
+.ozAwParam>em{font-style:normal;font-size:10.5px;color:#8a93a8}
+.ozAwChainEmpty{padding:22px 10px;border:1px dashed #cfc9f2;border-radius:9px;text-align:center;font-size:12px;color:#8a93a8;background:#fff}
+.ozAwActChain .hintTxt{margin:6px 0 0;font-size:11px;color:#8a93a8;line-height:1.5}
+/* 模式卡：禁用态 */
+.autoModeCard.off{opacity:.62;background:#f6f7fb;cursor:not-allowed}
+.autoModeCard.off:has(input:checked){border-color:#dfe3ee;background:#f6f7fb}
+.ozAwModeTip{display:block;font-style:normal;font-size:11px;color:#b45309;line-height:1.45;margin-top:3px}
+.autoPage .autoTrigCard:hover{text-decoration:none}
+@media(max-width:1320px){.ozBiz .ozBizTbl--detail td:first-child{min-width:130px}.ozBizTbl--detail td .ozBizAdvice{min-width:64px}}
+
+/* —— 第 133 轮 · Ozon AI 自动化界面重做：对齐经营概览 BI 视觉（hero KPI / 图标分组卡 / 表格化流水 / Ozon 蓝主色） —— */
+.ozAutoPage .dxPills{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:5px;margin-bottom:12px;background:#fff;border:1px solid #e6e9f2;border-radius:12px}
+.ozAutoPage .dxPills button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#5c6880;font-size:12.5px;font-weight:600;cursor:pointer;line-height:1}
+.ozAutoPage .dxPills button:hover{background:#f2f6ff;color:#0b46b0}
+.ozAutoPage .dxPills button.on{background:#005bff;color:#fff;box-shadow:0 4px 10px rgba(0,91,255,.22)}
+.ozAutoPage .dxPills button.on b{color:#fff}
+.ozAutoPage .dxPills button i.dot{background:#c2c8d8}
+.ozAutoPage .dxPills button.on i.dot{background:#fff;opacity:.9}
+.ozAutoPage .dxPills button.warn b{color:#d24343}
+.ozAutoPage .dxPills button.on.warn b{color:#fff}
+.ozAutoPage .ozM2Toolbar .ozM2Sel.on{border-color:#005bff;background:#f2f7ff;box-shadow:0 0 0 2px rgba(0,91,255,.10)}
+.ozAutoPage .ozM2Toolbar .ozM2Sel.on>span,.ozAutoPage .ozM2Toolbar .ozM2Sel.on>i{color:#005bff}
+.ozAutoPage .ozM2Toolbar .ozM2Sel.on select{color:#0b46b0}
+.ozAutoPage .ozM2Toolbar input.q:focus{border-color:#005bff;box-shadow:0 0 0 2px rgba(0,91,255,.10)}
+.ozAutoPage .ozM2Clear:hover{border-color:#005bff;color:#005bff}
+.ozAutoPage .ozM2Op:hover{background:#eef4ff;color:#005bff}
+.ozAutoPage .ozM2Pg:hover:not(:disabled){border-color:#005bff;color:#005bff}
+/* 统计卡 = 经营概览 hero KPI 同款：强调色左边条 + 渐变底 + 图标徽标 + 着色数值 */
+.ozAutoKpis{grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px}
+.ozAutoKpis .ozBizKpi{padding:12px 14px 10px 16px;gap:3px}
+.ozAutoKpis .ozBizKpi.static:hover{transform:none;box-shadow:none;border-color:color-mix(in srgb,var(--c) 18%,#e6e9f2)}
+.ozAutoKpis .ozBizKpi>strong{font-size:23px;line-height:29px;color:#151d33}
+.ozAutoKpis .ozBizKpi:nth-child(1)>strong,.ozAutoKpis .ozBizKpi:nth-child(4)>strong{color:#151d33}
+.ozAutoKpis .ozBizKpi>strong{color:var(--c)}
+.ozAutoKpis .ozBizKpiHead small{font-size:12.5px;font-weight:600;color:#4c5670}
+.ozAutoKpiSub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11.5px;line-height:1.45;color:#7b8399;min-height:33px}
+/* hero KPI 可点卡 */
+.ozAutoHero{grid-template-rows:auto auto 1fr}
+button.ozAutoHero{cursor:pointer}
+button.ozAutoHero:hover{transform:translateY(-1px);box-shadow:0 6px 18px color-mix(in srgb,var(--c) 16%,transparent)}
+.ozAutoHero .ozBizKpiFoot{min-height:26px;gap:10px}
+.ozAutoHero .ozBizKpiFoot>small{flex:1;min-width:0;text-align:right;white-space:normal;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11.5px;color:#7b8399}
+.ozAutoHero .ozBizKpiFoot .ozBizSpark{width:92px;height:24px;flex:none}
+.ozAutoSigLinks{display:flex;gap:12px;margin-left:auto;flex:none}
+.ozAutoSigLinks .text{color:#005bff;font-weight:600}
+/* 每日巡检条（白卡一行） */
+.ozAutoTick{display:flex;align-items:center;gap:9px;padding:9px 14px;margin-bottom:12px;border:1px solid #e6e9f2;border-radius:12px;background:#fff;font-size:12px;color:#5c6880;line-height:1.5}
+.ozAutoTick>svg{flex:none;color:#005bff}
+.ozAutoTick b{color:#1a2339}
+.ozAutoTickOps{display:flex;gap:6px;margin-left:auto;flex:none}
+.ozAutoBtn{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:1px solid #d5dcec;border-radius:8px;background:#fff;color:#2c3a57;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
+.ozAutoBtn:hover{border-color:#005bff;color:#005bff}
+.ozAutoBtn.pri{background:#005bff;border-color:#005bff;color:#fff}
+.ozAutoBtn.pri:hover{background:#0049d1;color:#fff}
+/* 两栏同行 + 面板标题 */
+.ozAutoRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch;margin-bottom:14px}
+.ozAutoPanel{display:flex;flex-direction:column;gap:12px;min-width:0;padding:13px 16px 14px;--c:#005bff}
+.ozAutoPanelH{display:flex;align-items:center;gap:7px;min-width:0}
+.ozAutoPanelH>.ozAdH{--c:#005bff}
+.ozAutoPanelH>b{font-size:13.5px;font-weight:700;color:#1a2339;white-space:nowrap}
+.ozAutoPanelH>small{font-size:11.5px;color:#8a93a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ozAutoPanelR{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-left:auto;flex:none;font-size:11.5px;color:#7b8399}
+.ozAutoPanelR>span{display:inline-flex;align-items:center;gap:4px}
+.ozAutoPanelR i{display:inline-block;width:8px;height:8px;border-radius:2px}
+.ozAutoPanelR u{display:inline-block;width:8px;height:8px;border-radius:2px;background:#005bff;text-decoration:none}
+.ozAutoBarKey{gap:4px}
+.ozAutoBarKey i{background:#bcd2ff;margin-left:5px}
+.ozAutoChartSvg{width:100%;height:auto;display:block}
+.ozAutoDonutWrap{display:flex;align-items:center;gap:16px;flex:1;min-height:0;padding:4px 0}
+.ozAutoDonutSvg{width:150px;height:150px;flex:none}
+.ozAutoDleg{display:flex;flex-direction:column;gap:9px;flex:1;min-width:0;font-size:12.5px;color:#44506a}
+.ozAutoDleg>div{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.ozAutoDleg i{width:9px;height:9px;border-radius:3px;flex:none}
+.ozAutoDleg span{overflow:hidden;text-overflow:ellipsis}
+.ozAutoDleg b{margin-left:auto;color:#151d33;font-variant-numeric:tabular-nums}
+.ozAutoDleg small{width:36px;text-align:right;font-size:11.5px;color:#8a93a8;font-variant-numeric:tabular-nums}
+.ozAutoPage .autoHBars{gap:11px}
+.ozAutoPage .autoHBar{grid-template-columns:110px minmax(0,1fr) 54px;gap:8px}
+.ozAutoPage .autoHBTrack{height:10px;border-radius:5px;background:#eef3fc}
+.ozAutoPage .autoHBTrack i{border-radius:5px;background:#bcd2ff}
+.ozAutoPage .autoHBTrack u{border-radius:5px;background:#005bff;opacity:1}
+.ozAutoPage .autoHBTrack i.warn{background:#f2b45f}
+/* 区块标题（section card 内） */
+.ozAutoSec{padding:13px 16px 14px;margin-bottom:14px}
+.ozAutoRow>.ozAutoSec{margin-bottom:0}
+.ozAutoSecH{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:11px}
+.ozAutoSecH>.ozAdH{--c:#005bff}
+.ozAutoSecH h3{margin:0;font-size:13.5px;font-weight:700;color:#1a2339;white-space:nowrap}
+.ozAutoSecH small{font-size:11.5px;color:#8a93a8;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ozAutoSecH>.text,.ozAutoSecH>.ozAutoPendOps{margin-left:auto;flex:none;font-size:12px;color:#005bff;font-weight:600}
+/* 规则卡（重做：白底细边 + Ozon 蓝动作链 + 单一主按钮） */
+.ozAutoRuleList{display:flex;flex-direction:column;gap:9px}
+.ozAutoRuleCard{display:flex;flex-direction:column;gap:7px;padding:11px 14px 10px;border:1px solid #e6e9f2;border-radius:12px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.ozAutoRuleCard:hover{border-color:#b9cdf7;box-shadow:0 6px 18px rgba(0,91,255,.07)}
+.ozAutoRuleHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ozAutoRuleTitle{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;flex:1}
+.ozAutoRuleTitle h3{margin:0;font-size:14px;font-weight:700;color:#151d33;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}
+.ozAutoRuleTitle code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#7a869c;background:#f4f6fb;padding:1px 6px;border-radius:5px;white-space:nowrap}
+.ozAutoRuleTitle .autoTrigTag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:7px;background:#eef4ff;color:#0b46b0;font-size:11.5px;font-weight:600;white-space:nowrap}
+.ozAutoRuleOps{display:flex;align-items:center;gap:2px;flex-wrap:wrap;justify-content:flex-end;flex:none}
+.ozAutoRunBtn{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:0;border-radius:8px;background:#005bff;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
+.ozAutoRunBtn svg{width:13px;height:13px}
+.ozAutoRunBtn:hover{background:#0049d1}
+.ozAutoRuleCond{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:#5c6880}
+.ozAutoRuleCond b{font-weight:600;color:#33405c}
+.ozAutoRuleCond>span{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;background:#f4f6fb;color:#44506a}
+.ozAutoChain{display:flex;align-items:center;flex-wrap:wrap;gap:4px 2px}
+.ozAutoPage .autoChip{display:inline-flex;align-items:center;gap:4px;height:24px;margin:0;padding:0 8px 0 3px;border-radius:7px;background:#eef4ff;color:#0b46b0;font-size:12px;font-weight:600;line-height:1}
+.ozAutoPage .autoChip>i{font-style:normal;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:6px;background:#005bff;color:#fff;font-size:10.5px;font-weight:700;margin:0}
+.ozAutoPage .autoChip.more{padding:0 7px;background:#f1f4fa;color:#5c6880}
+.ozAutoPage .autoArrow{color:#a3abc0;font-size:11px;font-style:normal;margin:0 2px}
+.ozAutoRuleFoot{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding-top:7px;border-top:1px dashed #e8ebf3;font-size:11.5px;color:#8a93a8}
+.ozAutoRuleFoot .ozAutoScopeTxt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:380px}
+.ozAutoRuleFoot .ozAutoLast{margin-left:auto;white-space:nowrap}
+/* 执行中心 & 待确认：表格化 */
+.ozAutoTblCard{padding:0;overflow:hidden;margin-bottom:12px}
+.ozAutoTblWrap{overflow-x:auto}
+.ozAutoTbl,.ozAutoPendTbl{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12.5px;white-space:normal}
+.ozAutoTbl th,.ozAutoPendTbl th{padding:9px 12px;text-align:left;font-size:11.5px;font-weight:600;color:#7a869c;background:#f8f9fd;border-bottom:1px solid #e6e9f2;white-space:nowrap}
+.ozAutoTbl td,.ozAutoPendTbl td{padding:10px 12px;border-bottom:1px solid #f0f2f7;vertical-align:middle;overflow:hidden;min-width:0}
+.ozAutoTbl tbody tr:last-child td,.ozAutoPendTbl tbody tr:last-child td{border-bottom:0}
+.ozAutoTbl tbody tr:hover td{background:#fbfcff}
+.ozAutoTbl th.num,.ozAutoTbl td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ozAutoTbl td.num b{color:#151d33}
+.ozAutoMono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#151d33;white-space:nowrap}
+.ozAutoCellSub{display:block;margin-top:2px;font-size:11.5px;color:#8a93a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozAutoCellBadges{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.ozAutoCellChain{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
+.ozAutoCellChain .autoChip{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;background:#eef4ff;color:#0b46b0;font-size:11.5px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ozAutoCellChain .autoChip.more{padding:0 6px;background:#f1f4fa;color:#5c6880}
+.ozAutoBriefCell{font-size:12px;color:#5c6880}
+.ozAutoBriefCell b{color:#151d33}
+.ozAutoRowOps{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.ozAutoRowOps .ozM2Op{height:24px;padding:0 6px;font-size:11.5px;color:#1f5fd6}
+.ozAutoRowOps .ozM2Op:hover{background:#eef4ff;color:#005bff}
+.ozAutoMiniTag{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;background:#f1f3f9;color:#6b7488;font-size:11px;font-weight:600;white-space:nowrap}
+.ozAutoMiniTag.warn{background:#fff4e2;color:#b97414}
+.ozAutoTblCard .ozM2Pager{padding:0 14px 12px}
+/* 待人工确认 */
+.ozAutoPend{display:flex;flex-direction:column;gap:0;padding:12px 14px 4px;margin-bottom:12px}
+.ozAutoPend .ozAutoSecH{margin-bottom:4px}
+.ozAutoPend .ozAutoSecH h3{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.ozAutoPend .ozAutoSecH small{flex:1}
+.ozAutoPendOps{display:flex;align-items:center;gap:6px}
+.ozAutoPendTbl td{vertical-align:top;padding:9px 10px}
+.ozAutoPendTbl th{padding:8px 10px}
+.ozAutoShopCell{display:block;font-weight:600;color:#1a2339;font-size:12.5px;line-height:1.45;white-space:normal}
+.ozAutoTarget{display:block;font-weight:600;color:#1a2339;line-height:1.45;white-space:normal}
+.ozAutoClamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:11.5px;line-height:1.45;color:#7a869c}
+.ozAutoAct{display:block;font-weight:600;color:#1a2339;line-height:1.45}
+.ozAutoPendTbl td small{display:block;margin-top:2px;font-size:11px;line-height:1.45;color:#8a93a8;overflow-wrap:anywhere}
+.ozAutoImpact{display:block;font-size:12px;line-height:1.5;color:#33405c}
+/* 蓝色提示条（替代 ozAlert） */
+.ozAutoNoticeBar{display:flex;align-items:flex-start;gap:9px;padding:9px 12px;margin-bottom:12px;border:1px solid #dbe6fb;border-radius:10px;background:#f5f9ff;font-size:12px;line-height:1.55;color:#3d4f70}
+.ozAutoNoticeBar>svg{flex:none;margin-top:2px;color:#005bff}
+.ozAutoNoticeBar b{color:#17335f}
+.ozAutoNoticeBar .text{color:#005bff;font-weight:600;margin-left:6px}
+/* 提醒中心 */
+.ozAutoNoticeCard{padding:2px 14px}
+.ozAutoPage .autoNoticeCard .autoNotice,.ozAutoPage .ozAutoNoticeCard .autoNotice{display:flex;align-items:flex-start;gap:9px;padding:10px 2px;border-bottom:1px solid #f0f2f7;cursor:pointer}
+.ozAutoPage .ozAutoNoticeCard .autoNotice:last-child{border-bottom:0}
+.ozAutoPage .ozAutoNoticeCard .autoNotice:hover{background:#f8fbff}
+.ozAutoPage .ozAutoNoticeCard .autoNotice .dot{width:7px;height:7px;margin-top:6px;background:#005bff;flex:none}
+.ozAutoPage .ozAutoNoticeCard .autoNotice.read .dot{background:#cfd6e4}
+.ozAutoNoticeBody{flex:1;min-width:0}
+.ozAutoPage .ozAutoNoticeCard .autoNotice .tx{font-size:12.5px;line-height:1.5;color:#25324d}
+.ozAutoPage .ozAutoNoticeCard .autoNotice.read .tx{color:#8a93a8}
+.ozAutoPage .ozAutoNoticeCard .autoNotice .mt{display:block;margin-top:2px;font-size:11.5px;color:#8a93a8;line-height:1.45}
+.ozAutoNoticeCard .ozM2OpsRow{align-items:center;gap:4px}
+.ozAutoNoticeCard .ozM2Pager{padding-bottom:10px}
+/* 概览底部两栏列表 */
+.ozAutoPage .autoRunsList{display:flex;flex-direction:column;gap:0}
+.ozAutoPage .autoRunItem{padding:9px 4px;border:0;border-bottom:1px solid #f0f2f7;border-radius:0;background:transparent;text-align:left}
+.ozAutoPage .autoRunItem:last-child{border-bottom:0}
+.ozAutoPage .autoRunItem:hover{background:#f8fbff;border-color:#f0f2f7}
+.ozAutoPage .autoRunTop{display:flex;align-items:center;gap:8px;width:100%}
+.ozAutoPage .autoRunTop b{font-size:12.5px;color:#1a2339}
+.ozAutoPage .autoRunMeta{font-size:11.5px;color:#8a93a8}
+.ozAutoPage .autoRunMeta b{color:#33405c}
+.ozAutoPage .autoNotices .autoNotice{padding:9px 2px;border-bottom:1px solid #f0f2f7;cursor:pointer}
+.ozAutoPage .autoNotices .autoNotice:last-child{border-bottom:0}
+.ozAutoPage .autoNotices .autoNotice:hover{background:#f8fbff}
+.ozAutoPage .autoNotices .autoNotice .dot{background:#005bff}
+.ozAutoPage .autoNotices .autoNotice.read .dot{background:#cfd6e4}
+.ozAutoPage .autoNotices .autoNotice .tx{font-size:12.5px;line-height:1.5;color:#25324d;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ozAutoPage .autoNotices .autoNotice .mt{display:block;margin-top:2px;font-size:11.5px;color:#8a93a8}
+/* 护栏与能力边界：编号小卡 */
+.ozAutoPage .autoGuards{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.ozAutoPage .autoGuards>div{gap:5px;padding:9px 11px;border:1px solid #e9eef8;border-radius:10px;background:#f8faff}
+.ozAutoPage .autoGuards b{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#1a2339}
+.ozAutoPage .autoGuards b i{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:6px;background:#e6efff;color:#005bff;font-size:10.5px;font-weight:700;flex:none}
+.ozAutoPage .autoGuards span{font-size:11.5px;line-height:1.55;color:#5c6880}
+@media(max-width:1280px){.ozAutoPage .autoGuards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.ozAutoRow{grid-template-columns:1fr}.ozAutoPage .autoGuards{grid-template-columns:1fr}}
+.ozAutoPanel>.hintTxt{margin:0}

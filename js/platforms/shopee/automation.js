@@ -283,6 +283,8 @@ function autoEval(rule,allScope){
 // ---------- 执行与落库（只在确认 / 全自动时改本机数据） ----------
 function autoApply(st,rule){
  const p=st.plan||{}
+ const target=p.shopIdx??db.ads?.campaigns.find(x=>x.id===p.campaignId)?.shop??db.publishTasks.find(t=>t.taskId===p.taskId)?.shopIdx
+ if(roleOf()==='只读'||(target!=null&&!scoped().some(s=>s.i===target)))return {result:'跳过',reason:'角色或授权范围已变化'}
  if(p.kind==='pause_ad'){
   const c=db.ads&&db.ads.campaigns.find(x=>x.id===p.campaignId)
   if(!c)return {result:'跳过',reason:'广告计划不存在'}
@@ -338,9 +340,12 @@ function autoApply(st,rule){
   if(si.status!=='在售')return {result:'跳过',reason:`商品当前为「${si.status}」，不在售不补货`}
   const cur=(si.models||[]).reduce((n,x)=>n+(+x.stock||0),0)
   if(cur>=p.to)return {result:'跳过',reason:`当前库存 ${cur} 已达目标（幂等跳过）`}
-  const prev=+m.stock||0;m.stock=prev+(p.to-cur);si.updatedAt=nowStr()
+  const wh=Object.keys(m.locStocks||{})[0]
+  if(!wh||Object.keys(m.locStocks).length!==1)return {result:'跳过',reason:'需人工指定卖家仓'}
+  const prevLoc=m.locStocks[wh],prev=+m.stock||0
+  m.locStocks[wh]=+prevLoc+p.to-cur;m.stock=prev+(p.to-cur);si.updatedAt=nowStr()
   log(p.shopIdx,`自动化 · 补货改库存（product.update_stock） · ${si.name} / ${m.label||'默认'} 库存 ${cur} → ${p.to} · ${rule.name}`,{auto:rule.id})
-  return {result:'成功',snap:{prev},detail:`库存已补到 ${p.to} 件（共享仓 +${p.to-cur}）`}
+  return {result:'成功',snap:{prev,wh,prevLoc,modelId:m.modelId,after:m.stock,afterLoc:m.locStocks[wh]},detail:`库存已补到 ${p.to} 件（共享仓 +${p.to-cur}）`}
  }
  if(p.kind==='unlist'){
   const si=db.shopItems.find(x=>x.shopIdx===p.shopIdx&&x.itemId===p.itemId)
@@ -413,10 +418,20 @@ function autoRetryFail(run){
 }
 const autoCanUndo=run=>!run.undone&&run.steps.some(s=>s.result==='成功'&&s.snap&&s.plan&&['pause_ad','reprice','budget','roas','stock','unlist'].includes(s.plan.kind))
 function autoUndoRun(run){
+ if(roleOf()==='只读')return notify('只读角色不能撤销')
  if(!autoCanUndo(run))return notify('本轮没有可撤销的动作（提醒类动作与发布重试不可撤销）')
- let n=0,skip=0
+ let n=0,skip=0,conflicts=0
  run.steps.slice().reverse().forEach(st=>{
   if(st.result!=='成功'||!st.snap||!st.plan)return
+  const p=st.plan,c=db.ads?.campaigns.find(x=>x.id===p.campaignId)
+  const si=db.shopItems.find(x=>x.shopIdx===p.shopIdx&&x.itemId===p.itemId)
+  const m=si?.models?.find(x=>x.modelId===p.modelId)
+  const first=si?.models?.[0]
+  const valid={pause_ad:c&&c.status==='已暂停',budget:c&&c.dailyBudget===p.to,roas:c&&c.roasTarget===p.to,
+   reprice:m&&m.price===p.to,unlist:si&&si.status==='下架',
+   stock:first&&first.modelId===st.snap.modelId&&first.stock===st.snap.after&&first.locStocks?.[st.snap.wh]===st.snap.afterLoc}
+  if(!(p.kind in valid)){skip++;return}
+  if(!valid[p.kind]||st.snap.prev==null||!scoped().some(s=>s.i===(si?.shopIdx??c?.shop))){conflicts++;st.detail='撤销冲突 · 当前值或范围已变化，保留现状';return}
   if(st.plan.kind==='pause_ad'){
    const c=db.ads&&db.ads.campaigns.find(x=>x.id===st.plan.campaignId)
    if(c&&st.snap.prev){c.status=st.snap.prev;c.updatedAt=nowStr();delete c.note;log(c.shop,`自动化 · 撤销本轮：恢复广告计划 ${c.id} 原状态「${st.snap.prev}」 · ${run.ruleName}`,{adId:c.id});n++}
@@ -431,13 +446,16 @@ function autoUndoRun(run){
    if(c&&st.snap.prev!=null){c.roasTarget=st.snap.prev;c.updatedAt=nowStr();delete c.note;log(c.shop,`自动化 · 撤销本轮：恢复目标 ROAS ${c.id} ${st.snap.prev} · ${run.ruleName}`,{adId:c.id});n++}
   }else if(st.plan.kind==='stock'){
    const si=db.shopItems.find(x=>x.shopIdx===st.plan.shopIdx&&x.itemId===st.plan.itemId),m=si&&(si.models||[])[0]
-   if(si&&m&&st.snap.prev!=null){m.stock=st.snap.prev;si.updatedAt=nowStr();log(si.shopIdx,`自动化 · 撤销本轮：恢复库存 ${si.name} / ${m.label||'默认'} → ${st.snap.prev} · ${run.ruleName}`,{});n++}
+   if(si&&m&&st.snap.prev!=null){m.locStocks[st.snap.wh]=st.snap.prevLoc;m.stock=st.snap.prev;si.updatedAt=nowStr();log(si.shopIdx,`自动化 · 撤销本轮：恢复库存 ${si.name} / ${m.label||'默认'} → ${st.snap.prev} · ${run.ruleName}`,{});n++}
   }else if(st.plan.kind==='unlist'){
    const si=db.shopItems.find(x=>x.shopIdx===st.plan.shopIdx&&x.itemId===st.plan.itemId)
    if(si&&st.snap.prev){si.status=st.snap.prev;si.updatedAt=nowStr();log(si.shopIdx,`自动化 · 撤销本轮：恢复商品状态 ${si.name} → ${st.snap.prev} · ${run.ruleName}`,{});n++}
   }else if(st.plan.kind==='retry_publish')skip++
  })
- run.undone=true;run.status='已撤销';save();notify(`已撤销本轮：恢复 ${n} 个动作${skip?'；发布重试不可撤销 '+skip+' 个':''}`);return render()
+ run.undone=true
+ run.status=conflicts||skip?(n?'部分撤销':'未恢复'):'已撤销'
+ run.undoSummary={restored:n,conflicts,skipped:skip}
+ save();notify(`恢复 ${n} 项 · 冲突 ${conflicts} 项 · 不可撤销 ${skip} 项`);return render()
 }
 
 // ---------- UI ----------

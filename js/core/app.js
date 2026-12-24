@@ -23,14 +23,18 @@ function sidebar(){
  const curPlat=platOf(state.platActive)
  // 公共页只显示公共 8 项，不显示任何平台的专属菜单；平台菜单只在该平台标签下出现
  const isPub=!!current.public
- const item=r=>link(r.id,(r.public?icon(r.icon):'')+r.name+reminder(r.name),current===r||current.detail&&r.name==='经营看板'?'nav active':'nav')
+ // 待办角标来自 Shopee 的 alerts，只在 Shopee 平台菜单显示
+ const rem=curPlat.key==='shopee'?reminder:()=>''
+ const item=r=>link(r.id,(r.public?icon(r.icon):'')+r.name+(r.public?reminder(r.name):rem(r.name)),current===r||current.detail&&r.name==='经营看板'?'nav active':'nav')
  // 公共页沿用原有分组：选品与采集 / 协作与管理 / 系统设置
  const pubNav=common.map(([g])=>`<label>${g}</label>`+routes.filter(r=>r.public&&r.group===g).map(item).join('')).join('')
- const pg=curPlat.live?groups:platformPlan
+ const pg=pkWorkspace(curPlat.key)?.nav()||curPlat.nav||groups
  const platNav=pg.map(([ic,g,list,first])=>{
-   const id=curPlat.live?(list?g+'/'+(first||list.split(' ')[0]):g):(list?curPlat.key+'/'+g+'/'+(first||list.split(' ')[0]):curPlat.key+'/'+g)
+   // Shopee 路由不带平台前缀；Ozon 等后接入平台带 <key>/ 前缀，避免与 Shopee 页面 id 冲突
+   const pref=curPlat.key==='shopee'?'':curPlat.key+'/'
+   const id=curPlat.live?pref+(list?g+'/'+(first||list.split(' ')[0]):g):(list?curPlat.key+'/'+g+'/'+(first||list.split(' ')[0]):curPlat.key+'/'+g)
    const open=state.open===g
-   return `<div class="branch ${current.platform===curPlat.key&&current.group===g?'on':''}">${link(id,icon(ic)+g+reminder(g),'group '+(current.id===id&&!list?'active':''))}
+   return `<div class="branch ${current.platform===curPlat.key&&current.group===g?'on':''}">${link(id,icon(ic)+g+(curPlat.key==='shopee'?reminder(g):''),'group '+(current.id===id&&!list?'active':''))}
    ${list?`<button aria-label="展开或收起${g}" data-group="${g}" aria-expanded="${open}">${icon('ChevronRight',15)}</button>`:''}</div>`+
    (open&&list?'<div class="sub">'+routes.filter(r=>r.platform===curPlat.key&&r.group===g&&!r.detail).map(item).join('')+'</div>':'')
  }).join('')
@@ -61,10 +65,8 @@ function select(key,label,items){
 }
 function render(){
  sidebar()
- // 平台店铺页的主体 / 市场 / 店铺范围取自跨平台档案，其余 Shopee 页面取自 stores
- const ps=current.id==='公共/平台店铺'
- const authed=stores.filter(s=>!(db.disabled||[]).includes(s.i))
- const pool=ps?platformShops():authed
+ const isOz=pkWorkspace(current.platform)?.ownScopeTools
+ const pool=pkScopePool(current)
  const owners=pool.filter(s=>!state.owner||s.owner===state.owner)
  const markets=owners.filter(s=>!state.market||s.market===state.market)
  const curPlat=platOf(current.platform)
@@ -72,7 +74,7 @@ function render(){
  $('header').innerHTML=`<div class="ptabRow"><div class="platTabs" role="tablist" aria-label="平台标签">${platTabs()}</div><div class="ptabAddWrap">${platAdd()}</div></div>
  <div class="hctl"><button data-action="toggle" aria-label="切换导航">${icon('PanelLeft')}</button>
  <span class="crumb">${current.public?'公共':esc(curPlat.name)}　/　${esc(current.group)}</span>
- <div class="scope">${hideScope?'':select('owner','主体',pool)+select('market','市场',owners)+select('shop','店铺',markets)+scopeTools()}</div>
+ <div class="scope">${hideScope?'':select('owner','主体',pool)+select('market','市场',owners)+select('shop','店铺',markets)+(isOz?'':scopeTools())}</div>
  <button class="search" data-action="search" aria-label="搜索菜单">${icon('Search',16)}<span>搜索菜单　⌘ K</span></button><small class="demo">演示数据</small></div>`
 
  placePop()
@@ -98,6 +100,8 @@ function route(){
  const hash=decodeURIComponent(location.hash.slice(1))
  const mapped=legacyRoutes[hash]||hash
  const mtab=legacyTabs[mapped]
+ const oztab=legacyOzonTabs[hash]
+ if(oztab)state.ozMkPending=oztab
  if(mtab)state.matTab=mtab
  else if(hash!==mapped)state.matTab='library'
  current=routes.find(r=>r.id===(mtab?'公共/素材库':mapped))||routes[0]
@@ -113,8 +117,8 @@ function route(){
  state.pendingTab=''
  if(current.id==='公共/选品市场'&&state.pendingAsk){const ask=state.pendingAsk;state.pendingAsk='';pickAsk(ask)}
  // 平台店铺页与 Shopee 页的主体口径不同（公司名 vs 蓝鲸跨境 / 木棉贸易），切换页面时清掉不匹配的范围选择
- const scopePool=current.id==='公共/平台店铺'?platformShops():stores
- if((state.owner&&!scopePool.some(s=>s.owner===state.owner))||(state.market&&!scopePool.some(s=>s.market===state.market))||(state.shop&&!scopePool.some(s=>s.name===state.shop)))state.owner=state.market=state.shop=''
+ const scopePool=pkScopePool(current)
+ if(!scopePool.some(s=>(!state.owner||s.owner===state.owner)&&(!state.market||s.market===state.market)&&(!state.shop||s.name===state.shop)))state.owner=state.market=state.shop=''
  state.page=1
  // 选品商城：每次进入默认清空筛选（从全球概览「去商城找货 / 去商城看这个站」带条件进入时保留预设）；每页条数跨次保留
  if(current.id==='公共/选品商城'){
@@ -176,13 +180,15 @@ function claim(id){
 }
 // —— 角色权限（软权限 · 本机演示）：管理员全部；运营不可删除 / 授权 / 财务核销；只读仅可查看与导航 ——
 const roleOf=id=>(members.find(m=>m.id===(id||state.user))||members[0]).role||'只读'
-const RO_ACTS=new Set(['apiDoc','shopPage','shopPs','shopClear','shopExport','shopView','shopAuthPlat','shopAuthClear','adApi','adRule','adDetail','adRoaDetail','adScope','adScopeReset','adClearF','adQClr','adShopGo','adTab','adOptimize','adPage','adPageSize','adSort','adPol','adPolExec','adPolMgSt','adPolMgPage','adPolMgClr','api','catClose','catL1','catL2','catOpen','catPick','clearFilter','clearFilters','clearPick','clearTplFilter','creGo','detail','draftHistory','draftSource','fCatL1','fCatL2','fCatOpen','fCatPick','fieldPerm','filter','finApi','finApiTab','finDownload','finExport','finGoShop','finGoStatus','finOrderDetail','finPage','finPayPage','finPayoutDetail','finReconPage','finReconSelAll','finReconSt','finStPreview','finWt','finWtPage','gTab','globalView','goPublishRecords','history','inOnline','logs','more','next','prev','page','scView','siDetail','siTab','taskDetail','tplPreview','tplCalc','tplBack','tplEditCancel','view','viewGlobalTab','viewShopItem','mktStratView','mktCampDetail','mktCampOffers','mktRegDetail','mktGoPending','mktGoTool','mktView','mktPage','mktGdView','mktStatPick','mktNewAny','mktNewPick','mediaTab','mediaOpen','mediaBack','draftCancel','batchClose','batchExport','attrMs','toggleSku','formStepNext','formStepPrev','owMore','siMore','gMore','dMore','draftMore','tkChart','profitBreak','todoPage','schedPage','queuePage','rankPage','layout','week','channel','sort','nav','expand','mtab','mpage','mview','aiOut','aiKwOk','aiMode','autoRuleDetail','autoRunDetail','autoGoTab','autoGoPending','autoClearF'])
+const RO_ACTS=new Set(['apiDoc','shopPage','shopPs','shopClear','shopExport','shopView','shopAuthPlat','shopAuthClear','adApi','adRule','adDetail','adRoaDetail','adScope','adScopeReset','adClearF','adQClr','adShopGo','adTab','adOptimize','adPage','adPageSize','adSort','adPol','adPolExec','adPolMgSt','adPolMgPage','adPolMgClr','api','catClose','catL1','catL2','catOpen','catPick','clearFilter','clearFilters','clearPick','clearTplFilter','creGo','detail','draftHistory','draftSource','fCatL1','fCatL2','fCatOpen','fCatPick','fieldPerm','filter','finApi','finApiTab','finDownload','finExport','finGoShop','finGoStatus','finOrderDetail','finPage','finPayPage','finPayoutDetail','finReconPage','finReconSelAll','finReconSt','finStPreview','finWt','finWtPage','gTab','globalView','goPublishRecords','history','inOnline','logs','more','next','prev','page','scView','siDetail','siTab','taskDetail','tplPreview','tplCalc','tplCalcRef','tplCalcBack','tplBack','tplEditCancel','tplStep','tplStepNext','tplStepPrev','view','viewGlobalTab','viewShopItem','mktStratView','mktCampDetail','mktCampOffers','mktRegDetail','mktGoPending','mktGoTool','mktView','mktPage','mktGdView','mktStatPick','mktNewAny','mktNewPick','mediaTab','mediaOpen','mediaBack','draftCancel','batchClose','batchExport','attrMs','toggleSku','formStepNext','formStepPrev','owMore','siMore','gMore','dMore','draftMore','tkChart','profitBreak','todoPage','schedPage','queuePage','rankPage','layout','week','channel','sort','nav','expand','mtab','mpage','mview','aiOut','aiKwOk','aiMode','autoRuleDetail','autoRunDetail','autoGoTab','autoGoPending','autoClearF'])
+if(typeof OZON_RO_ACTS!=='undefined')OZON_RO_ACTS.forEach(a=>RO_ACTS.add(a))
+if(typeof PLAT_RO_ACTS!=='undefined')PLAT_RO_ACTS.forEach(a=>RO_ACTS.add(a))
 const RO_OPS=new Set(['inspect','info','rules','all','jobs','adPlan','adOpt','prodDrill','prodOnline'])
 const RO_AMS=new Set(['api','back','campaignOrders','cancel','chart','day','detail','dim','drill','export','go','history','ledger','next','order','page','pending','pickShop','prev','profile','receipt','reset','scope','search','size','source','statement','tasks','trend','whole','ametric','asort'])
 // 订单模块按钮统一 data-act="ord"，按 data-key 区分读写：详情 / 翻页 / 筛选 / 导出 / 总览分页切换属于只读可用的查看动作
 const ORD_RO=/^(detail|prev|next|filter|reset|metric|jump|definitions|shop|logs|api|ordPg|ordExport|csv|rankPg|rankDim|clearPick)(:|$)/
 const MUT_TEXT=/新建|创建|新增|添加|保存|发布|编辑|修改|删除|移除|提交|确认|撤回|取消|结束|停用|启用|上架|下架|改价|调价|批量|上传|生成|套用|转交|认领|接管|修复|重发|重试|同步|申请|报名|议价|报价|核销|提现|充值|授权|断开|转让|设为|置顶|完成|处理|跟进|指派|邀请|复制|重置|清空|刷新|重算|换绑|设为主图|开通|暂停|恢复|续投|优化|下线|上线|开始|存为|接入|加入|收藏|执行|同意|驳回|试运行|撤销/
-const OPS_MUT=/(Delete|Remove|^finRecon)/, OPS_MUT_TXT=/删除|移除|核销|同意|驳回/
+const OPS_MUT=/(Delete|Remove|^finRecon|^ozFinRecon)/, OPS_MUT_TXT=/删除|移除|核销|同意|驳回/
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,[data-act],[data-op]')
  if(!b)return
@@ -222,9 +228,9 @@ document.addEventListener('click',e=>{
  }
  if(d.pubtab!==undefined){state.platOpen=false;return go(state.pubLast||'公共/选品市场')}
  if(d.mattab!==undefined){state.matTab=d.mattab;state.tab='';state.q='';state.page=1;return render()}
- if(d.act)return action(d)
+ if(d.act)return pkDispatch(d,button)
  if(d.op)return handleOps(d)
- if(d.go){if(d.go==='公共/素材库'){state.matTab='library';state.tab=''}return go(d.go)}
+ if(d.go){if(d.go==='公共/素材库'){state.matTab='library';state.tab=''}if(d.ozv)state.ozOvNext=d.ozv;return go(d.go)}
  if(d.group){
    state.open=state.open===d.group?'':d.group
    sidebar()
@@ -235,6 +241,7 @@ document.addEventListener('click',e=>{
  if(d.action==='search')return search()
  if(d.action==='close'){gpCtx=null;return dialog.close()}
  if(d.claim)return claim(+d.claim)
+ if(d.ozclaim!==undefined){if(typeof ozClaim==='function')return ozClaim(+d.ozclaim);return}
  if(d.confirm){
    // 只取店铺目标勾选框（add:/new:/std:），排除 dupOk「确认再新建一份」等辅助勾选框，避免 value 被误当成店铺解析
    const picks=[...dialog.querySelectorAll('input[type=checkbox]:checked')].filter(el=>/^(add|new|std):/.test(el.value))

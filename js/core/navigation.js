@@ -10,12 +10,23 @@ const groups=[
  ['Wallet','财务管理','财务概览 收入明细 打款与钱包 结算对账 利润分析']
 ]
 const details=['经营分析','店铺对比','经营诊断','待办中心']
-// 非 Shopee 平台的入库菜单：页面走 outline 页面规划，不放空壳数据
-const platformPlan=[
- ['ChartNoAxesCombined','经营概览','经营看板 商品分析'],
- ['Box','商品管理','采集箱 在线商品 发布记录'],
- ['ClipboardList','订单管理','订单总览 我的订单 批量发货'],
- ['Wallet','财务管理','财务概览 结算对账']
+// 后续接入的平台（TikTok Shop / TEMU / SHEIN / 美客多）各自在 js/platforms/<key>/platform.js 里注册描述符（window.TENGO_PLAT），
+// 菜单树、路由 id（<key>/<分组>/<页面>）、页面分派、范围数据源都由描述符声明，本文件不再硬编码它们的菜单。
+const TP=(typeof window!=='undefined'&&window.TENGO_PLAT)||{}
+const platNote=key=>()=>{const d=TP[key];try{return d&&d.shops?d.shops().length+' 家已授权店铺':'模块待接入'}catch(_){return '模块待接入'}}
+// Ozon 平台的入库菜单（live）：9 个一级模块，页面 id = ozon/<分组>/<页面>；按卖家经营流程排序 ——
+// 看数（经营概览）→ 自动化（AI自动化）→ 上货（商品管理）→ 促销（营销活动）→ 投放（广告投放）→ 接待（客户运营）→ 发货（订单与履约）→ 备货（仓储与供货）→ 算账（财务对账）；
+// 价格 / 库存不单列一级菜单，并进商品管理「在线商品」页内视图（商品资料 / 价格 / 库存）
+const ozonNav=[
+ ['ChartNoAxesCombined','经营概览','经营总览 经营分析 商品分析 流量分析','经营总览'],
+ ['Zap','AI自动化','',''],
+ ['Box','商品管理','采集箱 在线商品 发布记录 模板管理','采集箱'],
+ ['TicketPercent','营销活动','营销总览 平台活动 我的促销 促销码','营销总览'],
+ ['Megaphone','广告投放','',''],
+ ['Headphones','客户运营','评价管理 买家问答 买家聊天','评价管理'],
+ ['ClipboardList','订单与履约','履约总览 货件列表 发货交接 退货管理','履约总览'],
+ ['Warehouse','仓储与供货','仓库与配送 FBO供货单 补货计划','仓库与配送'],
+ ['Wallet','财务对账','财务概览 应计明细 结算与提现 对账中心 利润分析','财务概览']
 ]
 // 公共能力（平台无关）：侧栏「公共」段平铺常驻，不随平台标签切换；素材 = 素材库 / 素材创作 / 作品库（页内 tab）
 const common = [
@@ -23,21 +34,20 @@ const common = [
  ['协作与管理','Store 平台店铺','ClipboardList 订单管理','Users 工作空间'],
  ['系统设置','Cpu 模型接入']
 ]
-const platCount=nm=>{try{return platformShops().filter(s=>s.platform===nm).length}catch(_){return 0}}
-const platNote=nm=>{const n=platCount(nm);return n?n+' 家店铺档案 · 模块待接入':'模块待接入 · 页面规划'}
-// 平台：顶部浏览器式标签条（公共 + 已打开平台 + ＋）；live=true 才有已实现模块，其余平台的页面为页面规划
+// 平台：顶部浏览器式标签条（公共 + 已打开平台 + ＋）；live=true 才有已实现模块
 const platforms=[
  {key:'shopee',name:'Shopee',mark:'S',live:true,defaultRoute:'经营概览/经营看板',note:()=>scoped().length+' 家已授权店铺'},
- {key:'temu',name:'TEMU',mark:'T',defaultRoute:'temu/经营概览/经营看板',note:()=>platNote('Temu')},
- {key:'tiktok',name:'TikTok Shop',mark:'TT',defaultRoute:'tiktok/经营概览/经营看板',note:()=>platNote('TikTok Shop')},
- {key:'shein',name:'SHEIN',mark:'SH',defaultRoute:'shein/经营概览/经营看板',note:()=>platNote('SHEIN')},
- {key:'ozon',name:'Ozon',mark:'O',defaultRoute:'ozon/经营概览/经营看板',note:()=>platNote('Ozon')},
- {key:'mercado',name:'美客多',mark:'M',defaultRoute:'mercado/经营概览/经营看板',note:()=>platNote('美客多')}
+ {key:'temu',name:'TEMU',mark:'T',live:true,defaultRoute:'temu/经营概览/经营看板',note:platNote('temu'),nav:TP.temu&&TP.temu.nav},
+ {key:'tiktok',name:'TikTok Shop',mark:'TT',live:true,defaultRoute:'tiktok/经营概览/经营看板',note:platNote('tiktok'),nav:TP.tiktok&&TP.tiktok.nav},
+ {key:'shein',name:'SHEIN',mark:'SH',live:true,defaultRoute:'shein/经营概览/经营看板',note:platNote('shein'),nav:TP.shein&&TP.shein.nav},
+ {key:'ozon',name:'Ozon',mark:'O',live:true,defaultRoute:'ozon/经营概览/经营总览',note:()=>typeof ozonShops==='function'?ozonShops().length+' 家已授权店铺 · Seller + Performance API':'模块待接入'},
+ {key:'mercado',name:'美客多',mark:'M',live:true,defaultRoute:'mercado/经营概览/经营看板',note:platNote('mercado'),nav:TP.mercado&&TP.mercado.nav}
 ]
 const routes = [
  ...groups.flatMap(([icon,group,list])=>(list?list.split(' '):[group]).map(name=>({icon,group,name,id:list?group+'/'+name:group,platform:'shopee'}))),
  ...details.map(name=>({name,group:'经营概览',id:'经营中心/'+name,detail:true,platform:'shopee'})),
- ...platforms.filter(p=>!p.live).flatMap(p=>platformPlan.flatMap(([icon,group,list])=>(list?list.split(' '):[group]).map(name=>({icon,group,name,id:p.key+'/'+(list?group+'/'+name:group),platform:p.key})))),
+ ...platforms.filter(p=>p.nav).flatMap(p=>p.nav.flatMap(([icon,group,list])=>(list?list.split(' '):[group]).map(name=>({icon,group,name,id:p.key+'/'+(list?group+'/'+name:group),platform:p.key})))),
+ ...ozonNav.flatMap(([icon,group,list])=>(list?list.split(' '):[group]).map(name=>({icon,group,name,id:'ozon/'+(list?group+'/'+name:group),platform:'ozon'}))),
  ...common.flatMap(([group,...items])=>items.map(item=>{
    const [icon,name]=item.split(' ')
    // 素材入口沿用原「公共/素材库」路由 id，旧链接与各处 data-go / link 不用改
@@ -64,7 +74,11 @@ const legacyRoutes={
  '智能自动化/我的任务':'AI 自动化',
  '财务中心/财务总览':'财务管理/财务概览',
  '内容中心/直播管理':'内容运营/直播管理',
- '内容中心/短视频管理':'内容运营/短视频管理'
+ '内容中心/短视频管理':'内容运营/短视频管理',
+ 'ozon/营销活动/批量策略':'ozon/营销活动/平台活动',
+ 'ozon/经营概览/经营看板':'ozon/经营概览/经营总览'
 }
 // 已合并入口的旧链接：落到 公共/素材库 并选中对应页内 tab
 const legacyTabs={'公共/素材创作':'create'}
+// Ozon 旧链接：原独立的「批量策略」子页已并入 平台活动 页内 tab，进入即选中该 tab
+const legacyOzonTabs={'ozon/营销活动/批量策略':'批量策略'}

@@ -198,7 +198,8 @@ const member=id=>members.find(m=>m.id===id)||null
 const userName=id=>member(id)?.name||'—'
 function whoCell(d){
  const c=member(d.claimedBy)||member('u1'),a=member(d.assignee)
- return `<div class="who"><i>${c.ini}</i><div><b>${esc(c.name)}</b><small>认领 ${esc((d.claimedAt||'—').slice(5,16))}</small>${a&&a.id!==c.id?`<small>转交 ${esc(a.name)}</small>`:''}</div></div>`
+ const sub='认领 '+esc((d.claimedAt||'—').slice(5,10))+(a&&a.id!==c.id?' · 转交 '+esc(a.name):'')
+ return `<div class="who"><i>${c.ini}</i><div class="whoTx"><b class="whoName" title="${esc(c.name)}${a&&a.id!==c.id?' · 转交 '+esc(a.name):''}">${esc(c.name)}</b><small class="whoSub" title="${sub}">${sub}</small></div></div>`
 }
 // 软权限：非负责人（含管理员）打开/保存/发布他人认领的草稿时自动接管为负责人并记操作记录。
 function touchOwner(d){
@@ -282,13 +283,13 @@ const canRemoveDraft=d=>!d.globalItemId&&!(d.targets||[]).some(t=>t.taskId||t.st
 // 列表 / 店铺视图统一的主按钮（按草稿状态切换）
 const isLaunched=d=>!!d&&(d.targets||[]).some(t=>t.status==='成功'&&t.itemId)
 function draftPrimaryBtn(d){
- if(d.type==='global'&&isLaunched(d))return btn('在线商品管理','inOnline',d.id,'primary')
+ if(d.type==='global'&&isLaunched(d))return btn('管理商品','inOnline',d.id,'primary')
  const st=draftState(d)
  const canP=eligibleTargets(d).some(o=>!o.disabled&&!shopPriceIssue(d,o.s))
  const stdItem=(d.targets||[]).find(t=>t.status==='成功'&&t.itemId)
- if(!draftComplete(d))return btn('修复校验项','draftEdit',d.id,'primary')
- if(d.type==='standard')return st==='已发布'&&stdItem?btn('查看店铺商品','viewShopItem',d.shopIdx+':'+stdItem.itemId,'ghost'):btn('发布','draftPublish',d.id,'primary')
- if(!d.globalItemId)return btn('创建并发布','draftPublish',d.id,'primary')
+ if(!draftComplete(d))return btn('去修复','draftFix',d.id,'primary')
+ if(d.type==='standard')return st==='已发布'&&stdItem?btn('查看商品','viewShopItem',d.shopIdx+':'+stdItem.itemId,'ghost'):btn('发布','draftPublish',d.id,'primary')
+ if(!d.globalItemId)return btn('创建发布','draftPublish',d.id,'primary')
  if(st==='已发布')return canP?btn('追加店铺','draftPublish',d.id,'ghost'):btn('全球详情','globalView',d.id,'ghost')
  if(canP)return btn('发布到店铺','draftPublish',d.id,'primary')
  return btn('全球详情','globalView',d.id,'primary')
@@ -347,6 +348,13 @@ function preflight(d){
  return items
 }
 const draftErrors=d=>preflight(d).filter(x=>!x.ok&&!x.warn).map(x=>x.label+(x.hint?'（'+x.hint+'）':''))
+// 预检项 → 编辑表单步骤（修复校验项用：清单可点击跳到对应步骤）
+const draftStepOf=l=>/^商品名称|^商品描述|^站点本地化|^类目（|^商品图片|^商品视频/.test(l)?'secBasic':/^类目属性|^尺码表/.test(l)?'secAttr':/^品牌|SKU|^规格|^至少 1/.test(l)?'secSale':/^重量|^发货天数|^包装尺寸/.test(l)?'secShip':'secOther'
+function draftFixList(d){
+ const bad=preflight(d).filter(x=>!x.ok&&!x.warn)
+ const html=bad.map(x=>{const st=draftStepOf(x.label);return `<button type="button" class="formErrLink" data-act="formStep" data-key="${st}">${esc(x.label)}${x.hint?`<small> · ${esc(x.hint)}</small>`:''} <em>去修改 →</em></button>`})
+ return {html,first:bad.length?draftStepOf(bad[0].label):null}
+}
 // —— 采集箱列表 ——
 function draftMatches(d){
  const q=(state.q||'').toLowerCase()
@@ -379,15 +387,18 @@ function draftMatches(d){
 const scopeActive=()=>!!(state.owner||state.market||(state.shop!==''&&state.shop!=null))
 function inScopeShop(si){const s=stores[si];if(!s)return false;if(state.owner&&s.owner!==state.owner)return false;if(state.market&&s.market!==state.market)return false;if(state.shop!==''&&state.shop!=null&&String(s.i)!==String(state.shop))return false;return true}
 function draftTargetCell(d){
- if(d.type==='standard'){const s=stores[d.shopIdx],t=(d.targets||[]).find(x=>x.taskId),st=t?t.status:(draftComplete(d)?'待发布':'编辑中');return `<div class="tgt">${storeLabel(s)} ${stateTag(st)}<small class="muted"> · 普通商品（add_item）</small></div>`}
- if(!(d.targets||[]).length)return d.globalItemId?`<span class="muted">${d.globalItemId} 已创建 · 待发布到店铺</span>`:'<span class="muted">尚未分配店铺 / 全球商品未创建</span>'
+ const rs=draftState(d)
+ if(d.type==='standard'){const s=stores[d.shopIdx],t=(d.targets||[]).find(x=>x.taskId),st=t?t.status:(draftComplete(d)?'待发布':'编辑中');return `<div class="tgt"><span class="tgtLine">${storeLabel(s)}${st!==rs?stateTag(st):''}</span></div>`}
+ if(!(d.targets||[]).length)return d.globalItemId?`<div class="tgtMuted">${esc(d.globalItemId)} 已创建 · 待发布到店铺</div>`:'<div class="tgtMuted">尚未分配店铺 / 未创建全球商品</div>'
  const allT=d.targets||[],ts=scopeActive()?allT.filter(t=>inScopeShop(t.shopIdx)):allT,hiddenN=allT.length-ts.length
- if(!ts.length)return `<span class="muted">${hiddenN} 个目标店铺不在当前筛选范围（${allT.map(t=>stores[t.shopIdx].code).join(' / ')}）</span>`+`<br><small class="muted">清除主体 / 市场 / 店铺筛选后可查看</small>`
- return ts.map(t=>{
+ if(!ts.length)return `<div class="tgtMuted" title="${esc(allT.map(t=>stores[t.shopIdx].code).join(' / '))}">${hiddenN} 个目标不在当前筛选范围</div>`
+ // 每家店只占一行（店名 + 状态 tag 同行）；失败原因统一收敛到「状态」列一行省略，避免把行高撑开
+ const MAX=2,show=ts.slice(0,MAX),rest=ts.length-show.length+hiddenN
+ return show.map(t=>{
   const s=stores[t.shopIdx],iss=shopPriceIssue(d,s)
   const st=t.taskId?t.status:t.status==='失败'?'失败':(draftComplete(d)?'待发布':'编辑中')
-  return `<div class="tgt">${storeLabel(s)} ${stateTag(st)}${t.taskId?'':'<small class="muted"> 认领分配</small>'}${iss?'<small class="danger"> ⚠ 超价格区间</small>':''}${t.failReason?`<small class="danger"> ${t.taskId?`<button type="button" class="failLink" data-act="taskDetail" data-key="${t.taskId}">${esc(t.failReason)}</button>`:esc(t.failReason)}</small>`:''}</div>`
- }).join('')+(hiddenN?`<small class="muted"> +${hiddenN} 个其他范围目标（${allT.filter(t=>!ts.includes(t)).map(t=>stores[t.shopIdx].code).join(' / ')}）</small>`:'')
+  return `<div class="tgt"><span class="tgtLine" title="${esc(s.name)}">${storeLabel(s)}${(st!==rs&&!(st==='成功'&&rs==='已发布'))?stateTag(st):''}${iss?'<span class="tgtWarn" title="换算售价超出店铺价格区间">⚠ 超区间</span>':''}</span></div>`
+ }).join('')+(rest>0?`<div class="tgtMuted" title="${esc(ts.slice(MAX).map(t=>stores[t.shopIdx].name).join('、'))}">+${rest} 个目标店铺</div>`:'')
 }
 let skuOpen=new Set(),catFilter={open:false,l1:null,l2:null}
 function catFilterHTML(){
@@ -407,10 +418,10 @@ function catFilterHTML(){
 }
 function skuCell(d){
  const ms=d.models||[];if(!ms.length)return '—'
- const open=skuOpen.has(d.id),show=open?ms:ms.slice(0,2)
+ const open=skuOpen.has(d.id),show=open?ms:ms.slice(0,1)
  const minP=Math.min(...ms.map(m=>+m.price||0)),cost=d.source?.cost??Math.min(...ms.map(m=>+m.cost||Infinity))
  const hasCost=typeof cost==='number'&&isFinite(cost)&&cost>0&&minP>0,margin=hasCost?Math.round((minP-cost)/minP*100):null
- return show.map(m=>`${esc(m.sku||'—')}<small>${esc(m.label||'默认')} · ¥${m.price} · 库存 ${m.stock}</small>`).join('<br>')+(ms.length>2?`<br><button type="button" class="skMore" data-act="toggleSku" data-key="${d.id}">${open?'收起':`+${ms.length-2} 个 SKU`}</button>`:'')+(hasCost?`<br><small class="skMargin">成本 ¥${cost}${margin!=null?' · 毛利率 '+margin+'%':''}</small>`:'')
+ return show.map((m,i)=>`<div class="skuRow"><b class="skuCode" title="${esc(m.sku||'—')}">${esc(m.sku||'—')}</b>${i===0&&ms.length>1?`<button type="button" class="skMore" data-act="toggleSku" data-key="${d.id}" title="${open?'收起 SKU':`展开其余 ${ms.length} 个 SKU`}">${open?'收起':'+'+ms.length}</button>`:''}<small class="skuSub" title="${esc(m.label||'默认')} · ¥${m.price} · 库存 ${m.stock}">${esc(m.label||'默认')} · ¥${m.price} · 库存 ${m.stock}</small></div>`).join('')+(hasCost?`<small class="skMargin" title="成本 ¥${cost}${margin!=null?' · 毛利率 '+margin+'%':''}">成本 ¥${cost}${margin!=null?' · 毛利率 '+margin+'%':''}</small>`:'')
 }
 // 批量任务队列（前端模拟串行执行 + 进度 + 失败清单；真实后端应对接限流 / 重试 / 断点续跑）
 let batchJob=null
@@ -495,7 +506,7 @@ function draftBoxView(){
  ${hasFilter?chipsHTML:''}`
  let body
  const allChecked=pageList.length&&pageList.every(d=>picked.has(d.id))
- const headPick=canPickRows()?`<input type="checkbox" data-pickall="1" ${allChecked?'checked':''} aria-label="全选当前页">`:''
+ const headPick=canPickRows()?`<input type="checkbox" data-pickall="1" ${allChecked?'checked':''} aria-label="全选当前页">`:'<span class="pickPh"></span>'
  if(state.byShop){
   const rows=pageList.flatMap(d=>{
    if(d.type==='standard')return [{d,t:null,s:stores[d.shopIdx]}]
@@ -504,8 +515,12 @@ function draftBoxView(){
    if(!ts.length)return [{d,t:null,s:null,outScope:true}]
    return ts.map(t=>({d,t,s:stores[t.shopIdx]}))
   })
-  body=rows.length?`<div class="draftList shopView">${panel([headPick,'目标店铺 / 站点','商品','换算售价（站点币种）','库存','认领人 / 负责人','状态 / 失败原因','操作'],rows.map(({d,t,s,outScope})=>{
-   const price=s?(d.models||[]).map(m=>{const p=cnyToLocal(m.price,s.code);const ok=p>=s.priceLimit[0]&&p<=s.priceLimit[1];return `<span class="${ok?'':'danger'}">${fmtCur(p,siteCurrency[s.code])}${ok?'':' ⚠'}</span>`}).join('<br>')+(s?`<br><small>区间 ${fmtPriceRange(s)}</small>`:''):'—'
+  body=rows.length?`<div class="draftList shopView spTidy">${panel([headPick,'目标店铺 / 站点','商品','换算售价（站点币种）','库存','认领人 / 负责人','状态 / 失败原因','操作'],rows.map(({d,t,s,outScope})=>{
+   const ps=s?(d.models||[]).map(m=>cnyToLocal(m.price,s.code)):[]
+   const pmin=ps.length?Math.min(...ps):0,pok=ps.every(p=>p>=s.priceLimit[0]&&p<=s.priceLimit[1])
+   const price=s&&ps.length?`<b class="spPrice${pok?'':' danger'}" title="${esc(ps.map(p=>fmtCur(p,siteCurrency[s.code])).join(' / '))}">${fmtCur(pmin,siteCurrency[s.code])}${pok?'':' ⚠'}</b><small class="spSub" title="价格区间 ${esc(fmtPriceRange(s))}">${ps.length>1?ps.length+' 款 · ':''}区间 ${esc(fmtPriceRange(s))}</small>`:'—'
+   const stockN=(d.models||[]).reduce((a,m)=>a+(+m.stock||0),0)
+   const stock=(d.models||[]).length?`<b>${stockN}</b><small class="spSub">${d.models.length} 款 SKU</small>`:'—'
    const st=t?(t.taskId?t.status:(t.status==='失败'?'失败':(draftComplete(d)?'待发布':'编辑中'))):(d.type==='standard'?(draftComplete(d)?'待发布':'编辑中'):draftState(d))
    let actions=''
    if(t&&t.taskId&&t.status==='待核实')actions=btn('重新查询结果','taskQuery',t.taskId,'primary')
@@ -513,19 +528,21 @@ function draftBoxView(){
    else if(t&&t.status==='成功'&&t.itemId)actions=btn('查看商品','viewShopItem',t.shopIdx+':'+t.itemId,'primary')
    else if(d.type==='global'&&t){
     // 一行 = 一个目标店铺：主按钮直接针对该店「发布到 XX」，不再用草稿级主按钮（否则会误把其他待发布目标一起带上）
-    actions=!draftComplete(d)||shopPriceIssue(d,s)?btn('修复校验项','draftEdit',d.id,'primary'):btn('发布到 '+s.code,'draftPublish',d.id+':'+t.shopIdx,'primary')
+    actions=!draftComplete(d)||shopPriceIssue(d,s)?btn('修复校验项','draftFix',d.id,'primary'):btn('发布到 '+s.code,'draftPublish',d.id+':'+t.shopIdx,'primary')
    }
    else actions=draftPrimaryBtn(d)
    const moreKey=t?d.id+':'+t.shopIdx:d.id
-   return [canPickRows()?`<input type="checkbox" data-pick="${d.id}" ${picked.has(d.id)?'checked':''} aria-label="选择${esc(d.name||d.id)}">`:'',
-    s?`${storeLabel(s)}<br><small class="dxSite">${esc(s.code)} · ${esc(siFulfillMode(s).label)}</small>`:`<span class="muted">${outScope?'目标不在当前范围':'未分配'}</span>`,
-    `<b>${esc(d.name||'未命名商品')}</b><br><small>${d.id} · ${d.type==='standard'?'普通商品草稿':'全球商品草稿'}${d.globalItemId?' · '+d.globalItemId:' · 未创建全球'}</small>`,
-    price,(d.models||[]).map(m=>m.stock).join(' / ')||'—',whoCell(d),
-    `<div class="dxSt">${stateTag(st)}${t&&t.failReason?`<button type="button" class="failLink" data-act="taskDetail" data-key="${t.taskId}">${esc(t.failReason)}</button>`:''}${t&&t.taskId?`<small class="dxTid">${t.taskId}${t.attempt>1?' · 第'+t.attempt+'次':''}</small>`:''}</div>`,
-    `<div class="dxActs">${actions}${isLaunched(d)&&d.type==='global'?btn('在线商品管理','inOnline',d.id):btn('编辑','draftEdit',d.id)}<button type="button" class="dxMoreBtn" data-act="draftMore" data-key="${moreKey}" aria-label="更多操作" title="更多操作">⋯</button></div>`]
+   const tid=t&&t.taskId?`${t.taskId}${t.attempt>1?' · 第'+t.attempt+'次':''}`:''
+   const meta=`${d.id} · ${d.type==='standard'?'普通商品草稿':'全球商品草稿'}${d.globalItemId?' · '+d.globalItemId:' · 未创建全球'}`
+   return [canPickRows()?`<input type="checkbox" data-pick="${d.id}" ${picked.has(d.id)?'checked':''} aria-label="选择${esc(d.name||d.id)}">`:'<span class="pickPh"></span>',
+    s?`<div class="tgtLine" title="${esc(s.name)}">${storeLabel(s)}</div><small class="dxSite" title="${esc(s.code)} · ${esc(siFulfillMode(s).label)}">${esc(s.code)} · ${esc(siFulfillMode(s).label)}</small>`:`<span class="muted">${outScope?'目标不在当前范围':'未分配'}</span>`,
+    `<b class="pcName" title="${esc(d.name||'未命名商品')}">${esc(d.name||'未命名商品')}</b><small class="pcMeta" title="${esc(meta)}">${esc(meta)}</small>`,
+    price,stock,whoCell(d),
+    `<div class="dxSt">${stateTag(st)}${t&&t.failReason?`<button type="button" class="failLink dxFail" title="${esc(tid)} ${esc(t.failReason)}" data-act="taskDetail" data-key="${esc(t.taskId)}">${esc(t.failReason)}</button>`:(tid?`<small class="dxSub" title="${esc(tid)}">${esc(tid)}</small>`:'')}</div>`,
+    `<div class="dxActs">${actions}${btn('编辑','draftEdit',d.id)}<button type="button" class="dxMoreBtn" data-act="draftMore" data-key="${moreKey}" aria-label="更多操作" title="更多操作">⋯</button></div>`]
   }))}</div>`:empty('当前筛选没有发布项。'+link('公共/素材库','前往素材库认领'))
  }else{
-  body=pageList.length?`<div class="draftList goodsView">${panel([headPick,'商品 / 来源 / 归属','SKU · 全球售价(CNY) · 库存','认领人 / 负责人','目标店铺与状态','状态','操作'],pageList.map(d=>{
+  body=pageList.length?`<div class="draftList goodsView spTidy">${panel([headPick,'商品 / 来源 / 归属','SKU · 全球售价(CNY) · 库存','认领人 / 负责人','目标店铺与状态','更新时间','状态','操作'],pageList.map(d=>{
    const st=draftState(d),p=d.sourceProduct!=null?products[d.sourceProduct]:null
    const owner=d.type==='standard'?stores[d.shopIdx].name:(stores.find(s=>s.merchantId===d.merchantId)?.merchantName||d.owner)
    const skus=skuCell(d)
@@ -535,9 +552,13 @@ function draftBoxView(){
    const src=d.source?.type||'公共采集'
    const mainAct=draftPrimaryBtn(d)
    const launched=d.type==='global'&&isLaunched(d)
-   return [canPickRows()?`<input type="checkbox" data-pick="${d.id}" ${picked.has(d.id)?'checked':''} aria-label="选择${esc(d.name||d.id)}">`:'',
-    `<div class="prodCell"><span class="thumb ${(d.images&&d.images.length)?'has':'no'}">${icon(p?.icon||'Box',16)}</span><div><b>${esc(d.name||'未命名商品')}</b><br><small>${d.id} · ${origin} · <span class="tag ${src==='本地新建'?'gray':''}">${src}</span>${gTag}${d.images&&d.images.length?'<span class="tag gray">主图 '+d.images.length+' 张</span>':'<span class="tag warn">缺主图</span>'}</small><br><small class="ownLine">${esc(owner)} · ${d.type==='standard'?'shop '+stores[d.shopIdx].shopId:'merchant '+d.merchantId} · 更新 ${esc(String(d.updatedAt||'').slice(5,16))}</small></div></div>`,
-    skus,whoCell(d),draftTargetCell(d),stateTag(st),
+   const failT=(d.targets||[]).find(t=>t.failReason),failTotal=(d.targets||[]).filter(t=>t.failReason).length
+   const metaTitle=`${d.id} · ${origin} · ${src}${d.globalItemId?' · '+d.globalItemId:''}${d.images&&d.images.length?' · 主图 '+d.images.length+' 张':' · 缺主图'}`
+   const subTitle=`${owner} · ${d.type==='standard'?'shop '+stores[d.shopIdx].shopId:'merchant '+d.merchantId}`
+   const stCell=`<div class="dxSt">${stateTag(st)}${failT?`<button type="button" class="failLink dxFail" title="${esc(failT.failReason)}${failTotal>1?'（共 '+failTotal+' 个目标异常）':''}" data-act="taskDetail" data-key="${esc(failT.taskId||'')}">${esc(failT.failReason)}</button>`:(d.type==='global'&&d.globalItemId&&!hasPub?'<small class="dxSub" title="已创建全球商品，尚未提交发布">待提交发布</small>':st==='待发布'?'<small class="dxSub" title="预检通过，可提交发布">预检通过</small>':'')}</div>`
+   return [canPickRows()?`<input type="checkbox" data-pick="${d.id}" ${picked.has(d.id)?'checked':''} aria-label="选择${esc(d.name||d.id)}">`:'<span class="pickPh"></span>',
+    `<div class="prodCell"><span class="thumb ${(d.images&&d.images.length)?'has':'no'}">${icon(p?.icon||'Box',16)}</span><div class="pcTx"><b class="pcName" title="${esc(d.name||'未命名商品')}">${esc(d.name||'未命名商品')}</b><small class="pcMeta" title="${esc(metaTitle)}">${d.id} · ${origin} · <span class="tag ${src==='本地新建'?'gray':''}">${src}</span>${gTag}${d.images&&d.images.length?`<span class="tag gray">主图 ${d.images.length}</span>`:'<span class="tag warn">缺主图</span>'}</small><small class="pcSub" title="${esc(subTitle)}">${esc(owner)} · ${d.type==='standard'?'shop '+stores[d.shopIdx].shopId:'merchant '+d.merchantId}</small></div></div>`,
+    skus,whoCell(d),draftTargetCell(d),`<span class="dxTime" title="${esc(d.updatedAt||'—')}">${relTime(d.updatedAt)}</span>`,stCell,
     `<div class="dxActs">${mainAct}${launched?'':btn('编辑','draftEdit',d.id)}<button type="button" class="dxMoreBtn" data-act="draftMore" data-key="${d.id}" aria-label="更多操作" title="更多操作">⋯</button></div>`]
   }))}</div>`:empty('暂无匹配草稿。'+link('公共/素材库','前往素材库认领'))
  }
@@ -550,7 +571,7 @@ function draftBoxView(){
 function draftMoreModal(key){
  const [id,shopIdx]=String(key||'').split(':'),d=getDraft(id);if(!d)return
  const launched=d.type==='global'&&isLaunched(d)
- const shared=[launched?'':btn('编辑商品','draftEdit',d.id),d.type==='global'&&draftComplete(d)&&!launched?btn('发布','draftPublish',d.id):'',btn('转交负责人','draftTransfer',d.id),btn('操作记录','draftHistory',d.id),(d.source&&(d.source.platform||d.source.url))?btn('查看来源','draftSource',d.id):'',d.type==='global'?btn('复制为新草稿','draftCopy',d.id):'',d.type==='global'?btn('复制到其他主体','draftCopyOther',d.id):'',d.type==='global'&&d.globalItemId?btn('全球商品详情','globalView',d.id):(isLaunched(d)?btn('在线商品管理','inOnline',d.id):''),d.type==='global'&&shopIdx!=null?btn('移除本店目标','targetRemove',d.id+':'+shopIdx):'',canRemoveDraft(d)?btn('移除草稿','draftRemove',d.id):''].filter(Boolean)
+ const shared=[launched?'':btn('编辑商品','draftEdit',d.id),d.type==='global'&&draftComplete(d)&&!launched?btn('发布','draftPublish',d.id):'',btn('转交负责人','draftTransfer',d.id),btn('操作记录','draftHistory',d.id),(d.source&&(d.source.platform||d.source.url))?btn('查看来源','draftSource',d.id):'',d.type==='global'?btn('复制为新草稿','draftCopy',d.id):'',d.type==='global'?btn('复制到其他主体','draftCopyOther',d.id):'',d.type==='global'&&d.globalItemId?btn('全球商品详情','globalView',d.id):(isLaunched(d)?btn('管理在线商品','inOnline',d.id):''),d.type==='global'&&shopIdx!=null?btn('移除本店目标','targetRemove',d.id+':'+shopIdx):'',canRemoveDraft(d)?btn('移除草稿','draftRemove',d.id):''].filter(Boolean)
  return modal('更多操作 · '+esc(d.name||d.id),`<p class="hintTxt">${esc(d.id)} · ${esc(d.name||'未命名商品')} · 草稿状态：${esc(draftState(d))}</p><div class="owMenuList">${shared.join('')}</div><div class="actions">${btn('关闭','draftCancel')}</div>`)
 }
 // —— 草稿编辑表单（对齐官方「全球商品 → 新增商品」四段式，左右分栏布局）——
@@ -583,7 +604,7 @@ function catCascade(el){
  if(el.dataset.recat){readDraftForm();openDraftForm()}
 }
 // 编辑表单用：类目三栏级联面板（点击展开 → 一级 → 二级 → 三级叶子）。
-function catPickerHTML(val){
+function catPickerHTML(val,hint){
  const leaf=val&&catById(val)&&catById(val).leaf?val:null
  const anc=catAncestors(val||0),p=catPick||{}
  const open=!!p.open,l1=p.l1||anc[0]||null,l2=p.l2||anc[1]||null
@@ -600,7 +621,7 @@ function catPickerHTML(val){
    <div class="catPanelF"><small>发布必须选到最末级类目；选定后自动加载该类目的必填 / 选填属性</small><button type="button" class="catCancel" data-act="catClose">收起</button></div>
   </div>`:''}
   <input type="hidden" id="dCat" value="${leaf||''}">
-  <div class="catPath" id="dCatPath">${leaf?`<span class="muted">已选叶子类目</span><b>${esc(catPath(leaf))}</b><span class="tag gray">category_id ${leaf}</span>`:'<span class="muted">逐级选择到最末级叶子类目（发布必需）；不同叶子类目要求的属性不同</span>'}</div>`
+  <div class="catPath" id="dCatPath">${leaf?`<span class="muted">已选叶子类目</span><b>${esc(catPath(leaf))}</b><span class="tag gray">category_id ${leaf}</span>`:`<span class="muted">${esc(hint||'逐级选择到最末级叶子类目（发布必需）；不同叶子类目要求的属性不同')}</span>`}</div>`
 }
 // 按叶子类目渲染属性控件：select(+其他自定义) / multiselect 多选 / color 色块 / number+单位 / text / textcount / date / bool；
 // 支持 dep 属性依赖（依赖属性值不满足时隐藏该属性）；选填项默认折叠到前 6 个，可展开全部。
@@ -628,7 +649,9 @@ function attrsHTML(d,attrs,open){
  if(!attrs.length)return `<p class="muted">该类目暂无必填属性。</p>`
  const req=attrs.filter(a=>a.required),opt=attrs.filter(a=>!a.required)
  const limit=Math.max(0,6-req.length)
- const visible=open?attrs:attrs.filter(a=>a.required||opt.indexOf(a)<limit)
+ // 已填写的选填属性始终展示，避免折叠时 readDraftForm 回收不到而被清空
+ const filled=a=>String((d.attributes||{})[a.id]||'').trim()!==''
+ const visible=open?attrs:attrs.filter(a=>a.required||filled(a)||opt.indexOf(a)<limit)
  const hidden=attrs.length-visible.length
  return `<div class="fGrid">${visible.map(a=>`<div class="fld${a.type==='multiselect'||a.type==='color'?' fFull':''}"><span class="fLbl">${esc(a.name)}${a.required?' <em>*</em>':' <span class="fCnt">选填</span>'}${a.dep?` <span class="fCnt">依赖「${esc((categoryAttrs[d.categoryId]||[]).find(x=>x.id===a.dep.id)?.name||'')}」</span>`:''}</span>${attrCtlOf(a,(d.attributes||{})[a.id])}</div>`).join('')}</div>
  ${opt.length>limit?`<button type="button" class="attrMore" data-act="attrToggle">${open?'Show less 收起':`展开全部属性（还有 ${hidden} 项）`}${icon('ChevronDown',14)}</button>`:''}`
@@ -652,7 +675,7 @@ function syncModelsFromTier(target){
 // 三类本地模板字段互不重叠（商品=信息/属性/规格，物流=重量/尺寸/发货天数，定价=售价），同一草稿每类各套一个，互不冲突。
 const TPL_TYPES={product:'商品模板',logistics:'物流模板',pricing:'定价模板'}
 const tplStateTag=t=>t.status==='disabled'?'<span class="status warn">已停用</span>':'<span class="status">启用中</span>'
-const tplNameOf=t=>TPL_TYPES[t?.type||'product']||'商品模板'
+const tplNameOf=t=>t?.type==='sizechart'?'尺码表模板':TPL_TYPES[t?.type||'product']||'商品模板'
 const tplShopIdxs=t=>t?.scope?.shopIdxs||[]
 const draftShopIdxs=d=>d.type==='standard'?(d.shopIdx!=null?[d.shopIdx]:[]):[...new Set((d.targets||[]).map(t=>t.shopIdx))]
 const dimTxt=x=>x&&(x.l>0||x.w>0||x.h>0)?`${x.l}×${x.w}×${x.h} cm`:'—'
@@ -672,10 +695,29 @@ function tplRefText(t){
  return refs.join(' · ')
 }
 function tplSummary(t){
+ if(t.type==='sizechart')return `size_chart_id ${t.sizeChartId} · ${(t.scope||{}).categoryName||''}`
  if(t.type==='logistics')return `${t.weight}kg · ${dimTxt(t.dim)} · ${t.daysToShip} 天发货`
  if(t.type==='pricing'){const f=pricingFormula(t);return f.simple?`成本 × ${t.multiplier} · ${pricingRoundTxt(t.round)}（全球价 CNY）`:`费率 佣${t.commissionPct}% · 交${t.txnPct}% · 服${t.servicePct}% · 广${t.adsPct}% · ${t.profitMode==='amount'?'利润 ¥'+t.profitVal:'毛利 '+t.profitVal+'%'} · ${pricingRoundTxt(t.round)}`}
  return `${t.title?'含标题 · ':''}${t.brand||'—'}${t.tier?' · 含规格':''}${t.attributes?' · 含属性':''} · ${tplRefText(t)}`
 }
+// 定价模板列表 / 预览用：费率合计、利润、取整三块事实 + 精简公式（与 pricingFormula 同源）
+function tplPriceInfo(t){
+ const f=pricingFormula(t),n=(v,d)=>(v==null||v==='')?d:+v
+ if(f.simple)return {kvs:[['加价倍数',`成本 × ${+t.multiplier||0}`],['利润','—'],['取整',pricingRoundTxt(t.round)]],formula:f.desc,rates:''}
+ const comm=n(t.commissionPct,12),txn=n(t.txnPct,2),svc=n(t.servicePct,2.5),ads=n(t.adsPct,0),disc=n(t.discountPct,0)
+ const margin=t.profitMode==='amount'?0:n(t.profitVal,0),amt=t.profitMode==='amount'?n(t.profitVal,0):0
+ const extra=n(t.domesticShip,0)+n(t.packaging,0)+n(t.firstLeg,0),total=comm+txn+svc+ads+disc
+ const num=(+t.cost>0?`采购成本 ¥${t.cost}`:'采购成本')+(extra?` + 运费包材 ${+extra.toFixed(2)}`:'')+(amt?` + 利润 ${amt}`:'')
+ const denom=`1 − 费率 ${+total.toFixed(1)}%`+(margin?` − 毛利 ${margin}%`:'')
+ return {kvs:[['费率合计',`${+total.toFixed(1)}%`],['利润',amt?`目标利润 ¥${amt}`:`目标毛利 ${margin}%`],['取整',pricingRoundTxt(t.round)]],formula:`(${num}) ÷ (${denom})`,rates:`佣 ${comm}% · 交 ${txn}% · 服 ${svc}% · 广 ${ads}%${disc?` · 折扣预留 ${disc}%`:''}`}
+}
+// 模板 id 解析：本地模板 TPL* 或平台尺码表 sc:<id>（套用弹窗里四类资产统一走 tplPlan）
+function resolveTpl(id){
+ if(!id)return null
+ if(String(id).startsWith('sc:')){const x=db.sizeCharts.find(v=>v.id===String(id).slice(3));return x?{id:'sc:'+x.id,type:'sizechart',scId:x.id,sizeChartId:x.sizeChartId,name:x.name,status:'active',version:1,scope:{categoryId:x.categoryId,categoryName:x.categoryName,shopIdxs:[]}}:null}
+ return db.templates.find(t=>t.id===id)||null
+}
+const tplSizeCharts=()=>db.sizeCharts.filter(x=>scoped().some(s=>s.i===x.shopIdx))
 function tplScopeMatch(tpl,d){
  const ss=tplShopIdxs(tpl)
  if(ss.length&&!draftShopIdxs(d).some(i=>ss.includes(i)))return {ok:false,reason:'适用店铺不匹配（模板限定：'+ss.map(i=>stores[i]?.name||i).join('、')+'；草稿目标店铺：'+(draftShopIdxs(d).map(i=>stores[i]?.name||i).join('、')||'未分配')+'）'}
@@ -801,6 +843,8 @@ function tplPlan(tpl,d,mode='overwrite',dry=true){
   applyLogi(tpl,'物流模板')
  }else if(tpl.type==='pricing'){
   applyPricing(tpl)
+ }else if(tpl.type==='sizechart'){
+  applySizeChart({type:'platform',scId:tpl.scId,sizeChartId:tpl.sizeChartId})
  }
  return {steps,skipped,changed}
 }
@@ -809,16 +853,18 @@ function applyTemplate(tpl,d,mode='overwrite'){return tplPlan(tpl,d,mode,false)}
 function templatePickModal(act,titleText){
  const list=db.templates.filter(t=>t.status==='active')
  const groups=['product','logistics','pricing'].map(ty=>{const arr=list.filter(t=>t.type===ty);if(!arr.length)return '';return `<div class="pickGroup"><b>${TPL_TYPES[ty]} <small>本地模板 · 套用后写回草稿字段</small></b>${arr.map(t=>`<button class="result" data-act="${act}" data-key="${t.id}"><span>${esc(t.name)}${t.scope?.categoryId?'':' <em class="tagTag">通用</em>'}</span><small>${esc(tplSummary(t))} · ${esc(tplScopeTxt(t))}</small></button>`).join('')}</div>`}).join('')
- return modal(titleText||'套用模板',list.length?`<p><small>先看差异预览，再选「仅补空白」或「覆盖已填」。模板只写入本机草稿，不回写已发布商品。</small></p>${groups}<div class="actions">${btn('取消','draftCancel')}</div>`:'<p class="muted">暂无可用模板，可在「商品管理 → 模板管理」新建，或在编辑商品时「存为模板」。</p><div class="actions">'+btn('关闭','draftCancel')+'</div>',true)
+ const scs=act==='tplPreview'?tplSizeCharts():[]
+ const scGroup=scs.length?`<div class="pickGroup"><b>尺码表模板 <small>平台同步 · 只读 · 套用写入草稿 size_chart_info（按草稿类目 / 店铺能力校验，不满足自动跳过）</small></b>${scs.map(x=>{const s=stores[x.shopIdx];return `<button class="result" data-act="${act}" data-key="sc:${x.id}"><span>${esc(x.name)}${x.isDefault?' <em class="tagTag">类目默认</em>':''}</span><small>size_chart_id ${x.sizeChartId} · ${esc(x.categoryName)} · ${esc(s.code)} ${esc(s.name)}</small></button>`}).join('')}</div>`:''
+ return modal(titleText||'套用模板',list.length?`<p><small>先看差异预览，再选「仅补空白」或「覆盖已填」。模板只写入本机草稿，不回写已发布商品。</small></p>${groups}${scGroup}<div class="actions">${btn('取消','draftCancel')}</div>`:'<p class="muted">暂无可用模板，可在「商品管理 → 模板管理」新建，或在编辑商品时「存为模板」。</p><div class="actions">'+btn('关闭','draftCancel')+'</div>',true)
 }
 // 编辑页套用前的差异预览（dry-run，不修改草稿）
 function tplPreviewModal(tplId){
- const tpl=db.templates.find(t=>t.id===tplId);if(!tpl||!editing)return openDraftForm()
+ const tpl=resolveTpl(tplId);if(!tpl||!editing)return openDraftForm()
  const plan=tplPlan(tpl,editing,'overwrite',true)
  let body=''
  if(plan.blocked){body=`<p class="formErr" style="display:block">${esc(plan.blocked)}</p>`}
  else{
-  body=`<p><small>草稿 <b>${esc(editing.name||editing.id)}</b>${editing.categoryName?' · '+esc(editing.categoryName):' · 未选类目'} ｜ 模板「${esc(tpl.name)}」v${tpl.version||1} · ${tplNameOf(tpl)}（本地）</small></p>`
+  body=`<p><small>草稿 <b>${esc(editing.name||editing.id)}</b>${editing.categoryName?' · '+esc(editing.categoryName):' · 未选类目'} ｜ 模板「${esc(tpl.name)}」v${tpl.version||1} · ${tplNameOf(tpl)}（${tpl.type==='sizechart'?'平台同步 · 只读':'本地'}）</small></p>`
   body+=table(['字段','当前值','模板值','覆盖模式结果'],plan.steps.map(s=>{
    if(s.rows)return [`<b>${esc(s.label)}</b>`,s.rows.map(r=>`${esc(r.sku)}：${esc(r.cur)}`).join('<br>')||'—',s.rows.map(r=>`${esc(r.sku)}：${esc(r.val)}`).join('<br>')||'—',s.rows.map(r=>TPL_RES_TXT[r.res]).join('<br>')||'—']
    return [esc(s.label),esc(s.cur),esc(s.val),TPL_RES_TXT[s.res]]
@@ -901,7 +947,7 @@ function openDraftForm(errors){
     <div class="dfStepNote">${icon('Sparkles',15)}<span>字段权限：类目 / 属性 / 品牌 / 规格为 MTSKU 全球级；标题 / 描述 / 价格 / 库存可同步到店铺；物流为 MPSKU 店铺级。</span></div>
    </nav>
    <div class="dfMain">
-    ${errors&&errors.length?`<div class="formErr"><b>请先修正以下问题：</b><ul>${errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:''}
+    ${errors&&errors.length?`<div class="formErr"><b>预检未通过，还有 ${errors.length} 项需要修正（点击直接跳到对应步骤）：</b><ul>${errors.map(e=>`<li>${e}</li>`).join('')}</ul></div>`:''}
     ${d.type==='global'
       ?`<div class="apiBanner"><b>${hasPublished?'global_product.update_global_item / update_price / update_stock':'global_product.add_global_item（首次发布时创建）'}</b><span>${hasPublished?'保存即修改 merchant 级全球商品（MTSKU），再按下方同步开关调用 update_global_item / update_price，并以 set_sync_field 记录同步字段。此处库存只维护 CNZ 中国跨境仓初始值（保存时以 global_product.update_stock 的 seller_stock 同步）；3PF 本地仓等多仓库存在「在线商品 → 全球商品 → 改多仓库存」按 location_id 维护。':'尚未发布：当前只保存本机草稿与 CNZ 初始库存，首次发布时才调用 add_global_item 生成 global_item_id；发布上线后的改价 / 改库存 / 改资料统一在「在线商品 → 全球商品」进行。'}</span></div>`
       :`<div class="apiBanner"><b>product.add_item / update_item（shop 级）</b><span>普通商品草稿发布到 shop ${stores[d.shopIdx]?.shopId}（${stores[d.shopIdx]?.code} · ${siteCurrency[stores[d.shopIdx]?.code]}）；已发布后的单店修改在「在线商品 → 店铺商品 → 编辑」中调用 product.update_item / update_price / update_stock。</span></div>`}
@@ -989,9 +1035,11 @@ function openDraftForm(errors){
       :saveBtn+btn('创建全球商品','draftSave',d.id).replace('<button','<button data-pub="global"')+pubBtn('创建并发布到店铺','1')
    })()}</div>
   </div>`
- const prev=dialog.querySelector('.dfMain');if(prev&&dialog.classList.contains('draftFormDlg'))formScrollTop=prev.scrollTop
+ const prev=dialog.querySelector('.dfMain');if(prev&&dialog.classList.contains('draftFormDlg')&&!tplKeepScroll)formScrollTop=prev.scrollTop
  openFormDlg(html)
  const m=dialog.querySelector('.dfMain');if(m)m.scrollTop=formScrollTop
+ tplKeepScroll=false
+ if(d&&d._jump){const j=d._jump;delete d._jump;const jsec=document.getElementById(j);if(jsec){dialog.querySelectorAll('.dfStep').forEach(b=>b.classList.toggle('on',b.dataset.key===j));jsec.scrollIntoView({block:'start'})}}
 }
 function readDraftForm(){
  if(!dialog.querySelector('#dName'))return
@@ -1130,10 +1178,26 @@ function publishModal(draftId){
  const d=getDraft(id);if(!d)return
  const onlyS=onlyShop!=null?stores[+onlyShop]:null
  const errs=draftErrors(d)
- if(errs.length)return modal('发布预检未通过 · '+(d.name||d.id),`<h4 class="formSec">发布预检</h4><ul class="pfList">${preflight(d).filter(x=>!x.ok).map(x=>`<li class="${x.warn?'warn':'bad'}">${x.warn?'⚠':'✗'} ${esc(x.label)}${x.hint?` <small>${esc(x.hint)}</small>`:''}</li>`).join('')}</ul><div class="actions">${btn('去完善资料','draftEdit',d.id,'primary')}</div>`,true)
+ if(errs.length)return modal('发布预检未通过 · '+(d.name||d.id),`<h4 class="formSec">发布预检</h4><ul class="pfList">${preflight(d).filter(x=>!x.ok).map(x=>`<li class="${x.warn?'warn':'bad'}">${x.warn?'⚠':'✗'} ${esc(x.label)}${x.hint?` <small>${esc(x.hint)}</small>`:''}</li>`).join('')}</ul><div class="actions">${btn('取消','draftCancel')}${btn('去完善资料','draftFix',d.id,'primary')}</div>`,true)
  if(d.type==='standard'){
-  const s=stores[d.shopIdx],ok=!db.disabled.includes(s.i)
-  return modal('发布 · '+d.name,`<p>普通商品（v2.product.add_item）→ ${s.name}（${s.code} · ${s.type}${s.upgraded?' · 已升级':' · 未升级全球商品'}）</p><p class="hintTxt">未升级全球商品 / 本土 / SIP 店铺没有全球商品层，直接调用 product.add_item 在当前店铺上架，生成一条发布任务。</p>`+(ok?`<div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="draftDoPublish" data-key="${d.id}">创建发布任务</button></div><p id="pubHint"></p>`:'<p class="danger">该店铺待授权，请先在公共/平台店铺完成模拟授权。</p><div class="actions">'+btn('关闭','draftCancel')+'</div>'),true)
+  const s=stores[d.shopIdx],ok=!db.disabled.includes(s.i),cur=siteCurrency[s.code]
+  const pf=preflight(d),pfBad=pf.filter(x=>!x.ok&&!x.warn),pfWarn=pf.filter(x=>!x.ok&&x.warn)
+  const reqAttrs=(categoryAttrs[d.categoryId]||[]).filter(a=>a.required),attrDone=reqAttrs.filter(a=>String((d.attributes||{})[a.id]||'').trim()).length
+  const rows=d.models.map(m=>{const p=cnyToLocal(m.price,s.code),iss=p<s.priceLimit[0]||p>s.priceLimit[1];return `<tr><td>${esc(m.label||'默认')}<br><small>${esc(m.sku||'—')}</small></td><td>${fmtCur(m.price,'CNY')}</td><td><b class="${iss?'danger':''}">${fmtCur(p,cur)}${iss?' ⚠':''}</b><small>× ${s.code} 汇率</small></td><td>${fmtPriceRange(s)}</td><td>${m.stock}</td></tr>`}).join('')
+  return modal('发布 · '+esc(d.name||d.id),
+   `<div class="tlMeta"><span>item <b>${esc(d.id)}</b></span><span>${esc(s.name)}（${esc(s.code)} · ${esc(s.type)}${s.upgraded?' · 已升级':' · 未升级全球商品'}）</span><span>shop ${esc(s.shopId)}</span><span>${pfBad.length?`<b class="danger">${pfBad.length} 项待完善</b>`:'<b>预检通过</b>'}</span></div>
+   <div class="apiBanner"><b>product.add_item（shop 级 · 单店一次）</b><span>未升级全球商品 / 本土 / SIP 店铺没有全球商品层，直接在当前店铺上架并生成一条发布任务；提交后可在「发布记录」查看结果。</span></div>
+   <h4 class="formSec">待发布商品摘要 <small>资料取自当前草稿，如需修改请点「取消」后回草稿编辑</small></h4>
+   <div class="roGrid">
+    <div><small>商品图片</small><b>${(d.images||[]).length} 张${(d.images||[]).length?'':'（缺主图）'}</b></div>
+    <div><small>类目</small><b>${esc(d.categoryName||catPath(d.categoryId)||'—')}</b></div>
+    <div><small>必填属性</small><b>${attrDone} / ${reqAttrs.length}${attrDone<reqAttrs.length?'（有未填）':''}</b></div>
+    <div><small>重量 / 发货天数</small><b>${d.weight??'—'} kg · ${d.daysToShip??'—'} 天</b></div>
+   </div>
+   <h4 class="formSec">价格换算与库存 <small>草稿按 CNY 录入，发布时按 ${esc(s.code)} 汇率换算并校验 price_limit</small></h4>
+   <div class="wrap"><table class="skuTable"><thead><tr><th>规格 / SKU</th><th>草稿价（CNY）</th><th>站点售价（${cur}）</th><th>价格区间</th><th>库存</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <p class="hintTxt">${pfWarn.length?`另有 ${pfWarn.length} 项提示不影响发布：${pfWarn.map(x=>esc(x.label)).join('、')}。`:'预检无提示项。'}发布成功后生成 item_id，库存按 SKU 写入 seller_stock${(s.locations&&s.locations.length>1)?'（多仓店铺写入默认仓）':''}。</p>
+   ${ok?`<div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="draftDoPublish" data-key="${d.id}">创建发布任务并上架到 ${esc(s.code)}</button></div><p id="pubHint" class="danger"></p>`:'<p class="danger">该店铺待授权，请先在公共/平台店铺完成模拟授权。</p><div class="actions">'+btn('关闭','draftCancel')+'</div>'}`,true)
  }
  const opts=eligibleTargets(d),published=(d.targets||[]).filter(t=>t.status==='成功'&&t.itemId)
  const gmin=Math.min(...d.models.map(m=>m.price)),gmax=Math.max(...d.models.map(m=>m.price))
@@ -1269,6 +1333,10 @@ function publishDraftToShops(d,shopIdxs){
 }
 // —— 在线商品：店铺商品（MPSKU · shop 级）与全球商品（MTSKU · merchant 级）——
 let siPicked=new Set(),siVisibleKeys=[],siPageKeys=[],gpPicked=new Set(),gpVisibleIds=[],gpPageIds=[]
+const shTaskPolicy={
+ id:t=>t.taskId,inScope:t=>scoped().some(s=>s.i===t.shopIdx),
+ query:t=>t.status==='待核实',retry:t=>t.status==='失败'&&t.errorCode!=='RESULT_UNKNOWN'
+}
 let taskPicked=new Set(),taskVisibleIds=[],taskPageIds=[]
 let tplPicked=new Set(),tplVisibleIds=[],tplPageIds=[]
 // 店铺能力 → 发布链路：已升级 CNSC 全球商品店铺走 global_product；未升级 / 本土 / SIP 走 product.add_item；3PF 只影响库存字段不改变链路
@@ -1413,7 +1481,7 @@ function shopProductsHtml(base){
    siCostCell(si,s,key),
    `<span class="owState ${st==='在售'?'ok':st==='售罄'?'warn':st==='下架'?'gray':'gray'}">${esc(st)}</span>`,
    `<span class="owTime" title="${esc(si.updatedAt||'—')}">${relTime(si.updatedAt)}</span>`,
-   `<div class="owActs"><button class="owEdit" type="button" data-act="siEdit" data-key="${key}">编辑</button>${si.origin==='global'&&gd&&gd.models&&gd.models.length?`<button type="button" class="owQuick" data-act="globalStock" data-key="${gd.id}" title="共享库存：改 CNZ 会同步所有已发布站点，保存前二次确认">改库存</button>`:''}<button type="button" class="owMoreBtn" data-act="siMore" data-key="${key}" aria-label="更多操作" title="更多操作">⋯</button></div>`]
+   `<div class="owActs"><button class="owEdit" type="button" data-act="siEdit" data-key="${key}">编辑</button>${si.origin==='global'&&gd&&gd.models&&gd.models.length?`<button type="button" class="owQuick" data-act="globalStock" data-key="${gd.id}" title="共享库存：改 CNZ 会同步所有已发布站点，保存前二次确认">改库存</button>`:si.origin!=='global'?`<button type="button" class="owQuick" data-act="siStock" data-key="${key}" title="本地创建商品：按 SKU 改本店库存（product.update_stock）">改库存</button>`:''}<button type="button" class="owMoreBtn" data-act="siMore" data-key="${key}" aria-label="更多操作" title="更多操作">⋯</button></div>`]
  })
  const tableHTML=rows.length?`<div class="owTable">${panel([canPickRows()?`<input type="checkbox" data-sipickall="1" ${allChecked?'checked':''} aria-label="全选当前页">`:'','商品','店铺 / 类型','SKU · 售价 · 库存','成本价 · 毛利','状态','更新时间','操作'],rows)}</div>`:empty('当前范围暂无店铺商品。'+link('商品管理/采集箱','从采集箱发布'))
  return onlineTop('店铺商品',base,db.drafts.filter(d=>d.type==='global'&&d.globalItemId&&draftInScope(d)),pills)+toolbar+tableHTML+bulk+pagerHTML(list.length,pg,pageCount)
@@ -1524,8 +1592,10 @@ function sizeChartFieldHTML(d){
 }
 const scUsedBy=id=>db.drafts.filter(d=>{const e=effectiveSizeChart(d);return e&&e.type==='template'&&e.templateId===id}).length
 const tplUsableDrafts=t=>db.drafts.filter(d=>!(d.targets||[]).some(x=>x.status==='成功')&&tplScopeMatch(t,d).ok).length
-function tplScopeCell(t){const sc=t.scope||{};return `<b>${esc(sc.categoryId?(sc.categoryName||catPath(sc.categoryId)):'不限类目')}</b><br><small>${tplShopIdxs(t).length?tplShopIdxs(t).map(i=>esc(stores[i]?.name||i)).join('、'):'全部店铺'}</small>`}
-function tplRowActions(t){return `<div class="tpActs">${t.type==='pricing'?btn('试算','tplCalc',t.id,'primary'):btn('编辑','tplEdit',t.id,'primary')}${t.type==='pricing'?btn('编辑','tplEdit',t.id):''}${btn('复制','tplCopy',t.id)}${btn(t.status==='disabled'?'启用':'停用','tplToggle',t.id)}${btn('删除','tplDel',t.id)}</div>`}
+function tplScopeCell(t){const sc=t.scope||{};return `<div class="tpScope"><b>${esc(sc.categoryId?(sc.categoryName||catPath(sc.categoryId)):'不限类目')}</b><small>${tplShopIdxs(t).length?tplShopIdxs(t).map(i=>esc(stores[i]?.name||i)).join('、'):'全部店铺'}</small></div>`}
+const tpNameCell=t=>`<div class="tpName"><b>${esc(t.name)}</b><div class="tpMeta"><code>${esc(t.id)}</code><span class="tagTag">本地模板</span><span>v${t.version||1}</span><span>${esc(String(t.updatedAt||'—').slice(5,16))} · ${esc(userName(t.by))}</span></div></div>`
+// 各页签主操作统一为「编辑」（实心主按钮），定价模板另有「试算」作次要操作
+function tplRowActions(t){return `<div class="tpActs">${btn('编辑','tplEdit',t.id,'primary')}${t.type==='pricing'?btn('试算','tplCalc',t.id):''}${btn('复制','tplCopy',t.id)}${btn(t.status==='disabled'?'启用':'停用','tplToggle',t.id)}${btn('删除','tplDel',t.id)}</div>`}
 const tplPanel=(head,rows)=>'<div class="tplTbl">'+panel(head,rows)+'</div>';
 function templateCenter(){
  const tab=state.tab||'商品模板'
@@ -1561,17 +1631,17 @@ function tplListTab(type){
  const tplBulk=canPickRows()&&tplSelN?`<div class="bulkDock"><small>已选 <b>${tplSelN}</b> 项${tplPageCount>1?'（跨页保留）':''}</small><span class="bulkSep"></span><button type="button" class="bulkBtn primary" data-act="tplBatchOn">批量启用</button><button type="button" class="bulkBtn" data-act="tplBatchOff">批量停用</button><button type="button" class="bulkBtn" data-act="tplBatchCopy">批量复制</button><button type="button" class="bulkBtn danger" data-act="tplBatchDelete">批量删除</button><button type="button" class="bulkBtn ghost" data-act="tplClearPick">取消选择</button><small class="bulkHint">模板只作用于草稿，不回写已发布商品</small></div>`:''
  if(type==='product'){
   const banner=`<div class="apiBanner"><b>商品模板 · 类目级商品骨架（本地模板，Shopee 无模板级 API）· 通过引用组合物流模板 / 定价模板 / 尺码表</b><span>自有区块：类目 / 标题 / 描述 / 类目属性（get_attributes）/ 品牌 / 规格 tier_variation / SKU 预设（含采购成本）/ 保存状况 / 保修期 / 产地 / 货号；引用区块：物流模板（weight / dimension / days_to_ship）、定价模板（按 SKU 成本算全球价 CNY）、尺码表（平台模板 size_chart_id 或图片 size_chart）。引用只存 id，不存副本：改一次被引用模板，所有引用它的商品模板同步生效。作用域 = 适用类目 × 适用店铺；套用前先展示差异预览（仅补空白 / 覆盖已填），只写草稿字段，保存仍由 add_global_item / update_global_item / product.update_item 提交。</span></div>`
-  const rows=tplPageList.map(t=>[pickCell(t),`<div class="tpName"><b>${esc(t.name)}</b><div class="tpMeta"><code>${esc(t.id)}</code><span class="tagTag">本地模板</span><span>v${t.version||1}</span><span>${esc(String(t.updatedAt||'—').slice(5,16))} · ${esc(userName(t.by))}</span></div></div>`,tplScopeCell(t),`<small>${esc(tplSummary(t))}</small>`,`${t.tier?`<span class="status">规格 ${t.tier.length} 维</span>`:'—'} ${t.attributes?`<span class="status">属性 ${Object.keys(t.attributes).length} 项</span>`:'—'}`,`${tplUsableDrafts(t)} 份`,tplStateTag(t),tplRowActions(t)])
-  return tpNote(banner)+toolbar+(rows.length?tplPanel([pickHead,'模板 / 更新','适用类目 / 店铺','字段摘要 · 引用链（物流 / 定价 / 尺码表）','规格 / 属性','可套用草稿','状态','操作'],rows):empty('暂无符合条件的商品模板。可在编辑商品时「存为模板」，或点右上角「＋ 新建商品模板」。'))+tplBulk+pagerHTML(list.length,tplPg,tplPageCount)
+  const rows=tplPageList.map(t=>[pickCell(t),tpNameCell(t),tplScopeCell(t),`<div class="tpBrief"><small>${esc(tplSummary(t))}</small>${t.tier||t.attributes?`<div class="tpChips">${t.tier?`<span class="status">规格 ${t.tier.length} 维</span>`:''}${t.attributes?`<span class="status">属性 ${Object.keys(t.attributes).length} 项</span>`:''}</div>`:''}</div>`,`<span class="tpNum">${tplUsableDrafts(t)} 份</span>`,tplStateTag(t),tplRowActions(t)])
+  return tpNote(banner)+toolbar+(rows.length?tplPanel([pickHead,'模板 / 更新','适用类目 / 店铺','字段摘要 · 引用链（物流 / 定价 / 尺码表）','可套用草稿','状态','操作'],rows):empty('暂无符合条件的商品模板。可在编辑商品时「存为模板」，或点右上角「＋ 新建商品模板」。'))+tplBulk+pagerHTML(list.length,tplPg,tplPageCount)
  }
  if(type==='logistics'){
   const banner=`<div class="apiBanner"><b>物流模板 · 本地模板（Open Platform 只有 logistics.get_channel_list / logistics.get_shipping_parameter 查渠道与运费参数，没有物流模板接口）</b><span>模板只保存商品侧运费字段：重量 weight / 包裹尺寸 dimension / 发货天数 days_to_ship。物流渠道 logistic_info 与货到付款 cod 是店铺商品（MPSKU）级参数，在「在线商品 → 店铺商品 → 编辑」里用 product.update_item 设置，模板不写。</span></div>`
-  const rows=tplPageList.map(t=>[pickCell(t),`<div class="tpName"><b>${esc(t.name)}</b><div class="tpMeta"><code>${esc(t.id)}</code><span class="tagTag">本地模板</span><span>v${t.version||1}</span><span>${esc(String(t.updatedAt||'—').slice(5,16))} · ${esc(userName(t.by))}</span></div></div>`,tplScopeCell(t),`${t.weight} kg · ${dimTxt(t.dim)} · ${t.daysToShip} 天发货`,`<small>${esc(t.note||'—')}</small>`,`${tplUsableDrafts(t)} 份`,tplStateTag(t),tplRowActions(t)])
-  return tpNote(banner)+toolbar+(rows.length?tplPanel([pickHead,'模板 / 更新','适用类目 / 店铺','重量 / 尺寸 / 发货天数','说明','可套用草稿','状态','操作'],rows):empty('暂无符合条件的物流模板，点右上角「＋ 新建物流模板」。'))+tplBulk+pagerHTML(list.length,tplPg,tplPageCount)
+  const rows=tplPageList.map(t=>[pickCell(t),tpNameCell(t),tplScopeCell(t),`<div class="tplFact"><span class="tpKv"><small>重量</small><b>${t.weight} kg</b></span><span class="tpKv"><small>包裹尺寸</small><b>${dimTxt(t.dim)}</b></span><span class="tpKv"><small>发货天数</small><b>${t.daysToShip} 天</b></span></div>${t.note?`<small class="tpEll" title="${esc(t.note)}">${esc(t.note)}</small>`:''}`,`<span class="tpNum">${tplUsableDrafts(t)} 份</span>`,tplStateTag(t),tplRowActions(t)])
+  return tpNote(banner)+toolbar+(rows.length?tplPanel([pickHead,'模板 / 更新','适用类目 / 店铺','重量 · 包裹尺寸 · 发货天数','可套用草稿','状态','操作'],rows):empty('暂无符合条件的物流模板，点右上角「＋ 新建物流模板」。'))+tplBulk+pagerHTML(list.length,tplPg,tplPageCount)
  }
  const banner=`<div class="apiBanner"><b>定价模板 · 本地模板（Shopee 无定价模板 API）</b><span>公式：全球价（CNY）= 采购成本 × 加价倍数（四舍五入取整或保留 2 位小数）。套用后改写草稿 SKU 的全球价；发布 / 保存时按站点汇率换算为站点币种，并通过 price_limit 校验（product.update_price / global_product.update_price）。点「试算」可按采购成本看各站点换算价与平台费用估算。</span></div>`
- const rows=tplPageList.map(t=>[pickCell(t),`<div class="tpName"><b>${esc(t.name)}</b><div class="tpMeta"><code>${esc(t.id)}</code><span class="tagTag">本地模板</span><span>v${t.version||1}</span><span>${esc(String(t.updatedAt||'—').slice(5,16))} · ${esc(userName(t.by))}</span></div></div>`,tplScopeCell(t),`${tplSummary(t)}`,`<small>${esc(t.note||'—')}</small>`,`${tplUsableDrafts(t)} 份`,tplStateTag(t),tplRowActions(t)])
- return tpNote(banner)+toolbar+(rows.length?tplPanel([pickHead,'模板 / 更新','适用范围','公式','说明','可套用草稿','状态','操作'],rows):empty('暂无符合条件的定价模板，点右上角「＋ 新建定价模板」。'))+tplBulk+pagerHTML(list.length,tplPg,tplPageCount)
+ const rows=tplPageList.map(t=>{const pi=tplPriceInfo(t);return [pickCell(t),tpNameCell(t),tplScopeCell(t),`<div class="tplFact">${pi.kvs.map(([k,v])=>`<span class="tpKv"><small>${esc(k)}</small><b>${esc(v)}</b></span>`).join('')}</div><div class="tplFormula" title="${esc(pi.formula)}">${esc(pi.formula)}</div>${pi.rates?`<small class="tpEll" title="${esc(pi.rates+(t.note?' ｜ 说明：'+t.note:''))}">${esc(pi.rates)}${t.note?' ｜ '+esc(t.note):''}</small>`:''}`,`<span class="tpNum">${tplUsableDrafts(t)} 份</span>`,tplStateTag(t),tplRowActions(t)]})
+ return tpNote(banner)+toolbar+(rows.length?tplPanel([pickHead,'模板 / 更新','适用范围','费率 · 利润 · 取整 / 定价公式','可套用草稿','状态','操作'],rows):empty('暂无符合条件的定价模板，点右上角「＋ 新建定价模板」。'))+tplBulk+pagerHTML(list.length,tplPg,tplPageCount)
 }
 function sizeChartsTab(){
  const inScopeCharts=db.sizeCharts.filter(x=>scoped().some(s=>s.i===x.shopIdx))
@@ -1586,9 +1656,9 @@ function sizeChartsTab(){
  const rows=list.map(x=>{
   const s=stores[x.shopIdx],lim=sizeChartLimit(x.categoryId,s),canTpl=lim.template
   const src=s.type==='本土店'?'Seller Center':'CBSC'
-  return [`<div class="tpName"><b>${esc(x.name)}</b><div class="tpMeta"><code>size_chart_id ${x.sizeChartId}</code><span class="tagTag">平台同步</span><span>同步 ${esc((x.syncedAt||'—').slice(5,16))}</span></div></div>`,`${storeLabel(s)}<small>${s.code} · ${esc(s.type)}${s.upgraded?' · 已升级 CNSC':' · 未升级'}${s.merchantId?' · merchant '+s.merchantId:' · shop '+s.shopId}</small>`,`${esc(x.categoryName)}<br><small>category_id ${x.categoryId} · ${lim.mandatory?'<b class="danger">尺码表必填（size_chart_mandatory=true）</b>':'选填（size_chart_mandatory=false）'} · 来源 ${src}</small>`,`${esc((x.metrics||[]).join(' / '))}（${esc(x.unit)}）<br><small>${x.rows.length} 个尺码行</small>`,canTpl?(x.isDefault?'<span class="status">类目默认</span>':'<span class="muted">—</span>'):'<small class="muted">未升级店铺仅支持图片 size_chart</small>',`${scUsedBy(x.id)} 份`,`<div class="tpActs">${btn('查看','scView',x.id,'primary')}${canTpl?(x.isDefault?btn('取消默认','scDefault',x.id):btn('设为类目默认','scDefault',x.id)):'<span class="muted">改用图片 size_chart</span>'}</div>`]
+  return [`<div class="tpName"><b>${esc(x.name)}</b><div class="tpMeta"><code>size_chart_id ${x.sizeChartId}</code><span class="tagTag">平台同步</span><span>同步 ${esc((x.syncedAt||'—').slice(5,16))}</span></div></div>`,`${storeLabel(s)}<small>${s.code} · ${esc(s.type)}${s.upgraded?' · 已升级 CNSC':' · 未升级'}${s.merchantId?' · merchant '+s.merchantId:' · shop '+s.shopId}</small>`,`${esc(x.categoryName)}<br><small>category_id ${x.categoryId} · ${lim.mandatory?'<b class="danger">尺码表必填（size_chart_mandatory=true）</b>':'选填（size_chart_mandatory=false）'} · 来源 ${src}</small>`,`${esc((x.metrics||[]).join(' / '))}（${esc(x.unit)}）<br><small>${x.rows.length} 个尺码行</small>`,canTpl?(x.isDefault?'<span class="status">类目默认</span>':'<span class="muted">—</span>'):'<small class="muted">未升级店铺仅支持图片 size_chart</small>',`<span class="tpNum">${scUsedBy(x.id)} 份</span>`,`<div class="tpActs">${btn('查看','scView',x.id,'primary')}${canTpl?(x.isDefault?btn('取消默认','scDefault',x.id):btn('设为类目默认','scDefault',x.id)):'<span class="muted">改用图片 size_chart</span>'}</div>`]
  })
- return stat+tpNote(banner)+toolbar+(rows.length?tplPanel(['尺码表模板 / 同步时间','站点 / 店铺','类目 · 是否必填','度量项 · 尺码行','类目默认 / 被引用','操作'],rows):empty('当前范围暂无平台尺码表模板。点右上角「同步平台尺码表」模拟调用 global_product.get_size_chart_list。'))
+ return stat+tpNote(banner)+toolbar+(rows.length?tplPanel(['尺码表模板 / 同步时间','站点 / 店铺','类目 · 是否必填','度量项 · 尺码行','类目默认','被引用','操作'],rows):empty('当前范围暂无平台尺码表模板。点右上角「同步平台尺码表」模拟调用 global_product.get_size_chart_list。'))
 }
 function scViewModal(id){
  const x=db.sizeCharts.find(v=>v.id===id);if(!x)return
@@ -1602,17 +1672,34 @@ function scViewModal(id){
 }
 // ============ 商品模板：类目级完整商品表单（本地模板，字段与「采集箱 → 编辑商品」同源，保存不做校验） ============
 let tplDraft=null
+// 商品模板表单里就地新建 / 编辑物流 / 定价模板时记下返回目标（保存 / 取消后回到商品模板表单并保留已填内容）
+let tplInlineBack=null
+let tplInlineScroll=0,tplKeepScroll=false
+// 把商品模板表单当前已填内容收回 editing（readDraftForm 不读模板名称 / 引用槽 / 适用店铺）
+function tplFormSnap(){
+ if(!editing||!editing._tpl)return
+ readDraftForm()
+ const t=editing._tpl,nm=dialog.querySelector('#tplName')
+ if(nm)t.name=nm.value
+ const rl=dialog.querySelector('#tplRefLogi'),rp=dialog.querySelector('#tplRefPrice'),rs=dialog.querySelector('#tplRefSc')
+ if(rl)t.logisticsTplId=rl.value
+ if(rp)t.pricingTplId=rp.value
+ if(rs){const v=rs.value;t.sizeChartRef=null
+  if(v.startsWith('sc:')){const sc=db.sizeCharts.find(x=>x.id===v.slice(3));if(sc)t.sizeChartRef={type:'platform',scId:sc.id,sizeChartId:sc.sizeChartId,name:sc.name,categoryId:sc.categoryId}}
+  else if(v.startsWith('img:'))t.sizeChartRef={type:'image',assetId:v.slice(4)}}
+ t.scope.shopIdxs=[...dialog.querySelectorAll('.tplShopChk:checked')].map(el=>+el.value)
+}
 // 模板 → 伪草稿：复用采集箱编辑表单的字段组件与 readDraftForm（图片/视频/SKU 规格图不入模板）
 function tplToEditing(t){
  const sc=t.scope||{}
- return {_tpl:{id:t.id||null,isNew:!!t._new,name:t.name||'',status:t.status||'active',version:t.version||1,scope:{categoryId:sc.categoryId||null,shopIdxs:[...(sc.shopIdxs||[])]}},
+ return {_tpl:{id:t.id||null,isNew:!!t._new,name:t.name||'',status:t.status||'active',version:t.version||1,scope:{categoryId:sc.categoryId||null,shopIdxs:[...(sc.shopIdxs||[])]},logisticsTplId:t.logisticsTplId||'',pricingTplId:t.pricingTplId||'',sizeChartRef:t.sizeChartRef?JSON.parse(JSON.stringify(t.sizeChartRef)):null},
   id:t.id||'',type:'standard',shopIdx:null,name:t.title||'',categoryId:sc.categoryId||null,categoryName:sc.categoryName||'',brand:t.brand||'',description:t.description||'',
   attributes:JSON.parse(JSON.stringify(t.attributes||{})),tier:JSON.parse(JSON.stringify(t.tier||[])),
   models:JSON.parse(JSON.stringify((t.models&&t.models.length)?t.models:[{globalModelId:null,label:'默认',tiers:[],sku:'',price:0,stock:0,cost:0}])),
   weight:t.weight||0,dim:t.dim?{...t.dim}:null,daysToShip:t.daysToShip||0,condition:t.condition||'NEW',warranty:t.warranty??0,origin:t.origin||'',remark:t.remark||''}
 }
 function openTplEditor(t,isNew){
- tplDraft=null
+ tplDraft=null;tplInlineBack=null
  catPick={open:false};attrOpen=false;formScrollTop=0
  editing=tplToEditing(t)
  if(isNew)editing._tpl.isNew=true
@@ -1635,13 +1722,13 @@ function renderTplForm(errors){
     <div class="dfStepNote">${icon('Layers',15)}<span>模板只保存商品字段骨架：类目 / 标题 / 描述 / 类目属性 / 品牌 / 规格 / SKU 预设 / 重量 / 包裹尺寸 / 发货天数 / 保存状况 / 保修期 / 产地 / 货号；图片与视频属于商品实例资源，不写入模板。</span></div>
    </nav>
    <div class="dfMain">
-    ${errors&&errors.length?`<div class="formErr"><b>请先修正以下问题：</b><ul>${errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:''}
+    ${errors&&errors.length?`<div class="formErr"><b>预检未通过，还有 ${errors.length} 项需要修正（点击直接跳到对应步骤）：</b><ul>${errors.map(e=>`<li>${e}</li>`).join('')}</ul></div>`:''}
     <div class="apiBanner"><b>商品模板 · 类目级商品骨架（本地模板，保存不调用 Shopee API）</b><span>作用域 = 适用类目 × 适用店铺；套用前先看差异预览（仅补空白 / 覆盖已填），只写回本机草稿字段；真正提交仍走 <b>global_product.add_global_item / update_global_item / product.update_item</b>。</span></div>
     <section class="dfSec" id="secBasic">
      <div class="dfSecHead"><span class="dfNo">1</span><div><h4>基本信息</h4><small>模板名称 / 适用类目 / 商品名称 / 商品描述；类目决定下方属性与规格维度</small></div></div>
      <div class="fGrid">
       <div class="fld"><span class="fLbl">模板名称 <em>*</em></span><input id="tplName" maxlength="40" value="${esc(t.name)}" placeholder="如 蓝牙耳机 · 跨境标准模板"></div>
-      <div class="fld catFld"><span class="fLbl">适用类目 <em>*</em><span class="fCnt">category_id</span></span>${catPickerHTML(d.categoryId)}</div>
+      <div class="fld catFld"><span class="fLbl">适用类目 <span class="fCnt">选填 · 不选 = 不限类目</span></span>${catPickerHTML(d.categoryId,'不选 = 不限类目（任意类目通用）；选定后属性 / 规格仅对同类目草稿生效')}</div>
       <div class="fld fFull"><span class="fLbl">商品名称 <span class="fCnt">参考预填 · 套用时按覆盖模式写入草稿标题 · ≤120</span></span><input id="dName" maxlength="120" value="${esc(d.name||'')}" placeholder="可留空；如 POD 定制保温杯 450ml"></div>
       <div class="fld fFull"><span class="fLbl">商品描述 <span class="fCnt">参考预填 · 套用时按覆盖模式写入草稿描述 · ≤3000</span></span><textarea id="dDesc" maxlength="3000" rows="4" placeholder="商品卖点、规格参数、包装清单、售后说明">${esc(d.description||'')}</textarea></div>
       <div class="fld fFull"><span class="fLbl">商品图片 / 商品视频 <span class="fCnt">商品实例资源 · 不写入模板</span></span><div class="tplNoMedia">图片（media.upload_image → image_id）与视频（media.upload_video → video_id）属于每个商品自己的素材，模板不保存也不套用；套用后在商品编辑页自行上传。</div></div>
@@ -1664,10 +1751,10 @@ function renderTplForm(errors){
      <div class="apiBanner"><b>引用关系 · 本地模板组合（Shopee 无模板级 API）</b><span>物流模板 = 重量 weight / 包裹尺寸 dimension / 发货天数 days_to_ship；定价模板 = 按 SKU 采购成本算全球价（CNY）；尺码表 = 平台尺码表模板（size_chart_id，只读同步，需在 CBSC / 卖家中心创建）或素材库图片（size_chart）。留「不使用」表示该区块不随本模板套用。</span></div>
      <div class="fGrid">
       <div class="fld"><span class="fLbl">物流模板引用<span class="fCnt">weight · dimension · days_to_ship</span></span>
-       <select id="tplRefLogi"><option value="">不使用物流模板（套用时跳过物流区块）</option>${db.templates.filter(x=>x.type==='logistics').map(x=>`<option value="${x.id}" ${t.logisticsTplId===x.id?'selected':''}>${esc(x.name)} · ${esc(tplSummary(x))}${x.status==='disabled'?'（已停用）':''}</option>`).join('')}</select>
-       <small class="hintTxt">在「模板管理 → 物流模板」维护重量 / 尺寸 / 发货天数，或下方直接新建。</small></div>
+       <div class="tplRefRow"><select id="tplRefLogi"><option value="">不使用物流模板（套用时跳过物流区块）</option>${db.templates.filter(x=>x.type==='logistics').map(x=>`<option value="${x.id}" ${t.logisticsTplId===x.id?'selected':''}>${esc(x.name)} · ${esc(tplSummary(x))}${x.status==='disabled'?'（已停用）':''}</option>`).join('')}</select>${btn('编辑','tplInlineEdit','logistics')}${btn('＋ 新建','tplInlineNew','logistics')}</div>
+       <small class="hintTxt">「编辑」针对当前选中的物流模板；「＋ 新建」就地新建一份并自动引用本模板，保存后回到这里。</small></div>
       <div class="fld"><span class="fLbl">定价模板引用<span class="fCnt">pricingFormula · 按 SKU 成本算全球价</span></span>
-       <select id="tplRefPrice"><option value="">不使用定价模板（套用时跳过定价区块）</option>${db.templates.filter(x=>x.type==='pricing').map(x=>`<option value="${x.id}" ${t.pricingTplId===x.id?'selected':''}>${esc(x.name)} · ${esc(tplSummary(x))}${x.status==='disabled'?'（已停用）':''}</option>`).join('')}</select>
+       <div class="tplRefRow"><select id="tplRefPrice"><option value="">不使用定价模板（套用时跳过定价区块）</option>${db.templates.filter(x=>x.type==='pricing').map(x=>`<option value="${x.id}" ${t.pricingTplId===x.id?'selected':''}>${esc(x.name)} · ${esc(tplSummary(x))}${x.status==='disabled'?'（已停用）':''}</option>`).join('')}</select>${t.pricingTplId?btn('试算','tplCalcRef',t.pricingTplId):''}${btn('编辑','tplInlineEdit','pricing')}${btn('＋ 新建','tplInlineNew','pricing')}</div>
        <small class="hintTxt">套用时逐 SKU 取采购成本（SKU 成本优先，其次来源成本）计算全球价；无成本的 SKU 跳过并提示。</small></div>
       <div class="fld"><span class="fLbl">尺码表引用<span class="fCnt">size_chart_info</span></span>
        <select id="tplRefSc"><option value="">不引用尺码表</option>
@@ -1696,15 +1783,18 @@ function renderTplForm(errors){
    <div class="dfPfSum"><span class="pfChip plain">本地模板 · 保存不校验 · 套用只写草稿字段</span></div>
    <div class="actions">${btn('取消','tplEditCancel')}<button class="primary" data-act="tplFormSave">保存模板</button></div>
   </div>`
+ const prev=dialog.querySelector('.dfMain');if(prev&&dialog.classList.contains('draftFormDlg')&&!tplKeepScroll)formScrollTop=prev.scrollTop
  openFormDlg(html)
+ const m=dialog.querySelector('.dfMain');if(m)m.scrollTop=formScrollTop
+ tplKeepScroll=false
+ if(d&&d._jump){const j=d._jump;delete d._jump;const jsec=document.getElementById(j);if(jsec){dialog.querySelectorAll('.dfStep').forEach(b=>b.classList.toggle('on',b.dataset.key===j));jsec.scrollIntoView({block:'start'})}}
 }
-// 保存商品模板：只要求模板名称与类目（模板身份），其余字段不做校验
+// 保存商品模板：只要求模板名称（模板身份），类目 / 属性 / 规格 / SKU 预设均选填，不做发布校验
 function saveTplForm(){
  const t=editing&&editing._tpl;if(!t)return
  const nm=(dialog.querySelector('#tplName')?.value||'').trim()
  const errs=[]
  if(!nm)errs.push('模板名称（必填）')
- if(!$('#dCat')||!$('#dCat').value)errs.push('适用类目（商品模板按类目定义，必填）')
  if(errs.length)return openDraftForm(errs)
  readDraftForm()
  const shopIdxs=[...dialog.querySelectorAll('.tplShopChk:checked')].map(el=>+el.value)
@@ -1719,7 +1809,7 @@ function saveTplForm(){
  let scRef=null
  if(scVal.startsWith('sc:')){const sc=db.sizeCharts.find(x=>x.id===scVal.slice(3));if(sc)scRef={type:'platform',scId:sc.id,sizeChartId:sc.sizeChartId,name:sc.name,categoryId:sc.categoryId}}
  else if(scVal.startsWith('img:')){scRef={type:'image',assetId:scVal.slice(4)}}
- Object.assign(rec,{name:nm,scope:{categoryId:editing.categoryId,categoryName:catPath(editing.categoryId),shopIdxs},
+ Object.assign(rec,{name:nm,scope:{categoryId:editing.categoryId||null,categoryName:editing.categoryId?catPath(editing.categoryId):'不限类目',shopIdxs},
   title:(editing.name||'').trim(),description:(editing.description||'').trim(),brand:editing.brand==='未选择'?'':editing.brand,
   condition:editing.condition||'NEW',warranty:+editing.warranty||0,origin:(editing.origin||'').trim(),remark:(editing.remark||'').trim(),
   attributes:attrs,tier:tiers.length?tiers:null,models:JSON.parse(JSON.stringify(editing.models||[])),
@@ -1732,63 +1822,102 @@ function saveTplForm(){
  log(shopIdxs[0]??(scoped()[0]?.i??0),'保存商品模板「'+nm+'」v'+rec.version+'（'+catPath(rec.scope.categoryId)+' · 本地模板）')
  save();notify('已保存商品模板「'+nm+'」v'+rec.version);return render()
 }
-// 模板编辑器（新建 / 编辑）：名称、适用类目、适用店铺 + 该类型字段
-function tplEditor(t,isNew){
- const ty=t.type
- const catSel=`<select id="tplCat"><option value="">不限类目（任意类目通用）</option>${catLeaves().map(c=>`<option value="${c.id}" ${t.scope?.categoryId===c.id?'selected':''}>${esc(c.path)}（${c.id}）</option>`).join('')}</select>`
+// 模板编辑器（物流 / 定价 · 新建 / 编辑）：与商品模板、采集箱同一套 df 全屏分段表单（左侧步骤锚点 + 右侧分段 + 底栏保存）
+function tplSubEditor(t,isNew){
+ const ty=t.type,n=(v,d)=>(v==null||v==='')?d:+v
  const shopChk=stores.map(s=>`<label class="pick"><input type="checkbox" class="tplShopChk" value="${s.i}" ${tplShopIdxs(t).includes(s.i)?'checked':''}><span>${esc(s.name)}</span><small>${s.code} · ${esc(s.type)}${s.upgraded?' · 已升级 CNSC':''}${s.merchantId?' · '+s.merchantId:''}</small></label>`).join('')
- let fields=''
- if(ty==='product'){
-  fields=`<label>品牌<input id="tplBrand" value="${esc(t.brand||'')}" placeholder="如 Tengo" list="tplBrandList"><datalist id="tplBrandList">${brands.map(b=>`<option value="${esc(b.name)}">`).join('')}</datalist></label>
-  <label>重量（kg · 0–100）<input id="tplWeight" type="number" min="0.01" max="100" step="0.01" value="${t.weight||''}"></label>
-  <label>发货天数（1–10）<input id="tplDays" type="number" min="1" max="10" step="1" value="${t.daysToShip||''}"></label>
-  <label>保存状况<select id="tplCond">${[['NEW','全新'],['USED','二手']].map(([v,l])=>`<option value="${v}" ${t.condition===v?'selected':''}>${l}</option>`).join('')}</select></label>
-  <label>保修期（月 · 0–1200）<input id="tplWarranty" type="number" min="0" max="1200" step="1" value="${t.warranty??0}"></label>
-  <label>产地<input id="tplOrigin" value="${esc(t.origin||'')}"></label>
-  <label>包装宽（cm）<input id="tplDimW" type="number" min="1" max="200" step="1" value="${t.dim?.w||''}"></label>
-  <label>包装长（cm）<input id="tplDimL" type="number" min="1" max="200" step="1" value="${t.dim?.l||''}"></label>
-  <label>包装高（cm）<input id="tplDimH" type="number" min="1" max="200" step="1" value="${t.dim?.h||''}"></label>
-  ${(t.tier||t.attributes)?`<label class="chk full"><input type="checkbox" id="tplKeepCat" checked><span>保留类目${t.attributes?'属性 '+Object.keys(t.attributes).length+' 项':''}${t.tier?'与规格 '+t.tier.map(x=>esc(x.name)).join(' / '):''}（仅在草稿类目与模板类目一致时套用）</span></label>`:''}`
- }else if(ty==='logistics'){
-  fields=`<label>重量（kg · 0–100）<input id="tplWeight" type="number" min="0.01" max="100" step="0.01" value="${t.weight||''}"></label>
-  <label>发货天数（1–10）<input id="tplDays" type="number" min="1" max="10" step="1" value="${t.daysToShip||''}"></label>
-  <label>包装宽（cm）<input id="tplDimW" type="number" min="1" max="200" step="1" value="${t.dim?.w||''}"></label>
-  <label>包装长（cm）<input id="tplDimL" type="number" min="1" max="200" step="1" value="${t.dim?.l||''}"></label>
-  <label>包装高（cm）<input id="tplDimH" type="number" min="1" max="200" step="1" value="${t.dim?.h||''}"></label>
-  <label class="full">说明（仅内部可见）<input id="tplNote" maxlength="80" value="${esc(t.note||'')}" placeholder="如 轻小件 ≤0.5kg"></label>`
+ const catSel=`<select id="tplCat"><option value="">不限类目（任意类目通用）</option>${catLeaves().map(c=>`<option value="${c.id}" ${t.scope?.categoryId===c.id?'selected':''}>${esc(c.path)}（${c.id}）</option>`).join('')}</select>`
+ const shopSec=`<div class="fld" style="margin-top:16px"><span class="fLbl">适用店铺 <span class="fCnt">不勾选 = 全部店铺；勾选后只有这些店铺的草稿可套用</span></span><div class="pickGroup">${shopChk}</div></div>`
+ let steps,secs,note
+ if(ty==='logistics'){
+  steps=[['tsBasic','基本信息','模板名称 · 适用类目'],['tsShip','重量与尺寸','重量 · 包裹尺寸 · 发货天数'],['tsNote','说明与适用范围','内部说明 · 适用店铺']]
+  note='物流模板只保存商品侧运费字段：重量 weight / 包裹尺寸 dimension / 发货天数 days_to_ship；物流渠道与货到付款在店铺商品里单独设置。'
+  secs=`<section class="dfSec" id="tsBasic">
+    <div class="dfSecHead"><span class="dfNo">1</span><div><h4>基本信息</h4><small>模板名称与适用类目；不选类目 = 任意类目通用，选定后只有同类目（含子类目）草稿可套用</small></div></div>
+    <div class="fGrid">
+     <div class="fld"><span class="fLbl">模板名称 <em>*</em></span><input id="tplName" maxlength="40" value="${esc(t.name||'')}" placeholder="如 轻小件 · 标准跨境物流参数"></div>
+     <div class="fld"><span class="fLbl">适用类目 <span class="fCnt">草稿类目须命中才可套用</span></span>${catSel}</div>
+    </div>
+   </section>
+   <section class="dfSec" id="tsShip">
+    <div class="dfSecHead"><span class="dfNo">2</span><div><h4>重量与尺寸</h4><small>套用时写入草稿 / 引用它的商品模板：weight / dimension / days_to_ship</small></div></div>
+    <div class="fGrid f3">
+     <div class="fld"><span class="fLbl">重量 <em>*</em><span class="fCnt">weight · 0–100</span></span><div class="unitIn"><input id="tplWeight" type="number" min="0.01" max="100" step="0.01" value="${t.weight||''}" placeholder="如 0.3"><span>kg</span></div></div>
+     <div class="fld"><span class="fLbl">发货天数 <em>*</em><span class="fCnt">days_to_ship · 1–10</span></span><div class="unitIn"><input id="tplDays" type="number" min="1" max="10" step="1" value="${t.daysToShip||''}" placeholder="如 2"><span>天</span></div></div>
+    </div>
+    <div class="fld" style="margin-top:16px"><span class="fLbl">包裹尺寸大小 <span class="fCnt">宽 × 长 × 高（整数，cm）· 选填，三项全空则模板不写 dimension</span></span>
+     <div class="dimRow">
+      <div class="unitIn"><input id="tplDimW" type="number" min="1" max="200" step="1" value="${t.dim?.w||''}" placeholder="宽 (整数)"><span>cm</span></div><b>×</b>
+      <div class="unitIn"><input id="tplDimL" type="number" min="1" max="200" step="1" value="${t.dim?.l||''}" placeholder="长 (整数)"><span>cm</span></div><b>×</b>
+      <div class="unitIn"><input id="tplDimH" type="number" min="1" max="200" step="1" value="${t.dim?.h||''}" placeholder="高 (整数)"><span>cm</span></div>
+     </div>
+    </div>
+   </section>
+   <section class="dfSec" id="tsNote">
+    <div class="dfSecHead"><span class="dfNo">3</span><div><h4>说明与适用范围</h4><small>说明仅内部可见；适用范围决定哪些店铺的草稿能套用该模板</small></div></div>
+    <div class="fGrid"><div class="fld fFull"><span class="fLbl">说明 <span class="fCnt">仅内部可见 · ≤80</span></span><input id="tplNote" maxlength="80" value="${esc(t.note||'')}" placeholder="如 轻小件 ≤0.5kg"></div></div>
+    ${shopSec}
+   </section>`
  }else{
-  const num=(v,d)=>v==null||v===''?d:v
-  fields=`<div class="full"><div class="subHead">成本项（CNY）</div><div class="fGrid f4">
-    <label>采购成本默认<input id="tplCost" type="number" min="0" step="0.01" value="${t.cost||''}" placeholder="0 = 取 SKU 成本"></label>
-    <label>国内运费<input id="tplDomShip" type="number" min="0" step="0.01" value="${num(t.domesticShip,'')}" placeholder="如 2"></label>
-    <label>包装耗材<input id="tplPack" type="number" min="0" step="0.01" value="${num(t.packaging,'')}" placeholder="如 1"></label>
-    <label>头程 / 跨境藏价<input id="tplFirstLeg" type="number" min="0" step="0.01" value="${num(t.firstLeg,'')}" placeholder="如 0"></label>
-   </div></div>
-   <div class="full"><div class="subHead">平台费用率（%）· 默认取演示费率，可按店铺实际覆盖</div><div class="fGrid f4">
-    <label>平台佣金 %<input id="tplComm" type="number" min="0" max="90" step="0.1" value="${num(t.commissionPct,12)}"></label>
-    <label>交易手续费 %<input id="tplTxn" type="number" min="0" max="90" step="0.1" value="${num(t.txnPct,2)}"></label>
-    <label>服务费 %<input id="tplSvc" type="number" min="0" max="90" step="0.1" value="${num(t.servicePct,2.5)}"></label>
-    <label>广告 / 营销预留 %<input id="tplAds" type="number" min="0" max="90" step="0.1" value="${num(t.adsPct,0)}"></label>
-   </div></div>
-   <div class="full"><div class="subHead">利润与取整</div><div class="fGrid f4">
-    <label>利润方式<select id="tplProfitMode"><option value="margin" ${t.profitMode!=='amount'?'selected':''}>目标毛利率 %</option><option value="amount" ${t.profitMode==='amount'?'selected':''}>目标利润额 ¥</option></select></label>
-    <label>目标值<input id="tplProfitVal" type="number" min="0" step="0.1" value="${num(t.profitVal,'')}" placeholder="如 20"></label>
-    <label>折扣 / 活动预留 %<input id="tplDisc" type="number" min="0" max="90" step="0.1" value="${num(t.discountPct,0)}"></label>
-    <label>取整方式<select id="tplRound">${[['2','保留 2 位小数'],['int','四舍五入取整'],['.99','尾数 .99'],['.90','尾数 .90']].map(([v,l])=>`<option value="${v}" ${(t.round||'2')===v?'selected':''}>${l}</option>`).join('')}</select></label>
-   </div></div>
-   <label class="full">公式预览：<b>${tplSummary(t)}</b></label>
-   <label class="full">说明（仅内部可见）<input id="tplNote" maxlength="80" value="${esc(t.note||'')}" placeholder="如 数码小件通用定价"></label>`
+  const fm=pricingFormula(t)
+  steps=[['tsBasic','基本信息','模板名称 · 内部说明'],['tsCost','成本项','采购成本 · 运费 · 包装 · 头程'],['tsRate','平台费用率','佣金 · 交易 · 服务 · 广告'],['tsProfit','利润与取整','利润方式 · 目标值 · 折扣预留 · 取整'],['tsScope','适用范围','公式预览 · 适用店铺']]
+  note='定价模板只保存公式参数（不保存商品售价）；套用时逐 SKU 取采购成本计算全球价（CNY）。'
+  secs=`<section class="dfSec" id="tsBasic">
+    <div class="dfSecHead"><span class="dfNo">1</span><div><h4>基本信息</h4><small>模板名称与内部说明；定价模板对所有类目生效，不设适用类目</small></div></div>
+    <div class="fGrid">
+     <div class="fld"><span class="fLbl">模板名称 <em>*</em></span><input id="tplName" maxlength="40" value="${esc(t.name||'')}" placeholder="如 数码小件 · 标准跨境定价"></div>
+     <div class="fld"><span class="fLbl">说明 <span class="fCnt">仅内部可见 · ≤80</span></span><input id="tplNote" maxlength="80" value="${esc(t.note||'')}" placeholder="如 数码小件通用定价"></div>
+    </div>
+   </section>
+   <section class="dfSec" id="tsCost">
+    <div class="dfSecHead"><span class="dfNo">2</span><div><h4>成本项（CNY）</h4><small>采购成本默认值 = 0 时取各 SKU 自己的采购成本；国内运费 / 包装耗材 / 头程为每个 SKU 的固定加价</small></div></div>
+    <div class="fGrid f4">
+     <div class="fld"><span class="fLbl">采购成本默认</span><div class="unitIn"><span>¥</span><input id="tplCost" type="number" min="0" step="0.01" value="${t.cost||''}" placeholder="0 = 取 SKU 成本"></div></div>
+     <div class="fld"><span class="fLbl">国内运费</span><div class="unitIn"><span>¥</span><input id="tplDomShip" type="number" min="0" step="0.01" value="${n(t.domesticShip,'')}" placeholder="如 2"></div></div>
+     <div class="fld"><span class="fLbl">包装耗材</span><div class="unitIn"><span>¥</span><input id="tplPack" type="number" min="0" step="0.01" value="${n(t.packaging,'')}" placeholder="如 1"></div></div>
+     <div class="fld"><span class="fLbl">头程 / 跨境藏价</span><div class="unitIn"><span>¥</span><input id="tplFirstLeg" type="number" min="0" step="0.01" value="${n(t.firstLeg,'')}" placeholder="如 0"></div></div>
+    </div>
+   </section>
+   <section class="dfSec" id="tsRate">
+    <div class="dfSecHead"><span class="dfNo">3</span><div><h4>平台费用率（%）</h4><small>默认取演示费率，可按店铺实际覆盖；费率 + 折扣预留 + 目标毛利合计需小于 95%</small></div></div>
+    <div class="fGrid f4">
+     <div class="fld"><span class="fLbl">平台佣金</span><div class="unitIn"><input id="tplComm" type="number" min="0" max="90" step="0.1" value="${n(t.commissionPct,12)}"><span>%</span></div></div>
+     <div class="fld"><span class="fLbl">交易手续费</span><div class="unitIn"><input id="tplTxn" type="number" min="0" max="90" step="0.1" value="${n(t.txnPct,2)}"><span>%</span></div></div>
+     <div class="fld"><span class="fLbl">服务费</span><div class="unitIn"><input id="tplSvc" type="number" min="0" max="90" step="0.1" value="${n(t.servicePct,2.5)}"><span>%</span></div></div>
+     <div class="fld"><span class="fLbl">广告 / 营销预留</span><div class="unitIn"><input id="tplAds" type="number" min="0" max="90" step="0.1" value="${n(t.adsPct,0)}"><span>%</span></div></div>
+    </div>
+   </section>
+   <section class="dfSec" id="tsProfit">
+    <div class="dfSecHead"><span class="dfNo">4</span><div><h4>利润与取整</h4><small>目标毛利按售价倒推，目标利润额按每 SKU 固定加价；折扣 / 活动预留计入分母</small></div></div>
+    <div class="fGrid f4">
+     <div class="fld"><span class="fLbl">利润方式</span><select id="tplProfitMode"><option value="margin" ${t.profitMode!=='amount'?'selected':''}>目标毛利率 %</option><option value="amount" ${t.profitMode==='amount'?'selected':''}>目标利润额 ¥</option></select></div>
+     <div class="fld"><span class="fLbl">目标值</span><input id="tplProfitVal" type="number" min="0" step="0.1" value="${n(t.profitVal,'')}" placeholder="如 20"></div>
+     <div class="fld"><span class="fLbl">折扣 / 活动预留</span><div class="unitIn"><input id="tplDisc" type="number" min="0" max="90" step="0.1" value="${n(t.discountPct,0)}"><span>%</span></div></div>
+     <div class="fld"><span class="fLbl">取整方式</span><select id="tplRound">${[['2','保留 2 位小数'],['int','四舍五入取整'],['.99','尾数 .99'],['.90','尾数 .90']].map(([v,l])=>`<option value="${v}" ${(t.round||'2')===v?'selected':''}>${l}</option>`).join('')}</select></div>
+    </div>
+   </section>
+   <section class="dfSec" id="tsScope">
+    <div class="dfSecHead"><span class="dfNo">5</span><div><h4>公式预览与适用范围</h4><small>下方为当前保存值的公式预览；保存后可在列表点「试算」按采购成本看各站点换算价与平台费用估算</small></div></div>
+    <div class="apiBanner"><b>全球价（CNY）= ${esc(fm.valid?fm.desc:'参数无效，请修正费率 / 毛利后保存')}</b><span>${t.note?esc(t.note):'说明仅内部可见；套用时逐 SKU 取采购成本计算全球价。'}</span></div>
+    ${shopSec}
+   </section>`
  }
- modal((isNew?'新建':'编辑')+' · '+TPL_TYPES[ty]+(isNew?'':`「${esc(t.name)}」v${t.version||1}`),
-  `${isNew&&ty==='product'?`<p class="hintTxt">新建商品模板保存通用字段与作用域；要带类目属性 / 规格，请在编辑商品时点「存为模板」。</p>`:''}
-   <div class="fGrid f3">
-    <label class="full">模板名称<input id="tplName" maxlength="40" value="${esc(t.name||'')}" placeholder="如 数码小件 · 标准跨境模板"></label>
-    ${ty!=='pricing'?`<label class="full">适用类目${ty==='product'?'（草稿类目须命中才可套用；属性 / 规格仅同类目生效）':'（草稿类目须命中才可套用）'}${catSel}</label>`:''}
-    ${fields}
-   </div>
-   <h4 class="formSec">适用店铺 <small>（不勾选 = 全部店铺；勾选后仅这些店铺的草稿可套用）</small></h4>
-   <div class="pickGroup">${shopChk}</div>
-   <div class="actions">${btn('取消','tplEditCancel')}<button class="primary" data-act="tplEditSave" data-key="${t.id}">保存模板</button></div>`,true)
+ const html=`<div class="dfHead">
+   <div class="dfTitle"><h3>${isNew?'新建':'编辑'} · ${TPL_TYPES[ty]}${isNew?'':'「'+esc(t.name)+'」v'+(t.version||1)}</h3><span class="dfId">${t.id}</span><small>本地模板（Shopee 无模板级 API）· ${ty==='logistics'?'只保存商品侧运费字段：重量 / 包裹尺寸 / 发货天数':'只保存定价公式参数；套用后写草稿 SKU 的全球价（CNY）'}</small></div>
+   <button class="dfClose" data-action="close" aria-label="关闭">${icon('X',18)}</button>
+  </div>
+  <div class="dfBody">
+   <nav class="dfSteps">${steps.map((s,i)=>`<button type="button" class="dfStep ${i===0?'on':''}" data-act="tplStep" data-key="${s[0]}"><i>${i+1}</i><div><b>${s[1]}</b><small>${s[2]}</small></div></button>`).join('')}
+    <div class="dfStepNav">${btn('上一步','tplStepPrev')}${btn('下一步','tplStepNext','','primary')}</div>
+    <div class="dfStepNote">${icon('Layers',15)}<span>${note}</span></div>
+   </nav>
+   <div class="dfMain">${secs}</div>
+  </div>
+  <div class="dfFoot">
+   <div class="dfPfSum"><span class="pfChip plain">本地模板 · 保存后立即生效</span></div>
+   <div class="actions">${btn('取消','tplEditCancel')}<button class="primary" data-act="tplEditSave" data-key="${t.id}">保存模板</button></div>
+  </div>`
+ openFormDlg(html)
 }
 function pricingCalcHTML(t,cost){
  cost=+cost||0
@@ -1801,14 +1930,14 @@ function pricingCalcHTML(t,cost){
  })
  return `<div class="tlMeta"><span>采购成本 <b>¥${cost.toFixed(2)}</b></span><span>全球价（CNY） <b>¥${cny}</b></span><span>公式 ${esc(fm.desc)}</span></div>${table(['站点 / 店铺','换算售价','平台费用估算（佣金 + 交易 2% + 服务 2.5%）','price_limit 校验'],rows)}`
 }
-function pricingCalcModal(id){
+function pricingCalcModal(id,back){
  const t=db.templates.find(x=>x.id===id);if(!t)return
  modal('定价试算 · '+esc(t.name),
   `<p><small>本地模板，不调用 Shopee 接口；套用后改写草稿 SKU 的全球价（CNY）。公式与费率取自模板设置；站点价 = 全球价 × 固定演示汇率（demo 仅作参考，实际以 Shopee 结算为准）。</small></p>
    <label>采购成本（CNY）<input id="calcCost" type="number" min="0" step="0.01" data-calc="${t.id}" value="${products[0]?.cost||30}"></label>
    <div id="calcOut">${pricingCalcHTML(t,products[0]?.cost||30)}</div>
    <p class="hintTxt">平台费用按站点费率估算（siteMeta 佣金 + platformRates 交易 / 服务费），仅作定价参考；实际利润以财务模块核销为准。</p>
-   <div class="actions">${btn('关闭','draftCancel')}</div>`,true)
+   <div class="actions">${btn('关闭',back?'tplCalcBack':'draftCancel')}</div>`,true)
 }
 // 发布记录顶部迷你折线：近 7 天发布任务数，可按「按天 / 按人」切换视角
 function publishChart(){
@@ -1851,13 +1980,11 @@ function merchandise(name){
   if(tab==='处理中')list=list.filter(t=>['待发布','发布中'].includes(t.status))
   else if(tab!=='全部')list=list.filter(t=>t.status===tab)
   // 勾选作用域 = 筛选后的全部任务（跨页保留）：切换状态 tab / 搜索 / 店铺筛选后不可见项自动剔除
-  taskVisibleIds=list.map(t=>t.taskId)
-  ;[...taskPicked].forEach(id=>{if(!taskVisibleIds.includes(id))taskPicked.delete(id)})
   const {pg:tPg,pageCount:tPageCount,pageList:tPageList}=pageOf(list)
-  taskPageIds=tPageList.map(t=>t.taskId)
+  const selection=pkTaskSelection(list,tPageList,taskPicked,shTaskPolicy)
+  taskVisibleIds=selection.visible;taskPageIds=selection.pageIds;taskPicked=selection.picked
   const tSelN=taskPicked.size,tAll=tPageList.length&&tPageList.every(t=>taskPicked.has(t.taskId))
-  const failedSel=list.filter(t=>taskPicked.has(t.taskId)&&t.status==='失败').length
-  const pendSel=list.filter(t=>taskPicked.has(t.taskId)&&t.status==='待核实').length
+  const failedSel=selection.retry.length,pendSel=selection.query.length
   const tBulk=canPickRows()&&tSelN?`<div class="bulkDock"><small>已选 <b>${tSelN}</b> 项${tPageCount>1?'（跨页保留）':''}</small><span class="bulkSep"></span><button type="button" class="bulkBtn primary" data-act="taskBatchRetry">批量重新发布${failedSel?' ('+failedSel+')':''}</button><button type="button" class="bulkBtn" data-act="taskBatchQuery">批量重新查询结果${pendSel?' ('+pendSel+')':''}</button><button type="button" class="bulkBtn" data-act="taskBatchExport">批量导出</button><button type="button" class="bulkBtn ghost" data-act="taskClearPick">取消选择</button><small class="bulkHint">只重试失败、只重查待核实，不重复提交已成功店铺</small></div>`:''
   const rows=tPageList.map(t=>{
    const lbl=['待发布','发布中'].includes(t.status)?'处理中':t.status
@@ -1973,6 +2100,20 @@ function onlineShopItemDetail(key){
    ${table(['规格','model','SKU','售价（'+cur+'）','库存'],rows)}
    ${shopRuleHtml(si,s)}
    <div class="actions">${btn('编辑','siEdit',key,'primary')}${btn(st==='下架'?'上架':'下架','siToggle',key)}${btn('删除','siDelete',key)}${btn('关闭','draftCancel')}</div>`,true)
+}
+// 本地创建商品改库存：product.update_stock（按 model_id + location_id；仅本店，不影响其他店铺）
+function siStockModal(key){
+ const [shopIdx,itemId]=parseSiKey(key),si=getShopItem(shopIdx,itemId),s=stores[shopIdx]
+ if(!si)return
+ if(si.origin==='global')return modal('改库存（共享仓）',`<p>该商品来自全球商品 <b>${esc(si.globalItemId)}</b>，库存与所有已发布站点共享，不能在店铺商品单独修改。</p><div class="actions">${btn('取消','draftCancel')}${(()=>{const gd=db.drafts.find(d=>d.globalItemId===si.globalItemId);return gd?btn('改库存（按仓库）','globalStock',gd.id,'primary'):''})()}</div>`)
+ const locs=(s.locations&&s.locations.length)?s.locations:['CNZ'],multi=locs.length>1
+ const rows=si.models.map((m,i)=>{const loc=siLoc(m);return `<tr><td>${esc(m.label||'默认')}<br><small>model_id ${m.modelId} · ${esc(m.sku)}</small></td>${locs.map(l=>`<td><div class="unitIn"><span>${esc(siLocLabel(l))}</span><input class="ssStock" data-mi="${i}" data-loc="${l}" type="number" min="0" step="1" value="${loc[l]??0}"></div></td>`).join('')}<td><b class="ssSum" data-mi="${i}">${sumVals(loc)}</b>${(+m.shopeeStock||0)>0?`<br><small class="muted">另有 Shopee 官方仓 ${m.shopeeStock} 只读</small>`:''}</td></tr>`}).join('')
+ return modal('改库存 · '+esc(si.name),
+  `<div class="tlMeta"><span>item_id <b>${si.itemId}</b></span><span>${esc(s.name)} · ${esc(s.code)}</span><span>来源 本地创建</span><span>${stateTag(shopItemState(si))}</span></div>
+   <div class="apiBanner"><b>product.update_stock（按 model_id${multi?' + location_id':''}）</b><span>${multi?'多仓店铺：各仓库存分别写入 seller_stock（带 location_id）；商品总库存 = 各仓合计 + 只读 Shopee 官方仓。':'单仓：库存直接写入该 SKU 的 seller_stock。'}仅改本店，不影响其他店铺与全球商品；改完立即生效。</span></div>
+   <div class="wrap"><table class="skuTable"><thead><tr><th>规格 / SKU</th>${locs.map(l=>`<th>${esc(siLocLabel(l))} 库存</th>`).join('')}<th>总库存</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <p id="ssHint" class="danger"></p>
+   <div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="siStockSave" data-key="${key}">保存库存</button></div>`,true)
 }
 // 单店改价：product.update_price（按 model_id，站点币种，仅影响当前店铺）
 function sitePriceModal(key){
@@ -2346,9 +2487,15 @@ function action(d){
  if(act==='inOnline'){
   const id=key;dialog.close();state.tab='全球商品';go('商品管理/在线商品');setTimeout(()=>openGlobalDetail(id),60);return
  }
- if(act==='draftEdit'){
+ if(act==='draftEdit'||act==='draftFix'){
   const src=getDraft(key);if(!src)return
   editing=JSON.parse(JSON.stringify(src));editing._new=false;catPick={open:false};attrOpen=false;formScrollTop=0
+  if(act==='draftFix'){
+   const fx=draftFixList(editing)
+   if(!fx.html.length){notify('该草稿预检已全部通过，无需修复');return}
+   editing._jump=fx.first
+   return openDraftForm(fx.html)
+  }
   if(editing.assignee&&editing.assignee!==state.user)notify('该草稿负责人为 '+(member(editing.assignee)?.name||editing.assignee)+'，你正在以协作者身份编辑；保存不会变更负责人（接手请用「转交」）')
   return openDraftForm()
  }
@@ -2495,7 +2642,7 @@ function action(d){
  if(act==='tplPreview')return tplPreviewModal(key)
  if(act==='tplBack')return openDraftForm()
  if(act==='tplApply'||act==='tplApplyFill'){
-  const tpl=db.templates.find(t=>t.id===key);if(!tpl||!editing)return openDraftForm()
+  const tpl=resolveTpl(key);if(!tpl||!editing)return openDraftForm()
   const mode=act==='tplApplyFill'?'fill':'overwrite'
   const plan=tplPlan(tpl,editing,mode,false)
   if(db.drafts.some(x=>x.id===editing.id)){
@@ -2534,13 +2681,40 @@ function action(d){
   // 新建：先只在内存里建草稿（tplDraft），点「保存模板」才写入 db，直接关闭 / 取消不会留下空模板
   tplDraft={id:'TPL'+String(++db.seq.tpl),type:ty,schema:2,name:'',status:'active',version:0,scope:{categoryId:null,categoryName:'',shopIdxs:[]},title:'',description:'',brand:'',weight:ty==='pricing'?0:.3,dim:ty==='pricing'?null:{w:10,l:10,h:10},daysToShip:ty==='pricing'?0:2,condition:'NEW',warranty:0,origin:'中国',remark:'',models:[{globalModelId:null,label:'默认',tiers:[],sku:'',price:0,stock:0,cost:0}],tier:null,attributes:null,multiplier:ty==='pricing'?0:0,logisticsTplId:null,pricingTplId:null,sizeChartRef:null,note:'',_new:true,updatedAt:nowStr(),by:state.user}
   if(ty==='product')return openTplEditor(tplDraft,true)
-  return tplEditor(tplDraft,true)
+  return tplSubEditor(tplDraft,true)
  }
  if(act==='tplFormSave')return saveTplForm()
  if(act==='tplEditCancel'){
-  tplDraft=null;dialog.close();return render()
+  tplDraft=null
+  // 从商品模板表单进来新建 / 编辑子模板：取消后回到商品模板表单（已填内容不丢）
+  if(tplInlineBack){tplInlineBack=null;formScrollTop=tplInlineScroll;tplKeepScroll=true;return openDraftForm()}
+  dialog.close();return render()
  }
- if(act==='tplEdit'){const t=db.templates.find(x=>x.id===key);if(!t)return render();return t.type==='product'?openTplEditor(t,false):tplEditor(t,false)}
+ if(act==='tplStep'||act==='tplStepNext'||act==='tplStepPrev'){
+  const steps=[...dialog.querySelectorAll('.dfStep')];if(!steps.length)return
+  const cur=steps.findIndex(b=>b.classList.contains('on'))
+  const target=act==='tplStep'?key:(steps[act==='tplStepNext'?Math.min(steps.length-1,cur+1):Math.max(0,cur-1)]||{}).dataset?.key
+  const sec=target&&document.getElementById(target);if(sec)sec.scrollIntoView({behavior:'smooth',block:'start'})
+  steps.forEach(b=>b.classList.toggle('on',b.dataset.key===target));return
+ }
+ if(act==='tplInlineNew'||act==='tplInlineEdit'){
+  if(!editing||!editing._tpl)return
+  tplFormSnap()
+  tplInlineScroll=dialog.querySelector('.dfMain')?.scrollTop||0
+  const ty=key
+  let t
+  if(act==='tplInlineNew'){
+   tplDraft={id:'TPL'+String(++db.seq.tpl),type:ty,schema:2,name:'',status:'active',version:0,scope:{categoryId:null,categoryName:'',shopIdxs:[]},weight:ty==='pricing'?0:.3,dim:ty==='pricing'?null:{w:10,l:10,h:10},daysToShip:ty==='pricing'?0:2,note:'',_new:true,updatedAt:nowStr(),by:state.user}
+   t=tplDraft
+  }else{
+   const sel=dialog.querySelector(ty==='logistics'?'#tplRefLogi':'#tplRefPrice'),id=sel&&sel.value
+   t=id&&db.templates.find(x=>x.id===id&&x.type===ty)
+   if(!t)return notify('请先在「'+(ty==='logistics'?'物流':'定价')+'模板引用」下拉里选择要编辑的模板')
+  }
+  tplInlineBack={type:ty==='logistics'?'logisticsTplId':'pricingTplId'}
+  return tplSubEditor(t,act==='tplInlineNew')
+ }
+ if(act==='tplEdit'){const t=db.templates.find(x=>x.id===key);if(!t)return render();return t.type==='product'?openTplEditor(t,false):tplSubEditor(t,false)}
  if(act==='tplEditSave'){
   const t=tplDraft&&tplDraft.id===key?tplDraft:db.templates.find(x=>x.id===key);if(!t)return render()
   const nm=($('#tplName')?.value||'').trim();if(!nm)return notify('请填写模板名称')
@@ -2549,17 +2723,13 @@ function action(d){
   const num=id=>{const el=$(id);return el?+(el.value||0):0}
   if(t.type==='product'||t.type==='logistics'){
    const w=num('#tplWeight'),d=num('#tplDays'),ws=[num('#tplDimW'),num('#tplDimL'),num('#tplDimH')]
+   const wr=t.type==='product'?num('#tplWarranty'):0
    if(!(w>0&&w<=100))return notify('重量需为 0–100 kg')
    if(!(Number.isInteger(d)&&d>=1&&d<=10))return notify('发货天数需为 1–10 的整数')
    if(ws.some(x=>x)&&!ws.every(x=>Number.isInteger(x)&&x>0&&x<=200))return notify('包装尺寸宽 / 长 / 高需为 1–200 的整数（cm），或全部留空')
+   if(t.type==='product'&&!(Number.isInteger(wr)&&wr>=0&&wr<=1200))return notify('保修期需为 0–1200 的整数（月）')
    t.weight=w;t.daysToShip=d;t.dim=ws.every(x=>x>0)?{w:ws[0],l:ws[1],h:ws[2]}:null
-  }
-  if(t.type==='product'){
-   const wr=num('#tplWarranty')
-   if(!(Number.isInteger(wr)&&wr>=0&&wr<=1200))return notify('保修期需为 0–1200 的整数（月）')
-   t.brand=($('#tplBrand')?.value||'').trim();t.condition=$('#tplCond')?.value||'NEW';t.warranty=wr;t.origin=($('#tplOrigin')?.value||'').trim()
-   const keep=$('#tplKeepCat');if(keep&&!keep.checked){t.tier=null;t.attributes=null}
-   t.tier=t.tier||null;t.attributes=t.attributes||null
+   if(t.type==='product'){t.warranty=wr;t.brand=($('#tplBrand')?.value||'').trim();t.condition=$('#tplCond')?.value||'NEW';t.origin=($('#tplOrigin')?.value||'').trim();const keep=$('#tplKeepCat');if(keep&&!keep.checked){t.tier=null;t.attributes=null}}
   }else if(t.type==='logistics'){t.note=($('#tplNote')?.value||'').trim()}
   else{
    const comm=num('#tplComm'),txn=num('#tplTxn'),svc=num('#tplSvc'),ads=num('#tplAds'),disc=num('#tplDisc'),pv=num('#tplProfitVal'),pm=$('#tplProfitMode')?.value==='amount'?'amount':'margin'
@@ -2573,9 +2743,12 @@ function action(d){
   const isNew=!!t._new;delete t._new
   t.version=(t.version||0)+1;t.updatedAt=nowStr();t.by=state.user
   if(isNew)db.templates.unshift(t)
-  tplDraft=null
+  const back=tplInlineBack;tplInlineBack=null;tplDraft=null
   log(shopIdxs[0]??(scoped()[0]?.i??0),'保存'+tplNameOf(t)+'「'+nm+'」v'+t.version+'（本地模板）')
-  save();dialog.close();notify('已保存'+tplNameOf(t)+'「'+nm+'」v'+t.version);return render()
+  save();dialog.close();notify('已保存'+tplNameOf(t)+'「'+nm+'」v'+t.version)
+  // 从商品模板表单进来新建 / 编辑：回到商品模板表单，并把刚保存的模板填进对应引用下拉
+  if(back&&editing&&editing._tpl){editing._tpl[back.type]=t.id;formScrollTop=tplInlineScroll;tplKeepScroll=true;return openDraftForm()}
+  return render()
  }
  if(act==='tplCopy'){
   const s=db.templates.find(x=>x.id===key);if(!s)return
@@ -2599,6 +2772,8 @@ function action(d){
   db.templates=db.templates.filter(x=>x.id!==key);save();dialog.close();notify('已删除模板'+(t?'「'+t.name+'」':''));return render()
  }
  if(act==='tplCalc')return pricingCalcModal(key)
+ if(act==='tplCalcRef'){tplFormSnap();tplInlineScroll=dialog.querySelector('.dfMain')?.scrollTop||0;return pricingCalcModal(key,true)}
+ if(act==='tplCalcBack'){dialog.close();if(!(editing&&editing._tpl))return render();formScrollTop=tplInlineScroll;tplKeepScroll=true;return openDraftForm()}
  if(act==='scSync'){
   const ss=scoped();if(!ss.length)return notify('当前范围没有店铺')
   let n=0;ss.forEach(s=>{Object.keys(sizeChartRules).forEach(cid=>{db.sizeCharts.filter(x=>x.shopIdx===s.i&&x.categoryId===+cid).forEach(x=>{x.syncedAt=nowStr();n++})});db.scSync[s.i]={at:nowStr()}})
@@ -2622,6 +2797,7 @@ function action(d){
   const sel=[...picked].map(getDraft).filter(Boolean)
   const g=sel.filter(d=>d.type==='global'),std=sel.filter(d=>d.type==='standard'),pub=sel.filter(d=>isLaunched(d)),unpub=sel.filter(d=>!isLaunched(d))
   const gUnpub=unpub.filter(d=>d.type==='global'),stdUnpub=unpub.filter(d=>d.type==='standard')
+  if(!unpub.length)return modal('批量改价（草稿）',`<p>已选 <b>${sel.length}</b> 份草稿，<b>均已发布上线</b>，没有可改价的未发布草稿。</p><p class="hintTxt">已上线商品的改价请到「在线商品 → 全球商品 → 管理 → 改全球价 / SKU」或「店铺商品 → 改价」。跳过：${pub.map(d=>esc(d.name||d.id)).join('、')}</p><div class="actions">${btn('关闭','draftCancel')}</div>`,true)
   return modal('批量改价（草稿 · 按类型统计）',`<p>已选 <b>${sel.length}</b> 份草稿：全球商品草稿 <b>${g.length}</b> 份、普通商品草稿 <b>${std.length}</b> 份。两类草稿的售价都按 <b>全球价（CNY）</b> 录入，发布时各自按站点币种换算（全球草稿走 global_product，普通草稿走 <code>product.add_item</code>），因此可统一填一个 CNY 数值。</p>
    <p>将生效：全球商品草稿 <b>${gUnpub.length}</b> 份${gUnpub.some(d=>d.globalItemId)?`（其中 ${gUnpub.filter(d=>d.globalItemId).length} 份已创建全球商品，同步更新 global_product 全球价）`:''} · 普通商品草稿 <b>${stdUnpub.length}</b> 份${pub.length?` · 跳过已上线 <b>${pub.length}</b> 份（${pub.map(d=>esc(d.name||d.id)).join('、')}）`:''}。</p>
    <div class="fGrid"><div class="fld"><span class="fLbl">方式（全部类型统一）</span><select id="bpMode"><option value="set">设为目标价（CNY）</option><option value="pct">按当前价调整（%）</option></select></div><div class="fld"><span class="fLbl">数值</span><div class="unitIn"><input id="bpVal" type="number" step="0.01" placeholder="如 129，或 -10 表示降价 10%"><span id="bpUnit">CNY</span></div></div></div>
@@ -2683,11 +2859,16 @@ function action(d){
  }
  if(act==='batchTransfer'){
   if(!picked.size)return
-  return modal('批量转交草稿',`<p>将把选中的 <b>${picked.size}</b> 份草稿转交给：</p><div class="pickGroup">${members.map(m=>`<button class="result" data-act="batchTransferDo" data-key="${m.id}">${esc(m.name)}<small>${esc(m.role)}</small></button>`).join('')}</div><p class="hintTxt">转交后新负责人跟进编辑与发布，流转记录会记一条操作人。</p><div class="actions">${btn('取消','draftCancel')}</div>`,true)
+  const sel=[...picked].map(getDraft).filter(Boolean)
+  return modal('批量转交草稿',`<p>将把选中的 <b>${picked.size}</b> 份草稿转交（${sel.slice(0,4).map(d=>esc(d.name||d.id)).join('、')}${sel.length>4?' 等':''}），请选择新的负责人：</p>
+   <div class="fGrid"><div class="fld"><span class="fLbl">转交给 <em>*</em></span><select id="btUser"><option value="">请选择负责人</option>${members.map(m=>`<option value="${m.id}">${esc(m.name)} · ${esc(m.role)}</option>`).join('')}</select></div></div>
+   <p class="hintTxt">转交后新负责人跟进编辑与发布，流转记录会记一条操作人。点「确认转交」后立即生效。</p><p id="btHint" class="danger"></p>
+   <div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="batchTransferDo">确认转交</button></div>`,true)
  }
  if(act==='batchTransferDo'){
-  let n=0;[...picked].forEach(id=>{const d=getDraft(id);if(!d||d.assignee===key)return;d.assignee=key;d.updatedAt=nowStr();log(d.shopIdx??(d.targets?.[0]?.shopIdx??stores.findIndex(s=>s.merchantId===d.merchantId)),'转交草稿给 '+userName(key)+' · '+(d.name||d.id),{draftId:d.id});n++})
-  picked.clear();save();dialog.close();notify('已转交 '+n+' 份草稿给 '+userName(key));return render()
+  const uid=$('#btUser')?.value;if(!uid){const h=$('#btHint');if(h)h.textContent='请先选择要转交给的负责人。';return}
+  let n=0;[...picked].forEach(id=>{const d=getDraft(id);if(!d||d.assignee===uid)return;d.assignee=uid;d.updatedAt=nowStr();log(d.shopIdx??(d.targets?.[0]?.shopIdx??stores.findIndex(s=>s.merchantId===d.merchantId)),'转交草稿给 '+userName(uid)+' · '+(d.name||d.id),{draftId:d.id});n++})
+  picked.clear();save();dialog.close();notify('已转交 '+n+' 份草稿给 '+userName(uid));return render()
  }
  if(act==='batchTemplate'){if(!picked.size)return;return templatePickModal('batchTemplateDo','批量套用模板')}
  if(act==='batchTemplateDo'){
@@ -2707,10 +2888,13 @@ function action(d){
  if(act==='draftTransfer'){
   const d=getDraft(key);if(!d)return
   const cur=member(d.assignee)||member(d.claimedBy)
-  return modal('转交草稿 · '+esc(d.name||d.id),`<p>当前负责人：<b>${esc(cur?.name||'—')}</b>（${esc(cur?.role||'')}）。转交后由新负责人跟进编辑与发布，操作记录会记录操作人。</p><div class="pickGroup"><div class="pickTitle">转交给</div>${members.map(m=>`<button class="result" data-act="draftTransferDo" data-key="${d.id}:${m.id}" ${m.id===cur?.id?'disabled':''}>${esc(m.name)}<small>${esc(m.role)}${m.id===cur?.id?' · 当前负责人':''}</small></button>`).join('')}</div>`,true)
+  return modal('转交草稿 · '+esc(d.name||d.id),`<p>当前负责人：<b>${esc(cur?.name||'—')}</b>（${esc(cur?.role||'')}）。转交后由新负责人跟进编辑与发布，操作记录会记录操作人。</p>
+   <div class="fGrid"><div class="fld"><span class="fLbl">转交给 <em>*</em></span><select id="dtUser"><option value="">请选择负责人</option>${members.filter(m=>m.id!==cur?.id).map(m=>`<option value="${m.id}">${esc(m.name)} · ${esc(m.role)}</option>`).join('')}</select></div></div><p id="dtHint" class="danger"></p>
+   <div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="draftTransferDo" data-key="${d.id}">确认转交</button></div>`,true)
  }
  if(act==='draftTransferDo'){
-  const [id,uid]=key.split(':');const d=getDraft(id);if(!d)return
+  const id=String(key).split(':')[0],uid=$('#dtUser')?.value;if(!uid){const h=$('#dtHint');if(h)h.textContent='请先选择要转交给的负责人。';return}
+  const d=getDraft(id);if(!d)return
   d.assignee=uid;d.updatedAt=nowStr()
   log(d.shopIdx??(d.targets?.[0]?.shopIdx??stores.findIndex(s=>s.merchantId===d.merchantId)),'转交草稿给 '+userName(uid)+' · '+(d.name||d.id),{draftId:d.id})
   save();dialog.close();notify('已转交给 '+userName(uid));return render()
@@ -2737,11 +2921,19 @@ function action(d){
   db.drafts=db.drafts.filter(x=>x.id!==key);picked.delete(key);save();dialog.close();notify('已移除草稿「'+(d.name||d.id)+'」');return render()
  }
  if(act==='targetRemove'){
+  const [id,si]=key.split(':');const d=getDraft(id),s=stores[+si];if(!d||!s)return
+  const tgt=(d.targets||[]).find(t=>t.shopIdx===+si)
+  if(!tgt)return
+  if(tgt.taskId)return modal('无法移除目标店铺',`<p><b>${esc(s.name)}（${esc(s.code)}）</b> 已经提交过发布任务 <b>${esc(tgt.taskId)}</b>（${esc(tgt.status)}），不能从草稿里移除。</p><p class="hintTxt">需要处理已发布 / 任务中的店铺商品，请到「在线商品」或「发布记录」；移除目标只适用于尚未提交任务的待发布店铺。</p><div class="actions">${btn('关闭','draftCancel')}</div>`)
+  return modal('移除本店目标 · '+esc(d.name||d.id),`<p>将把 <b>${esc(s.name)}（${esc(s.code)}）</b> 从草稿 <b>${esc(d.id)}</b> 的发布目标中移除。</p><p class="hintTxt">仅移除这一家尚未提交发布任务的店铺目标；草稿资料、其他目标店铺、已发布站点都不受影响。移除后仍可在「发布」弹窗或「批量分配店铺」中重新选回。</p><div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="targetRemoveDo" data-key="${id}:${si}">确认移除该目标</button></div>`)
+ }
+ if(act==='targetRemoveDo'){
   const [id,si]=key.split(':');const d=getDraft(id);if(!d)return
   const tgt=(d.targets||[]).find(t=>t.shopIdx===+si&&!t.taskId)
+  if(!tgt){dialog.close();return render()}
   d.targets=(d.targets||[]).filter(t=>!(t.shopIdx===+si&&!t.taskId));d.updatedAt=nowStr()
-  if(tgt)log(+si,'移除发布目标店铺 · '+(d.name||d.id)+' → '+stores[+si].name,{draftId:d.id})
-  save();notify('已移除认领分配的目标店铺');return render()
+  log(+si,'移除发布目标店铺 · '+(d.name||d.id)+' → '+stores[+si].name,{draftId:d.id})
+  save();dialog.close();notify('已移除目标店铺 '+stores[+si].name);return render()
  }
  if(act==='draftCopy'){
   const src=getDraft(key);if(!src)return
@@ -2752,7 +2944,7 @@ function action(d){
   cp.source={type:'本地新建',productId:null,copiedFrom:src.id,collectedAt:nowStr()};cp.sourceProduct=null
   db.drafts.push(cp)
   log(stores.findIndex(s=>s.merchantId===cp.merchantId),'复制全球商品草稿 '+cp.id+' · '+cp.name,{draftId:cp.id})
-  save();notify('已复制为新的全球商品草稿 '+cp.id+'（可用于同站点第二家店，发布时生成新的 global_item_id）');return render()
+  save();dialog.close();notify('已复制为新的全球商品草稿 '+cp.id+'（可用于同站点第二家店，发布时生成新的 global_item_id）');return render()
  }
  if(act==='draftCopyOther'){
   const src=getDraft(key);if(!src||src.type!=='global')return
@@ -2853,6 +3045,7 @@ function action(d){
  if(act==='taskRetry'){
   const t=db.publishTasks.find(x=>x.taskId===key);if(!t)return
   if(t.status==='待核实')return notify('该任务结果待核实，请先「重新查询结果」确认失败后再重新发布，避免重复创建 MPSKU')
+  if(!pkTaskAllowed(t,shTaskPolicy,'retry'))return notify('仅当前授权范围的已确认失败任务可重发')
   const retryStage=taskStage(t)
   t.status='待发布';t.failReason='';t.errorCode='';t.updatedAt=nowStr();t.finishedAt='';t.itemId=null;t.operator=state.user;t.attempt=(t.attempt||1)+1
   const d=getDraft(t.draftId),tgt=d&&(d.targets||[]).find(x=>x.taskId===t.taskId)
@@ -2862,7 +3055,7 @@ function action(d){
  }
  if(act==='taskQuery'){
   const t=db.publishTasks.find(x=>x.taskId===key);if(!t)return
-  if(t.status!=='待核实')return notify('仅「待核实」任务需要重新查询结果')
+  if(!pkTaskAllowed(t,shTaskPolicy,'query'))return notify('仅当前范围待核实任务可查询')
   t.status='发布中';t.updatedAt=nowStr();t.operator=state.user
   const d=getDraft(t.draftId),tgt=d&&(d.targets||[]).find(x=>x.taskId===t.taskId)
   if(tgt)tgt.status='发布中'
@@ -2890,7 +3083,7 @@ function action(d){
  if(act==='siMore'){
   const [shopIdx,itemId]=parseSiKey(key),si=getShopItem(shopIdx,itemId),s=stores[shopIdx];if(!si)return
   const st=shopItemState(si),gd=si.globalItemId?db.drafts.find(d=>d.globalItemId===si.globalItemId):null
-  return modal('更多操作 · '+esc(si.name),`<p class="hintTxt">item_id ${si.itemId} · ${esc(s.name)}（${esc(s.code)}）· 当前 ${esc(st)}</p><div class="owMenuList">${btn('查看详情','siDetail',key)}${btn(st==='下架'?'上架':'下架','siToggle',key)}${btn('改价','siPrice',key)}${gd?btn('管理全球商品','globalView',gd.id):''}${btn('删除商品','siDelete',key)}</div><div class="actions">${btn('关闭','draftCancel')}</div>`)
+  return modal('更多操作 · '+esc(si.name),`<p class="hintTxt">item_id ${si.itemId} · ${esc(s.name)}（${esc(s.code)}）· 当前 ${esc(st)}</p><div class="owMenuList">${btn('查看详情','siDetail',key)}${btn(st==='下架'?'上架':'下架','siToggle',key)}${btn('改价','siPrice',key)}${si.origin!=='global'?btn('改库存','siStock',key):''}${gd?btn('管理全球商品','globalView',gd.id):''}${btn('删除商品','siDelete',key)}</div><div class="actions">${btn('关闭','draftCancel')}</div>`)
  }
  if(act==='gMore'){
   const d=getDraft(key);if(!d)return
@@ -2915,6 +3108,21 @@ function action(d){
   db.shopItems=db.shopItems.filter(si=>!(gid&&si.globalItemId===gid))
   db.drafts=db.drafts.filter(x=>x.id!==key)
   save();dialog.close();notify('已删除全球商品'+(cas.length?'，级联删除 '+cas.length+' 个店铺商品':''));return render()
+ }
+ if(act==='siStock')return siStockModal(key)
+ if(act==='siStockSave'){
+  const [shopIdx,itemId]=parseSiKey(key),si=getShopItem(shopIdx,itemId),s=stores[shopIdx],hint=$('#ssHint');if(!si)return
+  const locs=(s.locations&&s.locations.length)?s.locations:['CNZ'],vals={}
+  dialog.querySelectorAll('.ssStock').forEach(el=>{vals[el.dataset.mi+'|'+el.dataset.loc]=el.value})
+  let err=''
+  const next=si.models.map((m,i)=>{const loc={...siLoc(m)};locs.forEach(l=>{const raw=vals[i+'|'+l]??'0';const v=+raw;if(raw===''||!Number.isInteger(v)||v<0){if(!err)err='第 '+(i+1)+' 行「'+siLocLabel(l)+'」库存必须是不小于 0 的整数。';return}loc[l]=v});return {...m,locStocks:loc,stock:sumVals(loc)+(+m.shopeeStock||0)}})
+  if(err){hint.textContent=err;return}
+  const changed=si.models.some((m,i)=>locs.some(l=>(siLoc(m)[l]??0)!==(next[i].locStocks[l]??0)))
+  if(!changed){dialog.close();notify('库存未变化，未调用任何接口');return}
+  const before=si.models.map(m=>sumVals(siLoc(m))).join('/'),after=next.map(m=>sumVals(siLoc(m))).join('/')
+  si.models=next;si.updatedAt=nowStr()
+  log(shopIdx,'改库存（本地创建 · product.update_stock） · '+si.name+'：'+before+' → '+after,{})
+  save();dialog.close();notify('已保存库存（'+si.name+'：'+before+' → '+after+'）');return render()
  }
  if(act==='siPrice')return sitePriceModal(key)
  if(act==='siPriceSave'){
@@ -3127,6 +3335,15 @@ if(act==='globalStockConfirm'){
   return render()
  }
  if(act==='siToggle'){
+  const [shopIdx,itemId]=parseSiKey(key),si=getShopItem(shopIdx,itemId),s=stores[shopIdx];if(!si)return
+  const un=si.status!=='下架'
+  return modal((un?'下架店铺商品':'重新上架店铺商品')+' · '+esc(si.name),
+   `<div class="tlMeta"><span>item_id <b>${esc(si.itemId)}</b></span><span>${esc(s.name)} · ${esc(s.code)}</span><span>当前 ${stateTag(shopItemState(si))}</span></div>
+    <p>${un?`确认将 <b>${esc(si.name)}</b> 在本店下架？`:`确认将 <b>${esc(si.name)}</b> 在本店重新上架？`}</p>
+    <p class="hintTxt">调用 <code>product.unlist_item</code>（unlist: ${un?'true':'false'}，item_id ${si.itemId}）。${un?'下架后买家在本店前台不可见、不可下单，库存与商品资料保留，可随时重新上架。':'上架后买家可在本店前台看到并购买，库存沿用当前值。'}仅影响本店（MPSKU），不影响全球商品与其他站点。</p>
+    <div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="siToggleDo" data-key="${key}">确认${un?'下架':'上架'}</button></div>`,true)
+ }
+ if(act==='siToggleDo'){
   const [shopIdx,itemId]=parseSiKey(key),si=getShopItem(shopIdx,itemId);if(!si)return
   const un=si.status!=='下架'
   si.status=un?'下架':'在售';si.updatedAt=nowStr()
@@ -3388,14 +3605,14 @@ if(act==='globalStockConfirm'){
  const pickedTasks=()=>[...taskPicked].map(id=>db.publishTasks.find(t=>t.taskId===id)).filter(Boolean)
  if(act==='taskBatchRetry'){
   const sel=pickedTasks();if(!sel.length)return
-  const ok=sel.filter(t=>t.status==='失败'),skip=sel.filter(t=>t.status!=='失败')
+  const ok=sel.filter(t=>pkTaskAllowed(t,shTaskPolicy,'retry')),skip=sel.filter(t=>!ok.includes(t))
   const why=t=>t.status==='待核实'?'结果待核实，请先「批量重新查询结果」确认失败后再重新发布，避免重复创建 MPSKU':t.status==='成功'?'已成功，不重复提交':['待发布','发布中'].includes(t.status)?'处理中，无需重复提交':'不适用'
   if(!ok.length)return modal('批量重新发布',`<p>选中项里没有可重新发布的「失败」任务。</p>${skip.length?`<p class="hintTxt">${skip.length} 项已跳过：${skip.map(t=>`${t.taskId}（${esc(why(t))}）`).join('；')}</p>`:''}<div class="actions">${btn('关闭','draftCancel')}</div>`,true)
   return modal('批量重新发布 · '+ok.length+' 个失败任务',`<p>对 ${ok.length} 个「失败」任务重新提交（复用已有 global_item_id / 商品草稿，不重复创建全球商品与已成功店铺）。${ok.some(t=>taskPipeline(t)==='product')?'普通商品链路按 shop 逐个 <code>product.add_item</code>，全球链路按店 <code>create_publish_task</code>，两类都按原任务链路回放。':''}</p>${table(['任务ID','商品','链路','店铺','当时卡在哪一步','怎么处理'],ok.map(t=>{const u=taskUserReason(t)||{};return [`<b>${t.taskId}</b><small>第 ${t.attempt||1} 次</small>`,esc(t.productName),pipelineTag(t),esc(stores[t.shopIdx]?.name||'—'),esc(taskStage(t).label),`<b>${esc(u.text||'—')}</b><small>${esc(u.tip||'')}</small>`]}))}${skip.length?`<p class="hintTxt">跳过 ${skip.length} 项：${skip.map(t=>`${t.taskId}（${esc(why(t))}）`).join('；')}</p>`:''}<div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="taskBatchRetryDo">确认重新发布 ${ok.length} 个</button></div>`,true)
  }
  if(act==='taskBatchRetryDo'){
   const ids=[];const now=nowStr()
-  pickedTasks().filter(t=>t.status==='失败').forEach(t=>{
+  pickedTasks().filter(t=>pkTaskAllowed(t,shTaskPolicy,'retry')).forEach(t=>{
    t.status='待发布';t.failReason='';t.errorCode='';t.finishedAt='';t.updatedAt=now;t.itemId=null;t.operator=state.user;t.attempt=(t.attempt||1)+1
    const d=getDraft(t.draftId),tgt=d&&(d.targets||[]).find(x=>x.taskId===t.taskId)
    if(tgt){tgt.status='待发布';tgt.failReason=''}
@@ -3409,14 +3626,14 @@ if(act==='globalStockConfirm'){
  }
  if(act==='taskBatchQuery'){
   const sel=pickedTasks();if(!sel.length)return
-  const ok=sel.filter(t=>t.status==='待核实'),skip=sel.filter(t=>t.status!=='待核实')
+  const ok=sel.filter(t=>pkTaskAllowed(t,shTaskPolicy,'query')),skip=sel.filter(t=>!ok.includes(t))
   const why=t=>t.status==='失败'?'已确认失败，请用「批量重新发布」':t.status==='成功'?'已成功，无需重查':['待发布','发布中'].includes(t.status)?'处理中，无需重查':'不适用'
   if(!ok.length)return modal('批量重新查询结果',`<p>选中项里没有「待核实」任务。</p>${skip.length?`<p class="hintTxt">${skip.length} 项已跳过：${skip.map(t=>`${t.taskId}（${esc(why(t))}）`).join('；')}</p>`:''}<div class="actions">${btn('关闭','draftCancel')}</div>`,true)
   return modal('批量重新查询结果 · '+ok.length+' 个待核实任务',`<p>对 ${ok.length} 个「待核实」任务逐个按原链路重新查询结果（全球链路 <b>global_product.get_publish_task_result</b> · 普通商品链路 <b>product.get_item_base_info</b> 核对是否已创建），确认失败后才允许重新发布。</p>${table(['任务ID','商品','链路','店铺','待核实原因','怎么处理'],ok.map(t=>{const u=taskUserReason(t)||{};return [`<b>${t.taskId}</b>`,esc(t.productName),pipelineTag(t),esc(stores[t.shopIdx]?.name||'—'),`<b>${esc(u.text||'—')}</b>`,`<small>${esc(u.tip||'')}</small>`]}))}${skip.length?`<p class="hintTxt">跳过 ${skip.length} 项：${skip.map(t=>`${t.taskId}（${esc(why(t))}）`).join('；')}</p>`:''}<div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="taskBatchQueryDo">确认重新查询 ${ok.length} 个</button></div>`,true)
  }
  if(act==='taskBatchQueryDo'){
   const ids=[];const now=nowStr()
-  pickedTasks().filter(t=>t.status==='待核实').forEach(t=>{
+  pickedTasks().filter(t=>pkTaskAllowed(t,shTaskPolicy,'query')).forEach(t=>{
    t.status='发布中';t.updatedAt=now;t.operator=state.user
    const d=getDraft(t.draftId),tgt=d&&(d.targets||[]).find(x=>x.taskId===t.taskId)
    if(tgt)tgt.status='发布中'

@@ -34,7 +34,16 @@ function apiDocFor(id) {
 }
 
 function apiDocButton(id) {
-  return `<button type="button" class="apiDocFab" data-act="apiDoc" data-key="${esc(id || '')}" aria-label="查看本页开发接口" title="开发接口：本页功能调用了哪些 Shopee API / 自研逻辑">API</button>`;
+  if(id==='ozon/广告投放'&&state.ozAdTab==='策略')id+='·广告策略'
+  return `<button type="button" class="apiDocFab" data-act="apiDoc" data-key="${esc(id || '')}" aria-label="查看本页开发接口" title="开发接口：本页功能调用了哪些平台 API / 自研逻辑">API</button>`;
+}
+
+// 页面所属平台的接口文档口径名：Ozon / 描述符注册的后续平台 / 兜底 Shopee
+function apiDocPlatformName(key){
+  const k=String(key||'').split('/')[0]
+  if(k==='ozon')return 'Ozon Seller API / Performance API 官方文档（docs.ozon.ru/api）'
+  const d=window.TENGO_PLAT&&window.TENGO_PLAT[k]
+  return d&&d.apiName?d.apiName:'Shopee Open Platform 官方文档'
 }
 
 function apiDocModal(id) {
@@ -57,6 +66,6 @@ function apiDocModal(id) {
      <div class="apiBanner"><b>${esc(doc.title || name)} · 接口口径</b><span>${esc(doc.note || '')}</span></div>
      <h4 class="apiDocSec">功能 → 调用接口（${(doc.items || []).length} 项）</h4>
      <div class="apiDocTable">${body}</div>${local}
-     <p class="hintTxt">接口名以 Shopee Open Platform 官方文档为准；只在卖家中心开放或本地模拟的能力已在上文标注。本清单按平台维护在 <code>js/platforms/&lt;平台&gt;/api-docs.js</code> 与 <code>js/shared/api-docs-public.js</code>，注册表在 <code>js/core/api-docs.js</code>。</p>`,
+     <p class="hintTxt">接口名以 ${esc(apiDocPlatformName(key))}为准；只在卖家中心开放或本地模拟的能力已在上文标注。本清单按平台维护在 <code>js/platforms/&lt;平台&gt;/api-docs.js</code> 与 <code>js/shared/api-docs-public.js</code>，注册表在 <code>js/core/api-docs.js</code>。</p>`,
     true, 'apiDocDlg');
 }

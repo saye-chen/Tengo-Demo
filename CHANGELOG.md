@@ -1365,3 +1365,1082 @@ AI 自动化先不动（它依赖基础模块数据）；这一轮把 12-17 新�
 - **全量登记**：`AGENTS.md` 新增目录结构与文件分工树（24 个资源全部逐项登记 + 新增平台按 `js/platforms/<平台>/` 建同构目录 + 根目录不再平铺 js/css 的规则）；`README.md` §2.1 文件表改为带路径的 24 行全量登记、新增 §2.7「多平台目录与接入约定（TikTok 等待接入平台接入清单）」；路由口径同步为 92 条（Shopee 34 + 公共 8 + 规划平台占位 50）。
 - **版本**：`index.html` 全部引用改为子目录路径；新增/拆分的 `api-docs` 三个文件 `?v=20261223-1`，其余文件仅路径变化、版本号不变（新路径无旧缓存）。
 - **回归**（`/tmp/tengo-review` 已清理）：`node --check` 20 个 JS 全通过；无头 Chrome 探针：3 角色 × 92 路由 `#page` 无 `NaN/undefined/Infinity`、0 报错；92 页 `.apiDocFab` 全存在，管理员逐页点开接口弹窗内容无坏值，只读/运营点开不被拦；关键等式看板广告花费 = 广告模块 14 天合计 = `11043.11`；文件登记校验：24 个 js/css 全部出现在 index.html、README §2.1、AGENTS 目录树。
+
+## 第 56 轮（2026-12-23 · 接入 Ozon 平台：9 个一级模块 21 页，首个按约定接入的 live 平台）
+
+- **平台架构适配（`core/navigation.js` / `core/app.js` / `shared/workspace.js` / `core/api-docs.js`）**：`platforms` 里 Ozon 改 `live:true`，新增 `ozonNav`（9 个一级模块 21 页），路由 id 统一带 `ozon/` 前缀（Shopee 仍不带前缀），路由总数 92 → 113；`sidebar()` 按 `current.platform` 取平台菜单（Shopee `groups` / Ozon `ozonNav` / 非 live `platformPlan`），平台待办角标只在 Shopee 菜单显示；`render()` / `route()` 范围池按平台取 `ozonShops()`，Ozon 页不显示 Shopee 的时间 / 币种工具；`content()` 对 `r.platform==='ozon'` 分派到 `ozonPage()`；`apiDocModal()` 按 `ozon/` 前缀切接口口径文案；权限：`ui.js` 定义 `OZON_RO_ACTS`（`ozPg` / `ozFilter` / `ozDetail`），`app.js` 加载时并入 `RO_ACTS`（只读可翻页 / 筛选 / 看详情，写操作被拦；运营可通过，拒绝 / 接受类按钮文案避开 `同意 / 驳回` 关键词）。
+- **新增 `js/platforms/ozon/`（12 个文件）+ `css/ozon.css`**：
+  - `data.js`：4 家店铺 = 3 已授权（蓝鲸跨境·Ozon 旗舰店 FBO+FBS / 木棉优选·Ozon 店 rFBS 直发 / 蓝鲸跨境·Ozon 家居店 FBP 合作仓，Performance 未授权对照）+ 1 待授权（澄海家居·Ozon 店）；20 张商品卡（已上架 15 / 审核中 1 / 被拒 1 / 草稿 1 / 归档 1，覆盖有利 / 中等 / 不利价格指数与 FBO / FBS / rFBS / FBP 分仓）、20 个货件（待组装 / 待交运 / 待审核 / 配送中 / 已送达 / 已取消 / 已退货，含逾期与卖家责任取消）、5 条退货、5 个仓库、5 张 FBO 供货单、5 个平台活动 + 4 个卖家促销、7 个 Performance 广告活动（含近 14 天每日花费）、5 条导入任务、6 条评价 / 4 条问答 / 4 条会话、3 张结算单 + 3 份报表；`localStorage tengo.ozon.v1`，旧缓存按 id 补齐缺失种子。
+  - 9 个一级模块：**经营概览**（经营看板 / 商品分析 / 流量分析）· **商品管理**（商品卡 / 导入任务）· **价格与库存**（价格管理 / 库存管理）· **订单与履约**（货件列表 / 发货交接 / 退货管理）· **仓储与供货**（仓库与配送 / FBO 供货单）· **营销活动**（平台活动 / 卖家促销）· **广告投放** · **财务对账**（财务概览 / 应计明细 / 结算与报表）· **客户运营**（评价管理 / 买家问答 / 买家聊天）。与 Shopee 的差异：无联盟营销 / 内容运营；新增价格指数与促销限制、导入任务异步轮询、FBO / FBS / rFBS / FBP 四种履约、错误指数与发货时长考核、评价 / 问答 / 聊天订阅门槛提示。
+  - `ui.js` 可交互动作：改价（校验不低于促销限制）、改库存（FBO 只读被拒）、新建导入 + 查询结果（部分失败逐条原因）、打包 / 填标记码 / 打印标签 / 交运（生成交接单）、rFBS 接受 / 拒绝货件、退货接受 / 拒绝、新建供货单草稿并推进状态、加入 / 退出平台活动（活动价低于最低价禁用勾选）、新建卖家促销、广告暂停 / 恢复 / 调预算 / 新建（未授权 Performance 的店铺拦截）、评价回复 / 问答回答 / 聊天发送、重置演示数据。
+  - `api-docs.js`：21 条接口文档（Seller API + Performance API 口径，含已停用的 `/v3/finance/transaction/list` → `/v1/finance/accrual/by-day`、限流与订阅门槛说明）。
+- **版本**：`index.html` 新增 `css/ozon.css?v=20261223-1` 与 12 个 ozon 脚本（均 `?v=20261223-1`）；`navigation.js?v=20261223-2`、`workspace.js?v=20261223-2`、`ui.js?v=20261223-2`、`app.js?v=20261223-6`。
+- **回归**（无头 Chrome，`/tmp/tengo-review` 已清理）：`node --check` 全部通过；Ozon 21 路由 × 3 角色 0 坏值 0 异常（`#page` 无 `NaN/undefined/Infinity`）；管理员逐页点击 `data-act^=oz` 与弹窗按钮 0 异常；流程实测：改价 2390→2100 成功、FBS 库存 FBS 20→99、货件 0001 标记 → 打包 → 标签 → 交运转配送中、加入活动 ×1、新建导入 IMP-7111 轮询后部分失败（1 成功 1 失败）、回复评价、只读点改价被拦 / 运营可开弹窗；关键等式：看板广告花费 = 广告模块 14 天花费合计 = `49141`，看板成交额 = 商品分析成交额合计 = `4899042`；Shopee 34 路由 × 管理员渲染 0 坏值；平台标签条打开 Ozon 菜单正常；旧缓存（`v:1` 空 products）重载自动补齐 20 张商品卡。
+
+## 第 57 轮（2026-12-23 · Ozon 经营概览重做：对齐 Shopee 看板 + Ozon 平台特性）
+
+- **数据底座（`js/platforms/ozon/data.js`）**：`OZ_HIST = 28`（前 14 天 + 近 14 天），`ozDaily()` 扩为 28 天 × 店铺并新增 `adRevenue`（广告活动当日花费 × ROAS，按店铺汇总）；`ozCampaigns` 增 `hist`（前 14 天花费），`ozLoad()` 给旧缓存活动按 id 补 `hist`。新增 `ozAggValues()` / `ozReport(shops, days)`（`now / prev / daily / prevDaily`），`ozKpis()` 改为兼容包装；`ozProductGmv()` 增 `gmvPrev` 并对同店商品尾项吃余数（Σ 商品成交额 = 店铺 GMV，本期 / 上期严格相等）；新增 `ozCategoryGmv()`。
+- **搜索流量种子与归因**：`ozSearchQueries` 由 6 条扩到 23 条，覆盖 3 家已授权店铺（蓝鲸旗舰 10 / 木棉优选 7 / 蓝鲸家居 6），每条带 `offerId` 关联商品卡；`ozQueryDaily` 累计取整按天拆分（尾日吃余数，合计 = 种子），`ozTraffic(shops, days)` / `ozOfferTraffic(shops, days)` 按范围与 7 / 14 天窗口汇总。
+- **经营看板（`dashboard.js`）**：分组 KPI 16 格（主块「成交与订单」+ 3 辅块「营销与广告 / 履约与售后 / 财务与结算」），环比（比率类 pp）+ `data-metric` 切换趋势大图；今日待办条（待处理货件 / 逾期货件 / 退货待决策 / 零库存 / Key 30 天内到期，点击直达）；指标趋势（本期柱 + 上期虚线，成交额叠订单数右轴、广告花费叠广告成交额右轴）、每日订单与取消 / 退货、费用构成环形（销售佣金 / 物流 / 退货 / 仓储 / 其他，广告费另扣说明）、经营漏斗（搜索曝光 → 点击 → 下单 + 搜索成交额占 GMV）、商品 / 店铺成交额排行、店铺表现（成交额占比条 + 环比、ROAS、ДРР、预估结算、错误指数条）。修复旧版 `.ozAlert` 快捷入口竖排与 8 张 KPI 卡 6+2 拉宽问题。
+- **商品分析**：类目成交额占比环形 + 价格指数分布（有利 / 中等 / 不利 / 无指数）+ 商品成交额 TOP8；新增搜索、指数筛选（全部 / 有利 / 中等 / 不利 / 零库存）、排序（成交额 / 搜索曝光 / 点击率 / 搜索下单 / 库存 / 价格指数）、分页 10 条；列补搜索曝光 / 点击 / CTR / 搜索下单 / 占比与环比 / 建议（价格指数 → 库存 → CTR → 主图数 → 评价）。
+- **流量分析**：KPI（曝光 358,000 / 点击 9,850 / 下单 339 / 成交额 ₽588,310）、流量漏斗（三环节 + 成交额单列）、商品卡搜索曝光排行 TOP8、曝光 / 点击双轴趋势、搜索词表（排序 + 搜索 + 分页，CTR < 2% 标黄）。
+- **样式与权限**：`css/ozon.css` 增 `.ozKpiGrid` 四列栅格、`.ozDash` 蓝色主题（`#005bff`）与概览表格列宽；`ui.js` 新增只读动作 `ozSort` 并入 `OZON_RO_ACTS`，切页重置 `ozIdxF / ozPSort / ozQSort`；`ads.js` 广告活动弹窗日期改用 `ozLastDays(OZ_DAYS)`；`finance.js` 应计明细改按 `OZ_HIST` 取窗口；`api-docs.js` 经营概览 3 条接口文档同步新功能与新口径。
+- **版本**：`ozon.css?v=20261223-2`、`ozon/data.js?v=20261223-2`、`ozon/ui.js?v=20261223-3`、`ozon/dashboard.js?v=20261223-2`、`ozon/ads.js?v=20261223-2`、`ozon/finance.js?v=20261223-2`、`ozon/api-docs.js?v=20261223-2`。
+- **回归**（无头 Chrome 1440 宽，副本 `/tmp/tengo-oz-shot` 已清理）：`node --check` 6 个改动 JS 全通过；Ozon 22 路由 × 3 角色 0 坏值 0 异常；经营概览 3 页管理员逐项点击 `data-days / data-metric / ozFilter / ozSort / ozPg / data-go`、环形悬停、搜索框 0 异常；只读可切天数 / 排序，点「改价」被拦；旧缓存（活动去掉 `hist`）重载自动补齐 `hist`、广告花费仍为 `49141`、0 坏值；等式：看板广告花费 = 广告模块 14 天合计 `49141`、Σ 商品成交额 = 看板成交额 = `5019307`（上期同样相等）、流量分场合计 = 种子合计（曝光 `358000` / 下单 `339`）、14 天 GMV = 近 7 天 + 前 7 天、`ozTraffic` 7 天 < 14 天。
+
+## 第 58 轮（2026-12-23 · Ozon 商品管理补「采集箱」：认领 → 编辑完善 → 发布 → 导入任务 → 商品卡审核）
+
+- **口径（按 Ozon 平台逻辑，区别于 Shopee）**：Ozon 没有 Shopee 的「全球商品」层 —— 一店一 Client-Id、一店一份 Seller API Key，`offer_id` 在店铺内唯一。因此采集箱一份草稿只归属一家店铺（无 merchant 归组 / 站点占用），发布走店铺级 `/v3/product/import` 异步任务，轮询 `/v1/product/import/info` 逐条回写，成功后商品进入商品卡「审核中」，审核通过才分配 SKU 可售。
+- **菜单与路由（`js/core/navigation.js`）**：Ozon 商品管理改为「采集箱 / 商品卡 / 导入任务」，默认路由采集箱，Ozon 路由 21 → 22 页。
+- **采集箱（`js/platforms/ozon/products.js` + `ui.js`）**：
+  - 认领：公共素材库 / 选品商城 / 选品市场结果新增「认领至 Ozon」（`data-ozclaim` → `ozClaim()`，`app.js` 分派），按勾选的 Ozon 店铺各生成一份草稿（带入名称、货源类目演示映射、建议零售 ¥ → ₽ 折算、成本、主图素材、首个可用仓库）；素材库卡片显示已认领的 Ozon 草稿编号。
+  - 新建 / 编辑：`ozDraftEditModal()` 基础信息（名称 / offer_id / 品牌 / Ozon 类目）、按类目加载必填属性（`/v1/description-category/attribute` 口径）、售价 / 划线价 / 促销限制（最低价）、发货仓（按店铺取可用仓）、库存、重量尺寸、主图清单；切换类目重载属性并清空旧属性。
+  - 预检：`ozDraftPreflight()` 12 项（店铺授权、名称、offer_id 格式与店内唯一（商品卡 + 其他草稿）、类目、类目必填属性含品牌、主图、售价 > 0、划线价 ≥ 售价、售价 ≥ 最低价、发货仓、库存非负、重量 0–25kg、包装尺寸）；状态派生 `编辑中 / 待发布 / 导入中 / 导入失败 / 已导入`。
+  - 发布：单条 `ozDPublish → ozDPublishDo` 生成导入任务（带 `lines`）；批量发布（勾选 + `bulkDock`）按店铺拆任务，不跨店合并；`ozImportPoll` 扩展：有 `lines` 的任务逐条成功 / 失败回写草稿（成功生成商品卡「审核中」，库存落到所选仓库对应模式），失败回写原因并支持修改后「重新发布」；无 `lines` 的历史任务沿用原逻辑。
+  - 其他：搜索（名称 / offer_id / 草稿 ID / 类目）、状态 chips、分页、删除（导入中 / 已导入不可删）、草稿详情（预检清单 + 流转记录 `history`）、批量删除；只读角色隐藏勾选框并被拦截（`MUT_TEXT` 兜底），`OZON_RO_ACTS` 仍只放行翻页 / 筛选 / 详情。
+- **商品卡**：新增「查询审核结果」（`ozAuditPoll`：审核中 → 已上架并分配 SKU）；页头「导入商品」改为「去采集箱发布」。
+- **数据种子（`js/platforms/ozon/data.js`）**：`ozCategoryAttr` 由 3 个扩到 9 个类目（新增 电子/键盘、电子/音频、家居/照明、家居/收纳、家居/厨具、美妆/美妆工具）+ `OZ_CAT_MAP` 货源类目映射 + `ozCatAttrs()`；`ozDraftSeed` 8 条（编辑中 2 / 待发布 3 / 导入中 1 / 导入失败 1 / 已导入 1）；`ozImportSeed` 新增 `IMP-7106`（处理中，lines → OD-1004）与 `IMP-7107`（部分失败，lines → OD-1005）；`ozDefaults.seq.draft = 1010`；`ozLoad()` 兼容：`drafts` 按 id 合并进旧缓存并补 `attrs / images / dim / history` 缺省字段。
+- **接口文档（`js/platforms/ozon/api-docs.js`）**：新增 `ozon/商品管理/采集箱`（7 项功能 → 接口映射 + 本地逻辑），商品卡条目补「查询审核结果」「去采集箱发布」，共 22 条。
+- **版本**：`ozon.css?v=20261223-3`、`navigation.js?v=20261223-3`、`workspace.js?v=20261223-3`、`ozon/data.js?v=20261223-3`、`ozon/ui.js?v=20261223-4`、`ozon/products.js?v=20261223-2`、`ozon/api-docs.js?v=20261223-2`、`app.js?v=20261223-7`。
+- **回归**（无头 Chrome，副本 `/tmp/tengo-review` 已清理）：`node --check` 7 个改动 JS + api-docs 全通过；Ozon 22 路由 × 3 角色 0 坏值 0 异常；采集箱种子 8 条状态分布正确；全流程实测：认领（选品商城/素材库按钮存在）→ 编辑（类目属性 4 项）→ 保存校验通过 → 发布生成 `IMP-7111` → 轮询已导入并生成商品卡「审核中」→ 查询审核结果「已上架」并分配 SKU；种子 `IMP-7106` 轮询 → OD-1004 已导入 + 商品卡 FBS 30；OD-1005 重新发布 → 轮询已导入；新建空白草稿 → 选类目加载属性 → 切类目重载；勾选批量发布按店铺拆任务（OD-1002 / OD-1003 → 导入中）；删除编辑中草稿；搜索 / 状态筛选正常；只读：新建被拦、无勾选框、可看详情，运营可开弹窗；旧缓存（删 `drafts` 与 `seq.draft`）重载自动补齐 8 条草稿、`seq.draft` 补齐 1010；导入后价格管理 / 库存管理 / 商品分析 0 坏值。
+
+## 第 59 轮（2026-12-23 · Ozon 采集箱版式重做：对齐 Shopee 采集箱骨架 + Ozon 批量操作）
+
+- **去掉顶部 4 张统计卡（`ozKpi`）**，改为 Shopee 采集箱同款骨架（`js/platforms/ozon/products.js` `ozDraftBox`）：`dxHead` 标题行（`采集箱` + 副标题说明「认领 → 编辑完善 → /v3/product/import → 导入任务 → 商品卡审核（一店一草稿，无全球商品层）」+ 右侧「从素材库认领」「＋ 新建草稿」）→ 带数量状态胶囊页签 `.dxPills`（全部 / 编辑中 / 待发布 / 导入中 / 导入失败 / 已导入，计数随店铺 / 来源筛选联动）→ `.dxFilters` 筛选条（搜索名称 / offer_id / 草稿 ID / 类目 + 店铺下拉 + 来源下拉：公共采集 / 手工新建）→ 表格 → 底部 `.bulkDock` 批量条 → `ozPager` 分页（每页 10）。
+- **按 Ozon 逻辑裁剪**（与 Shopee 的取舍）：不设「商品视图 / 店铺视图」切换、无站点 / 全球商品 / 店铺分配 / 操作人切换下拉；表格列为「商品 / 来源 / 归属 · 店铺 / 履约模式（Client-Id 前缀 + scheme）· 售价（划线价 / 最低价）· 库存 / 发货仓 · 认领人 / 负责人 · 状态（编辑中显示待完善项数、导入失败原因可点开任务）· 操作」。
+- **操作列收敛**：主按钮（编辑中→修复校验项 / 待发布→发布 / 导入中→查询结果 / 导入失败→重新发布 / 已导入→商品卡详情）+「编辑」+「⋯ 更多」`ozDraftMoreModal`（编辑商品 / 查看货源 `ozDraftSourceModal` / 草稿详情 / 复制为新草稿 `ozDCopy`（同店铺、清空 offer_id、重置任务与状态）/ 删除草稿，导入中 / 已导入不可删）。
+- **批量操作（对齐 Shopee 采集箱）**：表头全选当前页（`ozDPickAll`，跨页保留勾选）、`批量发布（N）`（仅取「待发布」按店铺拆 `/v3/product/import` 导入任务，跳过项提示）、`批量改价`（按比例 % 或固定 ₽；低于促销限制最低价的跳过并保留勾选）、`批量改库存`（统一写入各自发货仓可售库存，导入中 / 已导入跳过）、`批量导出`（CSV：草稿 ID / 状态 / 店铺 / Client-Id / offer_id / 类目 / 售价 / 划线价 / 最低价 / 库存 / 发货仓 / 认领人 / 负责人 / 导入任务 / 来源等）、`批量删除`、`取消选择`；只读角色不显示勾选框与批量条。
+- **样式与状态**：`css/ozon.css` 增 `.ozDraftSt` / `.ozDraftList .prodCell` 采集箱小样式；`ui.js` 切页重置补 `ozDsh / ozDsrc`，`OZON_RO_ACTS` 增 `ozDMore / ozDSource`（⋯ 菜单与货源弹窗只读可开，写按钮由 `MUT_TEXT` 拦截）；change 监听统一处理勾选、全选当前页与两个下拉筛选（`data-ozdshop` / `data-ozdsrc`）。
+- **版本**：`ozon.css?v=20261223-4`、`ozon/ui.js?v=20261223-7`、`ozon/products.js?v=20261223-4`。
+- **回归**（无头 Chrome 1440 宽，副本 `/tmp/tengo-review` 已清理）：`node --check` 改动 JS 通过；Ozon 22 路由 × 3 角色 0 坏值 0 异常；采集箱结构：无 `ozKpi`、页签 `全部 8 / 编辑中 2 / 待发布 3 / 导入中 1 / 导入失败 1 / 已导入 1`、筛选条 2 个下拉、8 行 8 个勾选框 + 全选；筛选实测（店铺 → 4 行、来源手工新建 → 2 行、各页签行数正确）；全选 8 → 批量条 6 按钮；批量改价 -10%（1005 3490→3140、1001 8990→8090、1002 2990→2690，导入中 1004 不动、未填价 1007 跳过）；批量改库存 50（导入中 1004 保持 30、已导入 1006 保持 48）；批量导出 0 异常；批量发布 3 条待发布 → 按店铺拆 2 个导入任务；复制草稿 OD-1011 且 offer_id 为空；⋯ 菜单 5 项齐全；只读无勾选框 / 无批量条；旧缓存重载 0 坏值。
+
+## 第 60 轮（2026-12-23 · Ozon 采集箱：编辑商品弹窗左右分栏 + 图片本地上传 + 种子扩充到可分页）
+
+- **编辑商品弹窗重做（`js/platforms/ozon/products.js` `ozDraftEditModal`，`modal(..., true, 'ozEdDlg')` 宽弹窗）**：左右分栏对齐真实 Ozon 卖家后台。左栏 `.ozEdSide`（262px，sticky）：发布目标卡（`ozShopCell` + Client-Id / scheme、草稿状态、offer_id、来源、认领 / 负责人、更新时间）· 发布预检卡 `.ozEdCheck`（`ozDraftPreflight` 全项通过 / 待完善 + 提示）· 导入任务卡（有 `importId` 时显示任务号与失败原因）· 流转记录 `.ozEdHist`（前 8 条）。右栏 `.ozEdMain` 5 个 `.ozEdSec`：① 基本信息（名称 / offer_id / 品牌 / 类目下拉带 typeId，「切换类目并重新加载属性」）② 类目属性（必填红字 + 提示）③ 媒体 `#ozDImgGrid`（首张「主图」角标，hover「设为主图 / 移除」，上传 tile 多选；`ozDraftImgAdd()` FileReader → canvas 长边 640 → `image/jpeg` 0.72 → dataURL，最多 10 张，`#ozDImgCnt` 显示 n/10）④ 价格（售价 / 划线价 / 最低价）⑤ 物流与库存（发货仓 / 库存 / 重量 / 长 / 宽 / 高）。
+- **图片状态（`js/platforms/ozon/ui.js`）**：编辑期临时态 `ozEditImgs / ozEditImgsId`，`draftSave` 写回 `d.images` 并清空临时态；`ozDEdit / ozDNewDo` 入口重置；`ozDCatApply` 保留已选图；change 监听新增 `data-ozdimg` 文件选择；新增动作 `ozDImgDel`（移除）/ `ozDImgMain`（设为主图）；列表 `.prodCell .thumb` 与弹窗网格对 `data:` / `http` 图片直接渲染 `<img>`（`ozImgIsFile` / `ozImgThumb` / `ozDraftImgsInner` / `ozDraftImgsRefresh`），`ozMember(id)` 取代旧引用。
+- **种子扩充（`js/platforms/ozon/data.js`）**：商品卡 20 → 28（全量审核分布：已上架 20 / 审核中 4 / 被拒 2（带 `reject` 原因）/ 草稿 1 / 归档 1），导入任务 7 → 18（处理中 5 / 部分失败 3 / 失败 3（字典值不存在 / 主图尺寸 < 300×300 / 缺 EAC 认证 / 重量超限）/ 已完成 7，含 2 条 xlsx 批量），采集箱草稿 8 → 36（保留 `OD-1001~1008`，新增 `ozDraftFrom()` 短字段构建器 + `ozDraftExtra` 28 条在 `ozDefaults()` 里延迟展开，`OZ_ATTR_FILL` 按类目补属性；延迟展开避免 `ozCatAttrs` 常量 TDZ）。分布：编辑中 12 / 待发布 10 / 导入中 4 / 导入失败 5 / 已导入 5；来源 公共采集 16 / 手工新建 20；店铺 15 / 11 / 10；9 个 Ozon 类目各 ≥3（1 条未选类目）；`offer_id` 店内唯一、`importId` / 货源 pi 引用有效（公共采集草稿货源名称与商品一致）。`seq.import=7120`、`seq.draft=1040`，`ozLoad()` 按现有数据与种子抬高序号防撞号。
+- **样式（`css/ozon.css`）**：增 `.ozEdDlg / .ozEd / .ozEdSide / .ozEdMain / .ozEdCard / .ozEdCheck / .ozEdHist / .ozEdSec / .ozEdRow / .ozEdAttrs / .ozEdAttr / .ozImgGrid / .ozImgT / .ozImgPh / .ozImgMain / .ozImgActs / .ozImgAdd / .ozImgEmpty / .ozEdFootTip` 与 `@media(max-width:820px)` 竖排；`.ozDraftList .prodCell .thumb img` 缩略图铺满。
+- **取舍**：公共素材库货源只有图标 / 占位封面，没有真实图片文件，媒体区只做本地上传，不做「从素材库选图」。
+- **版本**：`ozon.css?v=20261223-6`、`ozon/data.js?v=20261223-5`、`ozon/ui.js?v=20261223-8`、`ozon/products.js?v=20261223-6`。
+- **回归**（无头 Chrome 1440 宽，副本 `/tmp/tengo-review` 已清理）：`node --check` 改动 JS 通过；Ozon 22 路由 × 3 角色 0 坏值 0 异常；页签 `全部 36 / 编辑中 12 / 待发布 10 / 导入中 4 / 导入失败 5 / 已导入 5`，分页 10 / 10 / 10 / 6 共 4 页；编辑弹窗 5 个区块、18 条预检，左栏 262px / 右栏 758px；模拟上传 2 张 900×900 PNG → 压缩为 JPEG dataURL（约 4.2KB / 张），计数 `2 / 10`、设主图、移除正常；保存后 `OD-1001` 的 `images` 为 dataURL、预检待完善 6 → 5、弹窗关闭；切类目属性重载为 6 项且弹窗保持；只读无勾选框 / 无批量条，运营可勾选弹出批量条；等式：看板 GMV = Σ商品成交额 = 5,019,307、广告花费 = 广告模块 = 49,141；旧缓存（裁回 8 草稿 / 7 任务 / 20 商品、seq 1010 / 7110）重载自动补齐 36 / 18 / 28 且 seq → 1040 / 7120。
+
+## 第 61 轮（2026-12-23 · Ozon 价格与库存并进商品管理「在线商品」：商品资料 / 价格 / 库存三视图）
+
+- **菜单收敛（`js/core/navigation.js`）**：去掉一级菜单「价格与库存」，`ozonNav` 8 个一级模块（经营概览 / 商品管理 / 订单与履约 / 仓储与供货 / 营销活动 / 广告投放 / 财务对账 / 客户运营）；商品管理 = `采集箱 在线商品 导入任务`，默认页仍为采集箱；Ozon 路由 22 → 20 条（删除 `ozon/价格与库存/价格管理`、`ozon/价格与库存/库存管理`，`ozon/商品管理/商品卡` 更名 `ozon/商品管理/在线商品`）。
+- **在线商品页（`js/platforms/ozon/products.js`）**：Ozon 没有全球商品层，导入成功生成的商品卡就是在售商品本体，同一批商品卡用 `.dxPills` 页签分三个视图，标题行右侧仍为「去采集箱发布」：
+  - **商品资料**（原商品卡）：审核状态 chip（全部 / 已上架 / 审核中 / 被拒 / 草稿 / 归档，计数随范围联动；修复「全部」chip 字符串拼接成 `204211` 的旧 bug，改为范围内商品数）+ 搜索 + 分页 10 条列；行内 详情 / 改价 / 改库存 / 查询审核结果 / 重新提交审核 / 归档；详情弹窗（`ozProductModal`）底部补操作按钮（按审核状态给改价、改库存、查询审核结果、重新提交、归档、关闭）。
+  - **价格**（原价格管理）：仅已上架商品；去掉顶部 4 张 `ozKpi`，指数分布计数并入 chip（全部 / 有利 / 中等 / 不利 / 无指数），摘要（建议调价 N · 促销限制超 30 天 N · 有利指数占比）右对齐显示在排序条；保留排序（指数 / 售价 / 促销限制 / 货号）、促销限制超 30 天提醒、建议价与「采纳建议价」、勾选后 `bulkDock` 批量采纳、价格调整记录表。
+  - **库存**（原库存管理）：已上架 + 审核中商品；去掉 `ozKpi`，摘要（可售库存合计 / FBO 平台仓只读 / 卖家仓可改）放在排序条右侧；保留仓位 chip（FBO / FBS / rFBS / FBP / 零库存 / 低库存）、零库存提醒（跳 FBO 供货单）、分仓表、行内改库存与详情、勾选后批量设置仓位库存（FBO 不可批量）。
+  - 切换视图（`ozOv`）清空搜索与各视图筛选、勾选分页重置；只读角色可切视图但无勾选框，写操作仍由 `MUT_TEXT` 拦截（`OZON_RO_ACTS` 增 `ozOv`）。
+- **删除 `js/platforms/ozon/pricing.js`**：`ozSuggestPrice` / `ozMinAge` / `ozPriceLogAdd` / `ozIdxBucket` 与三个视图函数整体并入 `products.js`；`index.html` 去掉该脚本。
+- **看板待办直达**（`js/platforms/ozon/dashboard.js` + `js/core/app.js`）：今日待办「零库存商品」跳 `ozon/商品管理/在线商品` 并带 `data-ozv="库存"`（`app.js` 的 `data-go` 分支记 `state.ozOvNext`，`ozonPage` 切换页面时落到该视图）；重编号后其余 Ozon 待办 / 跳转链接同步为在线商品。
+- **接口文档（`js/platforms/ozon/api-docs.js`）**：原「商品卡」「价格管理」「库存管理」3 条合并为 `ozon/商品管理/在线商品` 1 条（13 项功能，按【商品资料】【价格】【库存】分组标注接口），Ozon 条目 22 → 20 条。
+- **文档**：`AGENTS.md` 目录表、`README.md` 模块表（删除 pricing.js 行、后续编号前移）与 Ozon 章节同步为 8 个一级模块 20 页 / 20 条接口文档 / 102 条路由（Shopee 34 + 公共 8 + 规划占位 40 + Ozon 20）。
+- **版本**：`navigation.js?v=20261223-4`、`app.js?v=20261223-8`、`ozon/ui.js?v=20261223-8`、`ozon/dashboard.js?v=20261223-3`、`ozon/products.js?v=20261223-5`、`ozon/api-docs.js?v=20261223-4`。
+- **回归**（无头 Chrome 1440 宽，副本 `/tmp/tengo-review` 已清理）：6 个改动 JS `node --check` 通过；3 角色 × 102 路由 0 坏值 0 异常；Ozon 20 路由、商品管理 = 采集箱 / 在线商品 / 导入任务、无价格与库存 / 商品卡旧路由；三视图页签 `商品资料 28 / 价格 20 / 库存 24`；价格视图采纳建议价改价并写调整记录、改价弹窗提交生效、勾选批量采纳；库存视图分仓列、批量设置仓位库存 77 生效、零库存筛选生效、切视图重置筛选；商品资料详情弹窗直达改价；看板「零库存商品」待办落点为在线商品·库存视图；只读无勾选框且采纳建议价被拦截；API 文档 Ozon 20 条且无旧键；旧缓存重载 0 坏值；均通过。
+
+## 第 62 轮（2026-12-23 · Ozon 在线商品补「编辑商品」弹窗）
+
+- **入口（`js/platforms/ozon/products.js`）**：商品资料视图行操作在「详情」后新增「编辑」（审核状态不为「归档」时显示）；商品详情弹窗底部新增主按钮「编辑商品」。
+- **编辑弹窗 `ozOnlineEditModal(offerId)`**：顶部 apiBanner 标注三个接口；tlMeta 显示 offer_id / SKU / 店铺 / 审核状态；分三块：
+  - 基础信息（`/v3/product/import`）：商品名称 `#ozOEName`、类目只读（Ozon 商品卡不允许改类目）、品牌 `#ozOEBrand`、按 `ozCatAttrs(cat)` 渲染的类目属性（跳过「名称」，`data-ozattr`；类目不在属性字典里时显示提示文案，不阻塞保存）。
+  - 价格（₽）：售价 `#ozOEPrice`、划线价 `#ozOEOld`、最低价 `#ozOEMin`。
+  - 库存（分仓）：FBO 仓位只读，FBS / rFBS / FBP 等卖家仓可填（`data-ozwh`），与库存视图口径一致。
+- **提交 `ozOnlineEditDo`（`js/platforms/ozon/ui.js`）**：校验名称非空、售价 > 0、划线价 ≥ 售价、售价 ≥ 最低价、类目必填属性非空；资料（名称 / 品牌 / 属性）有变更则 `audit = '审核中'`、清空驳回原因，之后可走「查询审核结果」恢复已上架；价格变更写 `ozDb.priceLog`（src = 编辑商品改价）；库存按仓位写回 `p.stocks`；`ozSave()` + `notify()` + 重渲染。
+- **数据（`js/platforms/ozon/data.js`）**：`ozLoad` 为商品卡补 `brand:''` / `attrs:{}` 默认值，兼容无这两个字段的旧缓存。
+- **接口文档与文档**：`ozon/商品管理/在线商品` 增加「编辑商品」项（`/v3/product/import`、`/v1/product/import/prices`、`/v2/products/stocks`），价格项说明补「编辑商品改价」；README 模块表与 AGENTS 目录表同步。
+- **版本**：`ozon/data.js?v=20261223-6`、`ozon/ui.js?v=20261223-9`、`ozon/products.js?v=20261223-7`、`ozon/api-docs.js?v=20261223-5`。
+- **回归**（无头 Chrome，副本 `/tmp/tengo-review` 已清理）：4 个改动 JS `node --check` 通过；u1 / u2 / u3 × 102 路由 0 坏值 0 未捕获异常；资料视图有「编辑」按钮、弹窗类目只读 / 类目属性按字典渲染 / FBO 只读、名称为空与售价低于最低价被拦截、保存后名称·品牌·属性·价格·库存生效且审核转「审核中」、价格调整记录新增「编辑商品改价」、查询审核结果 → 已上架；详情弹窗「编辑商品」可打开；只读角色点击编辑被拦截；旧缓存（28 条无 brand/attrs）自动补齐并可正常打开编辑弹窗；价格视图可见「编辑商品改价」记录。
+
+## 第 63 轮（2026-12-23 · Ozon 商品编辑：类目树逐级选择 + 属性跟随类目 + SKU 规格 + 商品详情）
+
+- **类目树选择（`js/platforms/ozon/data.js` `ozCatTree()`，`products.js` `ozCatTreeHtml()`）**：类目改为一级 → 叶子两层可展开的树（`<details>` 一级分组，电子 4 / 家居 4 / 美妆 1 个叶子，叶子带 `type_id`），当前类目所在分组默认展开、叶子高亮；点击叶子即切换类目并重载属性（不再需要「切换类目并重新加载属性」按钮），保留已填的基础字段 / 媒体 / SKU / 描述，仅重置类目属性（名称、品牌自动带入）。
+- **属性跟随类目（`ozAttrControl()`）**：属性控件按类型渲染 —— 字典 / 品牌字典 → 下拉（候选来自新增 `OZ_ATTR_VALUES` 字典 + 属性 hint 候选 + 当前值兜底）、布尔 → 是/否、数值 → 数字输入、文件 / 文本 → 输入框；品牌输入框带 `OZ_BRANDS` 候选（`<datalist>`）；名称属性跟随商品名称（保存时同步）。
+- **SKU 规格（`ozSkuRead` / `ozSkuRowsInner` / `ozSkuRefresh`）**：新增「3 · SKU 规格」区块，规格名（如 颜色）+ 变体表（规格值 / SKU 货号 offer_id / 价格 / 库存 / 条码 / 删除），`ozDSkuAdd` / `ozDSkuDel` 支持增删行；草稿新增 `skus` / `skuName` 字段（旧缓存补 `[]` / `''`）；预检在存在变体时追加 3 项（货号格式、货号不重复、每个 SKU 售价 > 0 且库存 ≥ 0），单规格商品预检项不变。
+- **商品详情（`desc` 字段）**：新增「7 · 商品详情」区块，HTML 文本框 + 「预览渲染效果」（`ozDDescPreview` → `ozDescHtml()` 仅放行 `<p><br><b><strong><em><ul><ol><li>`）+ 保存写回 `d.desc`；扩展种子草稿由 `ozDraftFrom()` 自动生成描述。
+- **在线商品编辑弹窗同步（`ozOnlineEditModal`）**：类目由只读改为同一棵类目树可换（`ozOECatPick`，`state.ozOECat` / `ozOEOffer`），换类目后属性按新类目加载（旧值清空），保存时校验新类目必填属性、重写 `p.cat / p.attrs` 并重新进入「审核中」；新增 SKU 规格展示（有 `p.skus` 列变体表，否则提示单规格）与商品详情 `p.desc` 编辑。
+- **样式（`css/ozon.css`）**：增 `.ozCatPick / .ozCatCur / .ozCatDrop / .ozCatTree / .ozCatG / .ozCatLeaves / .ozCatLeaf / .ozSkuTop / .ozSkuScroll / .ozSkuTbl / .ozSkuEmpty / .ozSkuFoot / .ozDDesc / .ozDescBar / .ozDescPrev`。
+- **版本**：`ozon.css?v=20261223-8`、`ozon/data.js?v=20261223-7`、`ozon/ui.js?v=20261223-10`、`ozon/products.js?v=20261223-9`。
+- **回归**（无头 Chrome 1440 宽，副本 `/tmp/tengo-review` 已清理）：Ozon 22 路由 × 3 角色 0 坏值 0 异常；草稿编辑 7 个区块，类目树 3 组 / 9 叶子，点「电子 / 键盘」后类目变为 `电子 / 键盘`、属性刷新为 5 项（名称 / 品牌 / 连接方式 / 布局 / 背光）且下拉候选正确；SKU 加 2 行 → 保存 → 重开回显 2 行与规格名；描述写入 + 预览渲染 `<p>` / `<ul>` 正常；预检错误只剩主图 1 项；在线商品把 BL-TWS-A1 从「电子 / 耳机」换到「家居 / 收纳」→ 属性刷新为 品牌 / 材质 / 容量 → 保存后 `cat=家居 / 收纳`、`audit=审核中`、`desc` 更新；等式：看板 GMV 5,019,307、广告花费 49,141 与既有口径一致。
+
+## 第 64 轮（2026-12-23 · Ozon 类目选择改为对齐 Shopee 采集箱的级联面板）
+
+- **交互对齐 Shopee（`js/platforms/ozon/products.js` `ozCatPickerHtml()`）**：撤销上一轮的 `<details>` 折叠类目树，改为与 Shopee 采集箱 `catPickerHTML()` 同款交互 —— `catBox` 触发按钮（显示已选 `电子 / 耳机` + `type_id` 标签，未选显示占位）+ 点击展开 `catPanel`：左列「一级类目」（电子 / 家居 / 美妆，选中高亮 + ChevronRight），右列「叶子类目（带 type_id）」（点一级后即时切换，当前叶子蓝色选中 + Check），底部 `catPanelF` 说明 + 「收起」，下方 `catPath` 再列一次已选路径；直接复用 `style.css` 的 `catFld / catBox / catPanel / catCols / catCol / catColH / catOpt / catEmpty / catPanelF / catCancel / catPath` 全局样式，`css/ozon.css` 仅补 `.ozCatCols`（两列）、`.ozCatTid`、`.ozEdCatFld`，并删除上一轮 `ozCatPick / ozCatTree / ozCatG / ozCatLeaf` 等树形样式与 `ozCatTreeHtml()`。
+- **动作与状态（`js/platforms/ozon/ui.js`）**：新增 `ozCatOpen`（开关面板）/ `ozCatL1`（切换一级）/ `ozCatClose`（收起）与在线商品的 `ozOECatOpen / ozOECatL1 / ozOECatClose`，全部并入 `OZON_RO_ACTS`（浏览面板不改数据）；面板展开 / 切换一级 / 收起时用 `ozDraftFormSnap()`（草稿）/ `state.ozOESnap`（在线商品）临时保存已填表单，重绘后回填，不落库、不丢输入；点叶子（`ozDCatPick` / `ozOECatPick`）才真正切换类目、重载属性并关闭面板，之后仍走原来的整单保存。
+- **版本**：`ozon.css?v=20261223-10`、`ozon/ui.js?v=20261223-12`、`ozon/products.js?v=20261223-11`。
+- **回归**（无头 Chrome 1440 宽，副本 `/tmp/tengo-review` 已清理）：Ozon 22 路由 × 3 角色 0 坏值 0 异常；草稿弹窗初始 `catBox` 显示「电子 / 耳机 type_id 17028922」且面板关闭 → 改名称后点 `catBox` 展开：左列 电子* / 家居 / 美妆，右列 耳机* / 充电器 / 键盘 / 音频，已改名称仍在 → 点一级「家居」右列切为 装饰 / 照明 / 收纳 / 厨具 → 点「厨具」后类目变 `家居 / 厨具`、属性刷新为 名称 / 品牌 / 材质 / 件数、面板关闭、路径更新；再次展开时一级「家居」与叶子「厨具」高亮，点「收起」后名称仍在；在线商品 BL-TWS-A1 同一面板展开 → 一级「家居」→ 叶子「收纳」，`catBox` 与属性（品牌 / 材质 / 容量）同步刷新。
+
+## 第 65 轮（2026-12-23 · Ozon 在线商品「商品详情」重做：完整商品信息左右分栏）
+
+- **详情弹窗 `ozProductModal`（`js/platforms/ozon/products.js`）**：由 8 行 kv 表改为与编辑弹窗同一套 `ozEdDlg` 左右分栏：
+  - 左侧 4 张卡：商品卡概况（店铺 / Client-Id / 审核状态 / offer_id / SKU / 类目 + type_id / 品牌 / 评价）、价格（售价 + 折扣率、划线价、促销限制 + 更新天数、价格指数、建议价）、库存（分仓 FBO 只读 / 卖家仓、合计与售罄 / 低库存 / 正常）、价格调整记录（该商品最近 4 条）。
+  - 右侧 6 段：① 主图与媒体（逐张缩略图，首张标「主图」，无图有提示）② 基础信息（名称 / 品牌 / 类目 / 货号 / SKU）③ 类目属性（按 `/v1/description-category/attribute` 字典逐项展示类型、必填 / 选填、字典提示，必填缺失标红「必填未填写」，未登记类目给提示）④ SKU 规格（多变体表：规格值 / 货号 / 条码 / 价格 / 库存；单规格展示 1 个 SKU 信息）⑤ 商品详情 description（安全渲染 HTML，空则提示）⑥ 物流与包装（重量 / 包装尺寸 / 体积重 = 长×宽×高÷6000 / 计费重 = 取大者）。
+  - 审核被拒原因置顶 `ozAlert`；底部操作条按审核状态给 编辑商品（主按钮）/ 改价 / 改库存 / 查询审核结果 / 重新提交审核 / 归档 / 关闭。
+- **商品卡完整字段（`js/platforms/ozon/data.js`）**：新增 `ozProductFull(p)` —— 按类目属性字典补品牌与必填属性（`OZ_ATTR_FILL`）、按 offer_id 稳定派生重量与包装尺寸、生成含名称 / 类目 / 品牌 / 属性 / 包装清单的 description、补 `skus:[]`；`ozDefaults()` 用它生成 28 张商品卡种子。`ozLoad` 旧缓存兼容：无 brand / attrs / desc 的旧商品按 `ozProductFull` 补齐，已有 desc 的只补缺失默认字段（不覆盖用户已清空的内容）。
+- **导入生成商品卡（`js/platforms/ozon/ui.js`）**：`ozImportPoll` 成功新建商品卡时走 `ozProductFull` 并带出草稿的 brand / attrs / desc / skus / weight / dim，详情不再是空字段；编辑保存时同步 `attrs['名称']`。
+- **样式（`css/ozon.css`）**：新增 `.ozDetGrid`（自适应信息网格：标签 + 值 + 提示）与 `.ozDetHint`。
+- **接口文档**：`ozon/商品管理/在线商品` 的「商品卡详情」项同步为新的详情内容。
+- **版本**：`css/ozon.css?v=20261223-10`、`ozon/data.js?v=20261223-8`、`ozon/ui.js?v=20261223-12`、`ozon/products.js?v=20261223-12`、`ozon/api-docs.js?v=20261223-6`。
+- **回归**（无头 Chrome 1440 宽，副本 `/tmp/tengo-review` 已清理）：5 个改动 JS `node --check` 通过；u1 / u2 / u3 × 102 路由 0 坏值 0 未捕获异常；商品资料首页 10 条详情逐条打开均为 6 段信息 + 4 张侧栏卡 + 编辑入口、0 坏值；抽查 BL-TWS-A1：7 张主图、6 项类目属性（含必填 / 选填）、描述渲染、体积重 / 计费重、调价记录 1 条、单规格提示；被拒商品 BL-TWS-A3 置顶驳回原因；未登记类目 BL-CBL-C1 给属性提示；详情 → 编辑商品可打开且品牌带出；只读角色可打开详情；旧缓存（删除 brand / attrs / desc / weight / dim / skus）重载自动补齐并完整渲染。
+
+## 第 66 轮（2026-12-23 · Ozon 一级菜单按卖家经营流程重排）
+
+- **菜单顺序（`js/core/navigation.js` `ozonNav`）**：按卖家经营链路重排 8 个一级模块 —— **经营概览**（看数）→ **商品管理**（上货）→ **营销活动**（促销）→ **广告投放**（投放）→ **客户运营**（接待：评价 / 问答 / 聊天）→ **订单与履约**（发货）→ **仓储与供货**（备货：仓库 / FBO 供货单）→ **财务对账**（算账）。分组名、页面名与路由 id 均不变（`ozon/<分组>/<页面>`），仅调整侧栏与路由表顺序；默认页（经营看板 / 采集箱 / 平台活动 / 客户运营默认评价管理 / 货件列表 / 仓库与配送 / 财务概览）随分组不变。
+- **口径说明**：经营看板、商品分析、广告投放、空态提示里的跨模块跳转均用路由 id（`link('ozon/…')`），不依赖顺序，无需改动；价格 / 库存仍并进商品管理「在线商品」页内视图。
+- **文档**：README §2 模块表 Ozon 行补排序口径（看数 → 上货 → 促销 → 投放 → 接待 → 发货 → 备货 → 算账）。
+- **版本**：`navigation.js?v=20261223-5`。
+- **回归**（无头 Chrome，副本 `/tmp/tengo-review` 已清理）：u1 / u2 / u3 × 102 路由 0 坏值 0 异常；Ozon 侧栏 8 个一级菜单实际渲染顺序与上述一致；Shopee 侧栏顺序不变。
+
+## 第 65 轮（2026-12-23 · Ozon 编辑弹窗：SKU 段改为「商品规格 → 自动生成 SKU 组合」，对齐 Shopee 规格交互）
+
+- **问题**：上一版第 3 块是「SKU 规格」里一个规格名框 + 手工逐行「规格值 / 添加 SKU」，把「规格」和「SKU」混在一起——用户要先自己拆规格值再手填货号，不符合卖家后台「先定规格（颜色 / 尺码）→ 系统生成变体 SKU」的逻辑，也和 Shopee 采集箱不一致。
+- **数据模型（`js/platforms/ozon/data.js`）**：草稿新增 `tier:[{name, options[]}]`（规格维度，最多 2 个、每个 ≤20 个值、组合 ≤60）；`skus[]` 每行记录 `tiers[]`（规格值组合）并由它派生 `spec`（如 `曜石黑 / M`）；`ozDefaults()` 与 `ozLoad()` 旧缓存补 `tier`，只有旧 `skuName + skus[].spec` 的草稿在打开编辑弹窗时按规格值反推 1 个规格维度（`ozEditTiers` 内存迁移，保存即落新结构）。
+- **界面（`js/platforms/ozon/products.js`）**：第 3 块改名为「3 · 商品规格与 SKU」，复用 Shopee 全局规格样式（`.tierBlock / tierHead / tierCard / tierTop / tierTag / tierVals / valChip / tierOptInput / valAdd / tierEnable`）：未开启时显示「＋ 开启商品规格」；开启后每规格一张卡（规格名输入 + 规格值 chips 可删 + 输入框回车 / 逗号添加），头部按钮「按规格重新生成 SKU / ＋ 再添加一个规格 / 删除全部规格」；下方 SKU 列表表头「规格值（组合）」（只读展示组合）| SKU 货号 offer_id | 价格 | 库存 | 条码 | 删除（仅多行时可删）。`ozSkuGen()` 按规格值笛卡尔积生成组合，保留已填货号 / 价格 / 库存（先按组合精确匹配，新增维度时按前缀沿用首行），新行 offer_id = `草稿 offer_id-序号` 且跳过已占用编号避免重复；`ozSkuRead()` 不再读规格值输入，只读行内货号 / 价格 / 库存 / 条码。
+- **动作（`js/platforms/ozon/ui.js`）**：新增 `ozDTierAdd / ozDTierDel / ozDTierOptAdd / ozDTierOptDel / ozDTierClear / ozDSkuGen`，`ozDSkuDel` 保留；移除 `ozDSkuAdd`（不再手工加 SKU 行，变体只由规格生成）；`draftSave` 保存 `d.tier` 与 `skus`（无规格时清空 skus / skuName）；类目面板开合快照同步保存 `ozTierRead()`；上述动作并入 `OZON_RO_ACTS`（只改弹窗临时态，不落库，保存仍受权限拦截）。
+- **样式（`css/ozon.css`）**：删 `.ozSkuTop*`，新增 `.ozSkuBar` / `.ozSkuSpec`。
+- **版本**：`ozon.css?v=20261223-11`、`ozon/data.js?v=20261223-9`、`ozon/ui.js?v=20261223-13`、`ozon/products.js?v=20261223-14`。
+- **回归**（无头 Chrome 1440 宽，临时副本 `/tmp/tengo-sku` 已清理）：Ozon 21 路由 × 3 角色 0 坏值 0 异常；采集箱无 KPI 卡；OD-1001 初始单规格（显示「开启商品规格」、SKU 表隐藏）→ `ozDTierAdd` 出 1 张规格卡 → 规格名「颜色」、规格值输入 `曜石黑，云雾白` 回车（`.valAdd` 触发）生成 2 行「曜石黑 / 云雾白」且 offer_id 为 `BL-EAR-P1-1 / -2`；手改首行货号 / 价格 6990 / 库存 30 → 加规格「尺码」M 时 2 行变 曜石黑 / M、云雾白 / M → 再加 L 变 4 行，首行保留 `BL-EAR-ANC2-BK / 6990 / 30`，新行 offer_id 依次 `-1/-2/-3` 无重复；删规格值「云雾白」后剩 2 行并保留货号；保存后 `d.tier = [颜色:曜石黑, 尺码:M/L]`、`d.skus` 2 条；重开弹窗规格卡 2 张、chips 曜石黑 / M / L、SKU 2 行；「删除全部规格」回到「开启商品规格」且 SKU 表隐藏；模拟旧缓存（仅 `skuName:'颜色'` + `spec:红色/蓝色`）打开后自动反推 1 个规格「颜色」、2 个 chips、2 行 SKU 保留 `X-1 / X-2`。
+
+## 第 67 轮（2026-12-23 · Ozon 在线商品整体优化：修复 P0 口径、补齐操作与分页）
+
+- **P0 修复（`js/platforms/ozon/products.js` / `ui.js`）**：
+  - 建议价不再低于最低价：`ozSuggestPrice(p)` 取「售价 ÷ 指数取整 10 ₽」与促销限制（最低价）较大者，`ozSuggestFloored(p)` 标记受最低价兜底；兜底后不低于现价不给建议；单条 `ozPAdopt`、批量 `ozPBulkAdopt` 与改价弹窗口径一致（实测 BL-CBL-C1 建议 330 = 最低 330，采纳后 390 → 330）。
+  - 改价弹窗 `ozDo('price')` 补「划线价不能低于售价」校验（实测把 BL-TWS-A1 划线价改 100 被拦）。
+  - 改库存弹窗 `ozStock`：只列卖家仓位（FBO 仅展示只读数量），默认选中第一个卖家仓并带出该仓库存，`select[data-ozwhsel]` 切换仓位联动 `#ozQty`（实测 FBS 10 / rFBS 20 切换后数量跟随，提交只改所选仓）。
+- **P1 修复**：
+  - 库存视图零库存提醒 / 可售库存 / 低库存只统计「已上架」，审核中商品卡列示但标注「不计入可售库存」，不再显示「售罄」；合计按 FBO/FBS/rFBS/FBP 四列口径，同时给出「在售可售库存合计」与「含审核中商品卡」两个数（2,159 / 2,307）。
+  - 归档可逆：新增 `ozUnarchive`（归档 → 审核中，口径 `/v1/product/unarchive`），详情与「更多」提供「恢复上架」。
+  - 草稿商品卡可「提交审核」（`ozReaudit`，详情与「更多」中显示，文案按状态区分 提交审核 / 重新提交审核）。
+  - 商品卡操作、勾选、调价记录统一改「店铺|offer_id」组合键（`ozPk(p)` / `ozP(key)`，定义在 `ui.js`），跨店同货号不再串商品，纯 `offer_id` 仍兼容；调价记录与详情取数按 `shop + offerId` 过滤。
+  - 列表每页条数支持 10 / 20 / 50 切换：`ozPage` 用 `state.ozPs`，`ozPager` 显示下拉（`select[data-ozps]`），全局 Ozon 列表页生效，change 监听重置 `state.ozPg=1`。
+- **P2 修复**：
+  - 商品资料操作列收敛为「详情 / 编辑 / 更多」，「更多」弹窗 `ozProductMoreModal` 按审核状态给出 改价 / 改库存 / 查询审核结果 / 提交审核 / 归档 / 恢复上架 / 查看完整详情。
+  - 商品资料视图新增排序（`state.ozPfSort`：默认 / 售价 / 库存 / 价格指数 / 审核状态），路由切换与 `ozOv` 切视图重置。
+  - 三个视图共用勾选集 `state.ozPick`（`OZ_PICK_ACTS` 把 `ozPfPick/ozPPick/ozStkPick` 都指向 `ozPick`），切视图保留选择；资料视图新增批量提交审核（被拒 / 草稿）与批量归档（已上架 / 被拒 / 草稿）、取消选择。
+  - 搜索框最小宽度 260px（`css/ozon.css` `.filters input[data-ozq]`），资料视图 placeholder 改为「搜索商品名 / offer_id / SKU / 类目」。
+  - 提示条 `.ozAlert` 文案包 `span.ozAlertTx` 并禁止按钮内文字换行，FBO 供货单链接不再被挤成多行。
+  - 查询审核结果 / 提交审核的 notify 补充「演示：平台直接审核通过」说明。
+- **版本**：`css/ozon.css?v=20261223-13`、`ozon/ui.js?v=20261223-15`、`ozon/products.js?v=20261223-17`。
+- **回归**（无头 Chrome 1440 宽，副本 `/tmp/tengo-review` 已清理）：`node --check` ui.js / products.js 通过；u1 全 21 个 Ozon 路由 0 坏值 0 异常；资料 / 价格 / 库存三视图 0 坏值；资料排序、更多弹窗（草稿→提交审核、归档→恢复上架）、归档 / 恢复（已上架→归档→审核中）、批量归档、每页 20 条生效且有下拉、组合键区分同货号两店；u3 只读：「更多」可打开但改价 / 改库存 / 归档被拦（数据不变、不打开新弹窗），无勾选与批量条；u2 运营批量归档可执行。
+
+## 第 68 轮（2026-12-23 · Ozon 补 AI 自动化一级模块 + 营销优惠券 / 批量策略 + 广告策略）
+
+- **新增一级模块「AI 自动化」（`js/platforms/ozon/automation.js`）**：`ozonNav` 在「经营概览」之后插入 `AI自动化`（一级模块 8 → 9，Ozon 路由 21 → 24，总路由 106），单页 5 个 Tab 对齐 Shopee：
+  - 自动化概览：6 个 KPI + BI 看板（近 7 天执行趋势 / 动作结果分布 / 规则效能 / 护栏拦截原因 TOP，由 `ozDb.automation.runs` 实时汇总）+ 规则运行态 + 最近执行 + 护栏。
+  - 自动化规则：8 条种子规则（AR-1001 ~ AR-1008）+ 3 步新建向导（触发源 → 条件 → 动作与模式）+ 编辑 / 启停 / 删除 / 试运行 / 立即执行。
+  - 触发源 8 类（全部挂 Ozon 同源数据）：广告表现（14 天 ROAS < 下限）、广告放量（ROAS ≥ 达标线）、库存阈值（卖家仓 / 合作仓 ≤ 安全线）、FBO 补货（FBO 库存 ≤ 安全线 → 生成供货单草稿）、价格指数（≥ 下限，售价 −8% 取整到 10₽ 且不得低于 `minPrice`）、差评提醒、客服超时提醒（聊天待回复 / 问答未回答）、发布失败自愈（只重试确认失败且草稿预检通过的任务，待核实先重新查询）。
+  - 原子动作 6 类：暂停广告活动 / 调整日预算（±20%）/ 按守护价改价 / 补货改库存 / 生成 FBO 供货单草稿 / 重新提交发布任务 / 提醒，全部写本机数据并支持快照撤销（发布重试、供货单草稿、提醒不可撤销）；护栏：范围跟随顶部筛选、待授权店不进入、未授权 Performance API 跳过、每轮上限、促销限制、FBO 仓不可改、幂等跳过。
+  - 执行中心（状态 chips / 明细 / 重试失败项 / 撤销本轮）、待人工确认（管理员审批通过 / 驳回，非管理员拦截）、动作库与边界（40 个原子动作 × 可全自动 / 需确认 / 仅提醒 / 不开放四档，按能力与模块筛选）。
+  - 数据：`ozDb.automation = {rules, runs, seq}` 懒初始化 + 旧缓存按 id 补齐种子规则并抬高序号；`OZON_RO_ACTS` 新增只读动作 `ozATab / ozARuleDetail / ozARunDetail`。
+- **营销活动补两页（`marketing.js` + `data.js`）**：
+  - 优惠券（促销码）：4 张种子（CP-6001 ~ CP-6004，seq.coupon=6020）+ 状态 chips / 搜索 / 分页 + 新建（券码店内唯一、券后价 ≥ 促销限制校验）/ 停用启用 / 详情（券后价校验）；Ozon Seller API 促销码接口口径未核对，页内与接口文档均标注「待核对」，不写假接口。
+  - 批量策略（Tengo 自研）：3 条种子（MS-4001 ~ MS-4003，seq.strategy=4020）+ 试算（已上架 → 活动库存区间 → 活动价 ≥ 促销限制）/ 运行一轮（写入轮次并计入平台活动已加入数或追加到卖家促销商品）/ 暂停恢复 / 新建（指定 SKU）/ 删除 / 详情。
+- **广告投放加「广告策略」页签（`ads.js`）**：与广告活动同页切换，3 条种子（AS-9001 ~ AS-9003，seq.adst=9005）；按 14 天 ROAS / ДРР / 花费条件筛选「运行中」活动，执行暂停 / 日预算 ±% / 出价 ±%（试算预览 → 运行落库 → 运行记录），支持新建 / 暂停恢复 / 删除。
+- **基础设施**：`ui.js` 分派 `AI自动化` 与 `ozAutoAct / ozAdAct / ozMktAct`，`ozDetail` 增加 `coupon / strategy / adstrategy` 三类弹窗；`api-docs.js` 新增 4 条（AI 自动化、优惠券、批量策略、广告策略）；`index.html` 新增 `automation.js` 并按改动 bump：`navigation.js`、`ozon/data.js`、`ozon/ui.js`、`ozon/marketing.js`、`ozon/ads.js`、`ozon/automation.js`、`ozon/api-docs.js`。
+- **文档**：README §2 文件表与模块表、AGENTS 目录树与快照（9 个一级模块 24 页 / 106 条路由）同步。
+- **回归**（无头 Chrome 1440 宽，副本 `/tmp/tengo-ozauto` 已清理）：改动 JS `node --check` 全部通过；u1 / u2 / u3 × 24 个 Ozon 路由 0 坏值 0 异常；流程断言通过 —— 自动化 5 个 Tab 切换、试运行弹窗、待确认审批（待确认 12 → 11）、执行中心撤销、3 步新建规则（AR-1011）、动作库 manual 筛选 4 行、旧缓存删 `automation` 重载自动补齐 8 条规则 26 条执行；优惠券新建 / 停用 / 详情；批量策略试算 / 运行一轮 / 启停 / 新建 / 删除；广告策略试算 / 运行（运行中活动日预算各 −20%）/ 新建；只读角色点 `ozAToggle` 被拦截状态未变。
+
+## 第 69 轮（2026-12-23 · Ozon 商品管理：去掉「导入任务」，补「发布记录」+「模板管理」，颗粒度对齐 Shopee）
+
+- **导航（`js/core/navigation.js`）**：`ozonNav` 商品管理由「采集箱 / 在线商品 / 导入任务」改为「采集箱 / 在线商品 / 发布记录 / 模板管理」，Ozon 仍 24 页。
+- **数据（`js/platforms/ozon/data.js`）**：
+  - 删除 `imports` 种子，新增 `ozPublishSeed` 32 条发布任务（`PB-7101` 起：处理中 2 / 成功 20 / 失败 8 / 待核实 2，历史留痕任务 `draftId` 为空；一份草稿 = 一家店一次 `/v3/product/import` = 一条任务，`seq.task=7120`）。
+  - 新增 `ozTplSeed` 17 个本地模板：商品模板 TP-101~108（TP-107 停用）/ 物流模板 TP-201~205 / 定价模板 TP-301~304。
+  - 草稿状态字段 `importState / importId / lines` → `pubState / taskId`（编辑中 12 / 待发布 10 / 发布中 4 / 发布失败 5 / 已发布 5），`OZ_DRAFT_ST` 兼容旧文案。
+  - `ozMigrateLegacy()`：旧缓存 `imports` 逐行展开为 `publishTasks`（`IMP-*` 保留、有 `error` 记失败否则成功、`created` 补 `2026-` 前缀），草稿 `importState/importId` → `pubState/taskId`，`seq.task` 取 PB / IMP 最大号。
+- **新增 `js/platforms/ozon/publish.js`（发布记录）**：Shopee 同骨架 `tkHead / tkBand / tkFilters / tkTable / bulkDock / ozPager`（无 KPI 卡）；四状态页签 + 近 7 天发布量折线 + 搜索 / 店铺 / 提交人 / 时间筛选；`ozTaskDetailModal` 三步接口与失败原因修复指引；`ozTaskQuery` 重新查询、`ozTaskRetry` 重新发布（仅失败且草稿预检通过）、批量重发（只重发草稿存在且预检通过的失败任务，其余跳过保留勾选）/ 批量重查 / 批量导出 CSV；`ozPubSubmit → ozPubKick → ozPubSettle` 本地模拟异步结算，成功生成商品卡「审核中」并回写草稿 `已发布`。
+- **新增 `js/platforms/ozon/templates.js`（模板管理）**：三页签 商品 / 物流 / 定价（对齐 Shopee，无尺码表）；搜索 / 状态筛选 / 批量启停·复制·删除 / 分页 10；`ozTplEditModal` 编辑器（商品模板存 `logisticsTplId / pricingTplId` 引用槽）；定价公式 `ozPricingFormula`（汇率 13.33）与试算 `ozTplCalcModal`；套用链路 `ozTplPickModal → ozTplPreviewModal` 差异表（仅补空白 / 覆盖已填）→ 写采集箱草稿字段；被商品模板引用的模板删除保护。
+- **`products.js`**：删除 `ozImportPage / ozImportDetailModal / ozImportModal`；采集箱状态改为 编辑中 / 待发布 / 发布中 / 发布失败 / 已发布，主按钮与发布记录联动（查询结果 / 重新发布 / 商品卡）；编辑弹窗左栏加「模板」卡与「发布任务」卡；预检追加类目属性字典校验；批量发布改为每草稿各建一条发布任务。
+- **`ui.js`**：`OZON_RO_ACTS` 追加 `ozPubClear / ozTaskDetail / ozTaskClearPick / ozTaskBatchExport / ozTplTab / ozTplClear / ozTplClearPick / ozTplCalc / ozTplUse / ozTplPick / ozTplApplyDry`；`OZ_BADGE` 加 成功 / 待核实 / 发布中 / 发布失败 / 已发布；新增筛选与勾选监听（`ozpshop / ozpuser / ozprange / oztplst / oztpick / oztplpick / oztplcat / ozcalccost / oztpl p`）；`ozonAct` 接入 `ozPubAct / ozTplAct`；切路由重置对应筛选；删除 `import` 相关分派与轮询。
+- **`api-docs.js`**：删除 `ozon/商品管理/导入任务`，新增 `ozon/商品管理/发布记录` 与 `ozon/商品管理/模板管理`（Ozon 共 25 条 = 24 页 + 广告策略页内页签）。
+- **`index.html`**：新增 `publish.js?v=20261223-1`、`templates.js?v=20261223-2`（在 products.js 之后）；bump `navigation.js`、`ozon/data.js`、`ozon/ui.js`、`ozon/products.js`、`ozon/api-docs.js`。
+- **回归**（无头 Chrome 1440 宽，副本 `/tmp/tengo-ozpub` 已清理）：`node --check` 改动 JS 通过；u1 / u2 / u3 × 24 个 Ozon 路由 0 坏值 0 异常；发布记录 32 条（处理中 2 / 成功 20 / 失败 8 / 待核实 2）；搜索 PB-7112 → 1 行、店铺筛选 → 8 行、近 3 天 → 10 行；草稿 OD-1003 发布 → PB-7121 处理中 → 1.5s 后成功「审核中」、草稿已发布、生成商品卡；批量重查 PB-7102 / 7103 待核实 → 成功、草稿 OD-1009 / OD-1010 已发布；PB-7101 单条重查 → 失败（草稿预检未过）；批量重发只重发预检通过的失败任务（PB-7111 / 7114）其余跳过并保留勾选；模板三页签 8 / 5 / 4 行、搜索「耳机」1 行、停用筛选正常、新建 TP-206、试算弹窗正常、被引用 TP-301 删除被拦、OD-1001 套用模板后名称与重量更新；旧缓存迁移 34 任务 / 17 模板 / seq.task=7999；u3 只读点击重发 / 停用模板 / 删除模板被拦截且数据不变。
+
+## 第 70 轮（2026-12-23 · Ozon 在线商品布局重排：单行工具栏 + 固定列宽紧凑表格 + 行内操作）
+
+- **问题**：搜索框在 `.filters` 里被 `flex:1` 拉成近半行宽的裸输入框；状态胶囊、搜索框、排序按钮占三行；表格 8 列挤在一起，售价 / 建议价 / 媒体评价折成 4–5 行，操作列「详情 / 编辑 / 更多」竖排，行高约 109px；库存提示条里 FBO 供货单按钮把文案断成三行。
+- **工具栏（`js/platforms/ozon/products.js` / `ui.js` / `css/ozon.css`）**：三视图统一 `ozOlBar` 单行工具栏 —— 左状态胶囊 `.ozOlChips`（圆角描边、选中淡紫底），右排序下拉 `ozSortSel`（`select[data-ozsortf]`，change 监听写入对应排序 state 并重置页码）+ 定宽 230px 圆角搜索框（`input[data-ozq]` 全 Ozon 列表页统一为 34px 高、淡灰底、聚焦描边）。商品资料 6 个胶囊 + 下拉 + 搜索在 1280 宽下一行放下，工具栏高 34px。
+- **表格（`ozOlTable`）**：改用 `<colgroup>` + `table-layout:fixed` 固定列宽，消除横向溢出与挤压：
+  - 资料：勾选 32 / 商品卡 auto / 店铺 92 / 售价·指数 190 / 库存 126 / 审核 92 / 操作 134，去掉「媒体 / 评价」独立列（评价与图片在详情里）；操作列「详情 编辑 更多」行内 `.ozActs` 一排显示。
+  - 价格：指数标签并入售价列，去掉「指数分布」柱条列；列为 勾选 / 商品卡 / 店铺 / 售价·指数 / 促销限制 / 建议价 / 操作，改价与采纳建议价行内一排；「已按最低价兜底」缩为「兜底」。
+  - 库存：勾选 / 商品卡 / 店铺 / FBO / FBS / rFBS / FBP / 合计 / 状态 / 操作，改库存与详情行内一排。
+  - 副标题统一 `.ozCellSub` 单行省略（`overflow-wrap:anywhere` 兜底），行高由约 109px 降到约 61px，1280×900 首屏可见 8 行。
+- **提示条**：`.ozAlertTx button` 改为行内下划线链接样式，库存零库存提醒恢复为一行，不再被 FBO 供货单按钮撑成三行。
+- **版本**：`css/ozon.css?v=20261223-18`、`ozon/ui.js?v=20261223-18`、`ozon/products.js?v=20261223-20`。
+- **回归**（无头 Chrome 1280 宽，副本 `/tmp/tengo-review` 已清理）：`node --check` products.js / ui.js 通过；u1 / u2 / u3 × 全部 Ozon 路由 0 坏值 0 未捕获异常；三视图表格无横向溢出、行高 61px、搜索框 230px、工具栏单行 34px；资料 / 价格 / 库存排序下拉切换生效；u3 只读在「更多」里改价仍被拦截且数据不变。
+
+## 第 71 轮（2026-12-23 · Ozon 在线商品「编辑商品」弹窗改回左右分栏骨架，对齐采集箱 / 商品详情）
+
+- **问题**：在线商品编辑弹窗退化成 860px 单列长表单（apiBanner + tlMeta + 若干 formSec），一屏放不下、缺少侧栏预检与分块卡片，观感明显弱于采集箱编辑弹窗与商品详情弹窗。
+- **改版（`js/platforms/ozon/products.js` `ozOnlineEditModal`）**：改为与采集箱编辑、商品详情同一套 `ozEdDlg`（宽 1080px）左右分栏：
+  - 左侧 4 张 `ozEdCard`：商品卡概况（店铺 / Client-Id / 审核状态 + 被拒原因 / offer_id / SKU / 类目 + type_id / 品牌 / 评价）、保存校验（✓/✗ 列表：商品名称、售价 > 0、划线价 ≥ 售价、售价 ≥ 最低价、必填属性齐全，右上角「全部通过 / N 项待完善」）、价格与库存（售价 / 划线 / 最低 / 指数 / 建议价 + 兜底标记 / 分仓库存与合计）、调价记录（该商品最近 4 条）。
+  - 右侧 6 个 `ozEdSec` 编号分块：1 基本信息与类目（名称、类目、品牌、Ozon 类目级联面板）· 2 类目属性（去重掉已在基础信息填写的「品牌」，换类目后清空提示）· 3 SKU 规格（只读表）· 4 价格（售价 / 划线价 / 促销限制）· 5 库存（分仓，FBO 只读 / 卖家仓可改）· 6 商品详情 description。
+  - 底部操作条：左侧 `ozEdFootTip` 提示（资料重进审核、改价 / 库存接口），右侧 取消 / 保存修改。
+- **保持不变**：字段 id（`ozOEName / ozOEBrand / ozOEPrice / ozOEOld / ozOEMin / ozDDescOE / data-ozattr / data-ozwh`）、类目级联面板 `state.ozOEOffer` 快照逻辑、保存动作 `ozOnlineEditDo` 与校验口径全部沿用；改类目后重新打开 / 关面板仍保留已输入内容。
+- **版本**：`ozon/products.js?v=20261223-22`。
+- **回归**（无头 Chrome 1280 宽，副本 `/tmp/tengo-review` 已清理）：`node --check` products.js 通过；u1 / u2 / u3 × 全部 Ozon 路由 0 坏值 0 未捕获异常；BL-TWS-A1 编辑弹窗 1080px、5 项校验全部 ✓、类目属性不再重复出现「品牌」；改名后开合类目面板名称保留；改价 2190 → 2290 写调价记录、FBS 库存 36 → 40 保存成功。
+
+## 第 72 轮（2026-12-23 · Ozon 在线商品列表行样式对齐 Shopee 在线商品）
+
+- **问题**：第 70 轮把表格做紧凑了，但行内只有纯文本 + 文字按钮，没有缩略图、标签胶囊、状态圆点胶囊、主次按钮层级，观感比 Shopee 在线商品（`.onlineWrap .ow*`）粗糙。
+- **改版（`js/platforms/ozon/products.js` 三视图 + `css/ozon.css` 末尾 `.ozOl*`）**：
+  - 行结构对齐 Shopee：行首勾选框 → 商品（42px 圆角渐变 `ozOlThumb` 缩略图 + 两行截断商品名 + meta 行 `offer_id xxxx` 等宽 code 胶囊 / `SKU xxxx` 标签 / 类目）→ 店铺（`ozShopCell` 店铺代号方块 + 名称 + 履约模式胶囊 FBO 蓝 / FBS 橙）→ 售价·指数（粗体售价 + 指数胶囊 + 划线/最低小字）→ 库存·分仓 / 促销限制 / 建议价 / 状态 / 操作。
+  - 状态改带圆点胶囊 `ozOlState`（已上架 ok / 审核中 info / 被拒 bad / 草稿·归档 gray；库存视图 正常 ok / 低库存 warn / 售罄 bad）。
+  - 操作列主次层级：主按钮 `ozOlEdit`（实心紫：资料=编辑、价格=改价、库存=改库存）· 次按钮 `ozOlQuick`（淡紫：改库存 / 重新提交 / 采纳建议价 / 详情）· `ozOlMoreBtn`「⋯」更多。
+  - 三个视图列宽重新分配（资料 `32 / auto / 122 / 172 / 90 / 86 / 160`，价格 `32 / auto / 132 / 168 / 100 / 126 / 178`，库存 `32 / auto / 124 / 48×4 / 52 / 92 / 148`），1280 宽 0 横向溢出；商品资料列 2 行内放下 offer_id + SKU 标签 + 类目。
+  - `ui.js` 的 `ozSearchBox` 统一包一层 `.ozSearchIco`（放大镜图标 + 左内边距），全文搜索框外观对齐 Shopee `.owSearch`。
+- **版本**：`ozon/products.js?v=20261223-25`、`ozon/ui.js?v=20261223-20`、`ozon.css?v=20261223-21`。
+- **回归**（无头 Chrome 1280 宽，`/tmp/tengo-review` 已清理）：`node --check` 通过；u1 / u2 / u3 × Ozon 24 路由 0 坏值 0 异常；在线商品三视图共点击 47 / 45 / 48 个按钮 0 异常；三视图 `.ozOlCard .wrap` 无横向溢出（952 = 952）。
+
+## 第 73 轮（2026-12-23 · Ozon 采集箱整页审计与优化：预检口径去重、属性去重、下拉宽度与列表细节）
+
+- **发布预检（`js/platforms/ozon/products.js` `ozDraftPreflight`）**：修复「必填属性：名称 / 品牌」误报 —— 名称取 `d.attrs['名称']` 而非 `d.name`，草稿明明填了商品名称 / 品牌仍判 ✗ 且与「商品名称（name）」「品牌（品牌字典）」两条专门校验重复；现必填属性循环跳过 名称 / 品牌，统一由专门校验负责（名称看 `d.name`，品牌看 `d.brand`），OD-1001 预检由 6 项待完善降为 4 项（只剩余 适用人群 / 蓝牙版本 / 主图 / 品牌）。
+- **类目属性去重（`ozDraftEditModal`）**：属性区不再重复渲染「名称 / 品牌」控件（上方基本信息与类目已有商品名称输入与品牌 datalist），只渲染类目其余属性；控件 id 仍按 `ozCatAttrs` 原始下标 `ozDA_ix` 取，快照 / 保存逻辑不变；某类目仅 名称 / 品牌 时给出说明文案。
+- **样式（`css/ozon.css`）**：① `.ozEdRow select` / `.ozEdAttr select` 补 `max-width:none`——此前被全局 `select{max-width:155px}` 限死，类目属性下拉、发货仓下拉都被截断（如「FBS 莫斯科一号仓（FBS）」只显示到「（F」）；发货仓 label 加 `.ozEdWhFld{flex:1.7}`，下拉恢复整列宽度；② 列表「待完善 N 项」「店铺第二行（主体 · 履约模式）」「库存第二行（仓库）」改 nowrap 消除断行。
+- **采集箱列表（`ozDraftBox`）**：① 店铺列第二行由重复的 `RU · FBO + FBS` 改为「主体 · 履约模式」（蓝鲸跨境 · FBO + FBS）；② 「编辑中」行主按钮已是「修复校验项」（同打开编辑弹窗），去掉重复的「编辑」次按钮；③ 草稿详情「来源」由「货源 #0」改为显示货源商品名。
+- **变体感知**：编辑弹窗第 5 块在已定义变体 SKU 时补提示「各 SKU 售价 / 库存以第 3 块为准，此处为主商品卡默认值」；发布确认弹窗在有 `skus` 时新增「商品规格」「变体 SKU」两行（规格名 / 规格值、offer_id / 规格值 / 价格 / 库存），发布前可见 items[] 各 offer_id。
+- **数据快照**：当前 Ozon 采集箱 36 条草稿分布为 编辑中 13 / 待发布 9 / 发布中 4 / 发布失败 5 / 已发布 5（`README.md` §3.1c、`AGENTS.md` 同步）。
+- **回归**（无头 Chrome 1440，副本 `/tmp/tengo-audit` 已清理）：Ozon 24 路由 + 公共 8 路由 × 3 角色 0 坏值 0 异常；采集箱无顶部 KPI 卡、页签 36 / 13 / 9 / 4 / 5、分页与跨页批量条正常、只读角色无勾选框且「新建草稿 / 编辑」被拦截；OD-1001 编辑弹窗属性区仅 适用人群 / 蓝牙版本 / 降噪 / 电池容量 (mAh) 4 项、属性下拉 233px、发货仓下拉 323px；开启规格（颜色：曜石黑 / 云雾白）→ 生成 2 行 SKU，填价格库存后保存 → 草稿仍 编辑中（仅剩 主图 / 品牌）；选 OD-1003 加规格保存 → 待发布，发布确认弹窗显示「颜色：暖白 / 曜黑」「变体 SKU 2 个（MT-LMP-P1-1 暖白 ₽2,990 × 10；MT-LMP-P1-2 曜黑 ₽2,990 × 11）」；模拟旧缓存（删 `tier`、只留 `skuName + skus[].spec`）重载后自动补 `tier:[]`、打开弹窗反推 1 个规格 / 2 行 SKU。
+
+## 第 74 轮（2026-12-23 · Ozon 采集箱列表列规划重做：定宽表格、信息分层、与在线商品同一套组件）
+
+- **问题**：采集箱沿用通用 `panel()` 表格，列宽由内容挤压决定 —— 售价「划线 / 最低」被压成 3 行、状态里失败原因逐字竖排、商品列把店铺名 / 主体 / 货源 / 类目挤成 4 行、认领人与负责人同一人仍占两行、操作列「编辑」被挤出可视区。
+- **方案**：改为与「在线商品」同一套定宽表格（`ozOlCard / ozOlTbl` + colgroup），列宽规划：勾选 32 · 商品 auto（≥ 264）· 店铺 132 · 售价 140 · 库存 124 · 负责人 100 · 状态 132 · 操作 156；`min-width:1104px`，窄屏横向滚动不挤压。
+  - **商品 / 来源**：缩略图（已上传图直接显示首图）+ 商品名（2 行截断）+ 元信息一行（草稿 ID · offer_id · 来源标签，货源名进 title）+ 类目一行（超长省略，缺主图在类目后红字提示，不再占标签位）。
+  - **店铺 / 履约**：门店标识 + 履约模式标签（FBO / FBS / rFBS / FBP 分色）+ 主体名，去掉与商品列重复的店铺全名。
+  - **售价（₽）**：现价加粗，下方固定两行「划线 / 最低」；未定价显示「待定价」。
+  - **库存 / 发货仓**：库存数字加粗 + 仓名一行（过长自然换行，title 显示全名）。
+  - **负责人**：只显示负责人；认领人不同才补一行「认领 X」，同一人不再重复。
+  - **状态**：统一胶囊（`ozOlState`：编辑中 warn / 待发布·发布中 info / 发布失败 bad / 已发布 ok）；失败原因「必填属性…」最多 2 行截断（title 全文，点击仍进任务详情），下方统一显示任务号 PB-xxxx；编辑中显示「待完善 N 项」。
+  - **操作**：主按钮（修复校验项 / 发布 / 查询结果 / 重新发布 / 商品卡详情）+ 编辑 + ⋯，均 nowrap。
+- **数据**：36 条全部行高 99px（发布失败 106px），元信息不再折行；只读角色 7 列无勾选框、正常渲染。
+- **回归**（无头 Chrome 1440，`/tmp/tengo-plan` 已清理）：全部 / 发布失败 / 已发布 / 编辑中 页签与第 2 页 0 坏值 0 异常；`ozon.css` → v20261223-27，`ozon/products.js` → v20261223-32。
+
+## 第 75 轮（2026-12-23 · Ozon 发布记录 / 模板管理视觉优化，对齐 Shopee 同名页）
+
+- **问题**：① 发布记录「结果 / 下一步」列被压缩截断、操作列按钮竖排换行；近 7 天发布量折线恒为 0（`ozPubChart` 里 `dateOf` 取 `slice(0,10)` = `2026-12-16`，与 `ozLastDays` 返回的 `MM-DD` 永不相等）；② 模板列表每格 3–4 行（本地模板 tag、超长摘要、绿色属性 / SKU chip 堆叠），操作列挤压，定价模板「公式 + 说明」两列长文本截断。
+- **发布记录（`ozon/publish.js`）**：
+  - `ozPubChart` 重写：`dateOf = t => t.slice(5,10)` 修复曲线；`w:680`，新增 `state.ozTkChart`（`day` / `user`）与 `.tkChartSeg` 分段按钮（`ozTkChart` 动作），按提交人聚合；x 轴 12/10–12/16，y 轴 0–10。
+  - 行内：时间列 `提交时间 + 耗时 X 分钟`；任务列 `第 N 次 · OD-xxxx`（草稿已清理写 `已清理`）；商品列 `offer_id · 类目`；店铺列包 `.ozTkShop`（`ozShopCell` + 下行 Client-Id · 履约模式）；成功列 `成功 / 已上架` 双胶囊 + `SKU xxxxx`；处理中列 `等待平台处理…`；待核实原因缩短为 `平台超时未返回结果（RESULT_UNKNOWN）`。
+  - 操作区 `ozTkActs` 单行（`.tkActs` → `.ozTkActs`），结果列定宽 212px。
+- **模板管理（`ozon/templates.js`）**：
+  - 页头副标题与三页签说明缩短；商品模板「字段摘要」改为 `ozTplBrief` 只列引用链（`物流：FBP 合作仓 · 标准件 · 定价：美妆小件 · 走量定价`）；属性 / SKU 预设改中性小 chip（`属性 N 项` / `SKU N 行` / `规格 X`，无则 `—`）；meta 去掉「本地模板」tag。
+  - 物流模板：重量加粗 + 尺寸小字，不绑仓写「不绑仓（保留原仓）」；定价模板：公式列为 `(采购成本 + 固定 X + 费用 N + 利润 Y) ÷ 13.33 ÷ (1 − xx.x%)` + `→ 取整到 10 ₽`，费率列 `费合计 xx%` + `佣金 · 收单 · 广告 · 折扣 · 毛利 · 利润` 明细（去掉原长 `note`）。
+  - `可套用草稿` 包 `<span class="ozNowrap">` 单行（`.ozNowrap small{display:inline}` 修正 `.tplTbl` 里 `small` 为块导致换行）；操作列 `.tpActs` 紧凑单行。
+- **样式（`css/ozon.css`）**：追加 `.ozTkActs` / `.tkWrap .tkTable td:nth-last-child(2)` 定宽 212 / `.tplTbl td:last-child` nowrap / `.tplTbl .tpActs` / `.ozTplSum`（2 行截断）/ `.ozNowrap` / `.ozMini` / `.ozTkShop` 等。
+- **版本**：`ozon.css` v20261223-27、`ozon/publish.js` v20261223-6、`ozon/templates.js` v20261223-5、`ozon/ui.js` v20261223-21。
+- **回归**（无头 Chrome 1440，`/tmp/ozui-work` 已清理）：u1 / u2 / u3 × 24 个 Ozon 路由 `#page` 无 `NaN / undefined / Infinity`、0 异常；发布记录按天 / 按人切换、任务详情、重新发布，模板三页签 + 试算 / 套用 / 新建弹窗点击 0 异常；u3 只读点重新发布与模板停用被拦，数据不变。
+
+## 第 76 轮（2026-12-23 · 按方案 v2 搭建 TikTok Shop / TEMU / SHEIN / 美客多四个 live 平台；Shopee 文件零改动）
+
+- **方案（v2，已确认）**：模块树按平台经营模式各自设计，复用只发生在三层——共享组件零件（`platform-kit.js` + `platform.css`）、页面骨架（`pkPage` 按描述符分派）、公共设施（导航 / 权限 / API 文档弹窗）；平台模块（菜单、页面、字段、接口口径、状态枚举）各写各的，不做统一模块字典裁剪。
+- **共享层（新增）**：`js/shared/platform-kit.js`（`pkLoad/pkSave`、`pkPaged/pkPager`、`pkChip/pkSel/pkSearch/pkPick/pkTable/pkCard/pkKpi/pkChart/pkKv/pkScopeSet`、`pkPage`、`PLAT_DO` 动作表 + `platAct`、`PLAT_RO_ACTS` 只读动作）与 `css/platform.css`；写操作统一 `data-act="pfDo"`，按 `data-p` 路由到平台自己的 `PLAT_DO`。
+- **四个平台（新增目录，各自 `platform.js` 描述符 + `data.js` + `pages.js` + `api-docs.js`，独立存储键）**：
+  - **TikTok Shop**（`tengo.tiktok.v1`，USD，4 店 = 3 已授权 + 1 待授权）：8 个一级模块 27 页——经营概览（经营看板 / 商品分析 / 内容与达人分析）· 商品管理（采集箱 / 在线商品 / 发布记录 / 模板管理）· 内容运营（短视频 / 直播 / 内容日历 / 素材库 / 内容分析）· 达人联盟（达人广场 / 合作邀约 / 样品管理 / 佣金计划 / 结算）· 营销活动（平台活动 / 店铺促销 / 优惠券）· 广告投放 · 订单与履约（订单 / 发货 / 退货）· 财务对账（财务概览 / 结算 / 对账）。
+  - **TEMU**（`tengo.temu.v1`，CNY，4 店 = 全托管 ×3 + 半托管 ×1，含 1 待授权）：6 个一级模块 19 页——经营概览（经营看板 / 商品表现 / 供货与履约概览）· 选品与报价（选品提报 / 报价单 / 核价结果 / 活动报名）· 商品管理（上架商品 / 发布记录 / 模板管理）· 备货与库存（备货单 / 库存 / 仓库）· 订单与履约（订单 / 发货 / 退货）· 财务对账（结算单 / 明细 / 对账）；无广告 / 联盟 / 内容 / 店铺营销。
+  - **SHEIN**（`tengo.shein.v1`，CNY，4 店）：7 个一级模块 19 页——经营概览（经营看板 / 商品表现）· 供款与上新（供款提报 / 选款结果 / 上新计划）· 商品管理（在线商品 / 发布记录 / 模板管理）· 备货与库存（备货单 / 库存 / 仓库）· 营销活动（活动报名 / 调价）· 订单与履约（订单 / 发货 / 退货）· 财务对账（结算 / 明细 / 对账）；无广告 / 联盟 / 内容。
+  - **美客多**（`tengo.mercado.v1`，MXN，4 店）：7 个一级模块 21 页——经营概览（经营看板 / 商品分析 / 流量分析 / 卖家信誉）· 商品管理（采集箱 / 在线商品 / 发布记录 / 模板管理）· 营销活动（平台活动 / 卖家促销 / 优惠券）· 广告投放 · 客户运营（买家问答 / 评价管理 / 会话）· 订单与履约（订单 / 发货 / 退货）· 财务对账（财务概览 / 结算 / 对账）。
+- **内核接入（只改公共文件，`js/platforms/shopee/*` 未动）**：`navigation.js` 的 `platforms` 四项改为 live + `nav` 读 `window.TENGO_PLAT.<key>.nav`，`routes` 生成 `152` 条（Shopee 34 + 公共 8 + Ozon 24 + 四平台 86）；`app.js` 侧栏菜单取 `curPlat.nav`、范围池取描述符 `shops()`、`PLAT_RO_ACTS` 并入 `RO_ACTS`、点击分派 `pf*` → `platAct`；`workspace.js` 的 `content()` 在 ozon 之后加 `pkPage` 分派；`api-docs.js` 页脚平台名改取描述符 `apiName`、按钮文案通用化。
+- **版本**：`index.html` 新增 `css/platform.css`、`shared/platform-kit.js`、四个 `platform.js`（在 `navigation.js` 之前）与四平台 `data/pages/api-docs.js`；bump `navigation.js` → 9、`app.js` → 9、`api-docs.js` → 2、`workspace.js` → 4。
+- **回归**（无头 Chrome，副本 `/tmp/tengo-review` 已清理）：`node --check` 全部改动 JS 通过；u1 / u2 / u3 × 152 路由 = 456 次渲染 0 坏值（无 `NaN / undefined / Infinity`）0 异常；四平台 86 页管理员逐页点击 `pf*` 按钮 688 次 0 异常、弹窗 0 坏值；只读角色点筛选（`pfFilter`）可正常查看、点新建 / 删除被拦；运营角色点「新建」可开弹窗、点「删除」被拦，口径与 Shopee / Ozon 一致。
+- **文档**：`README.md` §2.1 文件表 + 加载顺序 + 平台/范围/API 文档章节、`AGENTS.md` 目录结构 + 后续平台数据快照同步。
+
+## 第 75 轮（2026-12-23 · Ozon 采集箱操作列按钮：编辑中主按钮改「完善」并缩小为在线商品同款尺寸）
+
+- 编辑中行主按钮「修复校验项」改为「完善」（动作不变，仍打开编辑弹窗；列表文案回归「认领 → 编辑完善」流程），批量发布 / 发布校验提示里的「修复校验项」同步改为「完善」。
+- 操作列按钮尺寸对齐在线商品 `ozOlEdit / ozOlQuick`：主按钮 `padding:6px 12px; border-radius:9px; font-size:12px`（原全局 `.primary` 为 9px 16px，在 156px 操作列里撑满整列）；「编辑」等次按钮改浅紫底 `#f3f1ff`；「⋯」统一 28×28 圆角方块。按钮高 29px，行高不变（99px）。
+- 回归：1440 下全量列表行高 99px、「编辑中」页签主按钮为「完善」+ ⋯、点击弹出 `ozEd` 分栏弹窗、0 坏值 0 异常；`ozon.css` → v20261223-28、`ozon/ui.js` → v20261223-22、`ozon/products.js` → v20261223-33。
+
+## 第 77 轮（2026-12-23 · Ozon 发布记录「结果 / 下一步」列收窄）
+
+- **问题**：Ozon 发布记录列数比 Shopee 少一列，表格 100% 拉伸时多余宽度落到「结果 / 下一步」列，实测渲染宽 291px（CSS 写的 212px 在 auto 布局下被撑开），右侧「操作」列前留白大。
+- **改法**：发布记录外层加 `ozPubWrap`（只作用于 Ozon，不改 Shopee 同款 `.tkTable` 规则）；`css/ozon.css` 新增 `.ozPubWrap` 作用域规则——结果列定宽 172px、操作列 `width:1px`（按内容收缩、保持不换行）、`.reasonTxt` 限宽 172px，余量留给「商品 / offer_id」列。
+- **文案**：「待核实」结果行去掉技术码后缀，文案改为「平台超时未返回结果」（`RESULT_UNKNOWN` 仍出现在详情弹窗的提示与技术信息折叠区），与列表「只讲发生了什么 + 怎么处理」的口径一致，也不再把这一列撑宽。
+- **实测（1440 宽）**：结果列 291 → 192px，操作列 205px，商品列 177px，表宽 1108px；1280 宽下结果列保持 192px，其余列自动压缩不溢出。
+- **回归**：`node --check` 通过；无头 Chrome u1 / u2 / u3 三角色加载发布记录 0 异常、0 坏值，「怎么处理 →」打开 PB-7102 详情弹窗正常；`css/ozon.css` → v20261223-29、`ozon/publish.js` → v20261223-6。
+
+## 第 78 轮（2026-12-23 · Ozon 在线商品整页审计：编辑弹窗保存 bug、媒体上传、实时校验、三视图版式）
+
+- **致命 bug（实测确认）**：`ui.js` 的 `ozOnlineEditDo` 必填属性校验把「品牌」算成属性区控件（品牌由上方 `#ozOEBrand` 输入框处理，属性区不渲染 `data-ozattr="品牌"`），导致任何商品编辑弹窗点「保存修改」一律被「必填属性未填写：品牌」拦截、弹窗不关、数据不落盘。已改为先写入名称 / 品牌再整体校验（品牌空回退「Нет бренда」）；换类目时清空旧类目属性、按新类目重填；库存输入补非负整数校验。
+- **编辑弹窗（`ozOnlineEditModal`）**：
+  - 去掉与下方级联面板重复的只读「类目 category」输入框，改为 商品名称 → 品牌 → 类目级联 三段排布；类目提示行合并「当前 type_id + 可逐级更换」。
+  - 新增「4 · 媒体（主图）」块（本地上传 canvas 压缩 dataURL，最多 10 张，设主图 / 移除，`ozOEImgMain / ozOEImgDel`，复用 `ozDraftImgAdd(files,target,refresh)`）；媒体变更参与 `infoChanged`、保存写回 `p.images` 并重进审核中。分块重排为 7 块：基本信息与类目 / 类目属性 / SKU 规格 / 媒体 / 价格 / 库存 / 商品详情。
+  - 左侧「保存校验」由静态改为随输入实时联动：`ozOESideCheck()` 读取名称 / 品牌 / 属性 / 售价 / 划线价 / 最低价重算列表与「N 项待完善」徽标，`input / change` 委托只在 `ozOECheckList` 存在时触发。
+- **三视图版式**：
+  - 资料视图：标题从 `title()` 大标题改为采集箱同款 `dxHead`（h1「在线商品」+ dxSub 共 N 张）；列宽 122 / 172 / 96 / 136 / 176，被拒原因不再挤成竖排；缩略图 `ozOlProd` 与详情 / 编辑占位图按类目配色 + 线性图标（`OZ_CAT_ICON` / `ozCatIcon` / `ozImgTile`，`.ozCi0..5`），不再 28 张全是同一个方块。
+  - 价格视图：建议价列恢复「较现价 −₽540」，「最低价兜底」独立为 `ozTag warn` 标签不再被折行；列宽 104 / 132 / 184，操作列（改价 + 采纳建议价 + ⋯）不溢出。
+  - 库存视图：FBO / FBS / rFBS / FBP / 合计 表头与数字全部右对齐、等宽数字（`.ozStkTbl .ozNum`），0 库存标红；列宽 52 ×4 / 60 / 100 / 148。
+  - 改库存弹窗：覆盖全局 `select{max-width:155px}` 与 `dialog input[type=number]{max-width:135px}`，下拉与输入同宽 402px。
+  - 详情弹窗：占位图同上按类目配色；品牌提示「Нет бренда」加 nowrap 不再断成两行；侧栏标题改「价格（₽）」。
+- **种子**：低库存样本 2 个——`BL-MSE-W1` FBO 150→13 / FBS 20→4，`BL-SNH-S2` FBP 160→9（`ozLoad` 旧缓存兼容块同步把老的 150/20、160 补成低库存），库存视图「低库存」筛选不再 0。
+- **版本**：`css/ozon.css` v20261223-31、`ozon/data.js` v20261223-12、`ozon/ui.js` v20261223-24、`ozon/products.js` v20261223-36。
+- **回归**（`/tmp/tengo-ol` 副本已清理）：`node --check` 全部通过；无头 Chrome u1 / u2 / u3 × Ozon 全 24 路由 0 异常 0 坏值；三视图切换 0 坏值、表宽 1104 无横向溢出、价格视图无单元格溢出；管理员编辑保存成功（`p.name` 更新、`audit` → 审核中）、改库存写回（FBS 55）、实时校验空名称 → 「2 项待完善」；只读 u3 无勾选框、点编辑 / 改库存被拦，运营可改。
+
+## 第 79 轮（2026-12-23 · Ozon 在线商品审计补丁：全选当前页、批量勾选口径、清空价格与接口文档纠错）
+
+- **资料 / 价格 / 库存三视图表头补「全选当前页」**：`ozOlPickAll` 复选框（`ozOlPageIds` 记录当页可见 id，`ui.js` change 委托新增分支），含复选框的表头与首列加 `.ozCk` 样式；勾选列宽 32px → 40px，表头 `th.ozCk` 左右 padding 压为 0 并居中，复选框 15×15，修复截图里表头复选框被挤成 `☐…` 省略号的问题（实测三视图 `th.scrollWidth === clientWidth === 40`）。
+- **勾选与筛选口径对齐**：
+  - 库存视图「零库存 / 低库存」chip 数量原按 `已上架` 统计、过滤却含 `审核中`，点 chip 行数多 1；过滤补 `p.audit === '已上架'`，`p.stocks` 访问补空对象保护。
+  - 切换视图（`ozOv`）清空 `state.ozPick`，避免隐藏勾选项被批量库存 / 归档带上去；批量改库存（`ozSBulk` / `ozDo('stockbulk')`）只处理 `已上架 / 审核中`。
+  - 批量采纳建议价、批量提交审核、批量归档只移除实际操作过的勾选（跳过的商品保留勾选并提示跳过数量与原因），不再一键清空全部勾选。
+- **输入校验**：改价 / 批量改价 / 改库存 / 批量改库存 / 编辑弹窗内的划线价、最低价、仓位库存统一校验——负数拦截、库存必须为非负整数（空串 / 小数 / 负数均 notify 且弹窗不关闭）、编辑弹窗任一字段非法则整单不保存；划线价与最低价允许填 0 表示清除（`ozPriceOr` 统一展示 `—`），改价文案修正为「超过 30 天未更新」并补「填 0 表示清除」。
+- **审核流转**：被拒 / 草稿商品重新提交审核（`ozReaudit` / `ozPfBulkReaudit`）先经 `ozMissingAttrs(p)` 按类目字典校验必填属性，缺必填时单条提示拒绝、批量跳过并保留勾选；编辑弹窗换类目后开合类目面板不再丢已填属性（`ozOECatPick` 先做快照，换到其他类目才清空）。
+- **接口文档（`api-docs.js`）按 Ozon 官方口径纠错**：商品列表补 `filter.visibility`、limit ≤ 1000、`total_items`（`total` 已下线）；价格列表去掉未获证实的 `/v1/product/info/price-index`，仅保留 `/v5/product/info/prices`（`price_indexes.color_index + price_index_value`）；库存读取改为 `/v4/product/info/stocks` + `/v2/product/info/stocks-by-warehouse/fbs` + FBO `/v1/analytics/stocks`；库存更新注明单次最多 100 对、仅 FBS / rFBS 卖家仓；`/v3/product/info/list` 注明单请求最多 1000 个标识符、`/v1/product/import/prices` 每小时 10 次且 `old_price = 0` 重置。
+- **演示口径说明（给开发对照用）**：价格指数 `p.idx` 与促销限制「超过 30 天未更新」为本地派生 / 种子字段，改价后不重算；审核结果由本地 `ozAuditPoll` 模拟通过；商品卡 `skus[]` 变体在详情 / 编辑弹窗只读展示、改价改库存不联动；在线商品列表暂无导出 CSV。
+- **验证**：`node --check` 通过；无头 Chrome（1280 宽）场景脚本与全角色回归通过——编辑未改动保存不重进审核、改品牌后 `attrs.品牌` 同步并进审核中、换类目保 / 清属性、零库存 chip 数 = 行数、库存视图全选当前页、切视图清空勾选、非法库存被拒、缺必填不可重提、批量采纳 / 归档保留跳过项勾选、u1 / u2 / u3 × 152 路由 0 坏值、只读与运营权限拦截正常。
+
+## 第 80 轮（2026-12-23 · Shopee 模板管理修复：编辑丢失引用、不限类目无法保存、表格列错位与操作列裁切）
+
+- **编辑按钮逻辑（`business.js`）**：
+  - `tplToEditing()` 的 `_tpl` 未带 `logisticsTplId / pricingTplId / sizeChartRef`，编辑商品模板时「引用模板」三个下拉回显为空，一保存就把引用的物流 / 定价 / 尺码表全部写成 null（实测 TPL3 保存后 TPL4 / TPL6 引用丢失）；现在 `_tpl` 带上三个引用槽，下拉正确回显，保存原样写回，不再覆盖。
+  - 商品模板表单「适用类目」是必填校验，但种子 TPL1 / TPL2 是「不限类目」、物流模板也支持不限类目，导致编辑不限类目商品模板永远保存失败（提示「适用类目（商品模板按类目定义，必填）」）；改为选填（不选 = 不限类目，`scope.categoryName='不限类目'`），与 `tplScopeMatch()` / 列表口径一致；类目选择器支持传入自定义提示文案（`catPickerHTML(val,hint)`），模板表单里不再显示「发布必需」。
+  - `tplEditSave`（物流 / 定价弹窗）先校验后写入，不再在校验失败前就把重量 / 尺寸等字段改到 `db.templates` 对象上。
+  - `attrsHTML()` 折叠态始终展示「已填写的选填属性」，避免编辑模板 / 草稿时折叠起来的已填属性在 `readDraftForm()` 回收时被清空。
+- **操作列按钮**：`tplRowActions()` 三个页签统一「编辑」为实心主按钮；定价模板「试算」改为「编辑」之后的次要按钮（原为试算主按钮、编辑文字按钮）。
+- **界面与列对齐**：
+  - 商品模板页签去掉独立「规格 / 属性」列（并入「字段摘要 · 引用链」列底部 chip），1280 宽下操作列不再把「删除」裁出卡片；
+  - 定价模板页签「公式 + 说明」两列合并为「定价公式」一列（费率摘要加粗 + 公式说明小字），`tplScopeCell` 套 `.tpScope{min-width:92px}`，「不限类目 / 全部店铺」不再被挤成一字一行；
+  - 尺码表模板页签表头原 6 列、数据 7 格（「类目默认 / 被引用」挤在一列，按钮落到无表头列）；拆为「类目默认」「被引用」两列，表头与数据 7 列对齐，计数 `.tpNum` 不换行。
+- **样式**：`css/style.css` 新增 `.tpScope / .tpBrief / .tpFormula / .tpChips / .tpNum`。
+- **版本**：`css/style.css` v20261223-8、`js/platforms/shopee/business.js` v20261223-2。
+- **回归**（无头 Chrome 独立探针，1280 宽，结束已清理）：`node --check` 通过；u1 / u2 / u3 × 152 路由 0 异常 0 坏值；模板管理 4 个页签行操作 15 次点击 0 异常（编辑 / 复制 / 停用 / 删除 / 试算 / 查看 / 设为默认均正常弹窗或生效），批量启用 / 停用 / 复制 / 删除 0 异常；编辑 TPL1（不限类目）引用回显 TPL4 / TPL6、保存成功 v2 且引用保留；编辑 TPL3 引用回显 + 2 个 SKU + 6 个属性输入框，保存 v2 后引用 / 属性 3 / 规格 1 维不变；新建不限类目商品模板保存成功；只读 u3 新建 / 编辑 / 复制 / 停用 / 删除全部被拦且数据不变；采集箱「套用模板 → 差异预览」链路正常；截图核对四页签。
+
+## 第 81 轮（2026-12-23 · Ozon 发布记录状态闭环：审核态与在线商品同源、被拒可重提、批重查覆盖审核中）
+
+- **状态口径**：发布记录有效状态由 4 个扩为 6 个——`处理中 / 待核实 / 失败 / 审核中 / 已上架 / 被拒`（`ozPbState(t)`：任务成功后读商品卡当前 `audit / sku / reject`，不再用任务上的审核快照；卡片缺失才回落 `t.audit`）；顶部数字格改为 3 列 × 2 行（`.ozPubWrap .tkBand .tkGrid` 定宽 366px，「审核中」蓝字），「成功」不再把审核中 / 被拒混算成成功。
+- **同源回显**：`ozon/ui.js` 抽出 `ozCardAuditApprove(p)`（审核通过 → 已上架并分配 SKU），在线商品 `ozAuditPoll` 与发布记录「查询审核结果 / 批量重查」共用；在线商品的重新提交 / 编辑 / 归档 / 恢复上架本就只改商品卡，发布记录页自动跟随。
+- **行内动作**：审核中 → 主按钮「查询审核结果」（`ozAuditPoll`）；被拒 → 展示 `p.reject` 原因 + 「怎么处理 →」+ 主按钮「重新提交审核」（`ozReaudit`）；已上架 →「查看商品」；归档 / 草稿 → 灰字说明未在售。搜索框增加被拒原因字段；CSV 导出审核态 / SKU / 被拒原因取有效状态。
+- **详情弹窗**：三步进度按有效状态标 ✓ / 红（被拒第 3 步红），OK 框分 审核中 / 已上架 / 被拒 / 归档 / 草稿 五种文案；`PREFLIGHT_FAILED` 标注「本地预检未通过（未真正提交到平台）」；重发前把上一条记录记入 `t.tries` 并保留 `t.firstAt`，尝试次数 >1 时显示「历次提交记录 · 首次提交」；按钮按状态给 重查 / 重发 / 查询审核结果 / 重新提交审核 / 查看商品卡 / 编辑草稿。
+- **批量重查**：「批量重新查询结果」覆盖 处理中 / 待核实（`/v1/product/import/info`）与 审核中（`/v3/product/info/list`），弹窗逐条列出当前状态，结算提示含「审核通过 N」。
+- **回归**（无头 Chrome，`/tmp/tengo-pub` 已清理）：初始数字 处理中 2 / 待核实 2 / 失败 8 / 审核中 2 / 已上架 17 / 被拒 1；审核中点「查询审核结果」→ 审核中 -1、已上架 +1 且商品卡 `audit` / `sku` 同步；被拒点「重新提交审核」→ 被拒 -1、审核中 +1；批量重查 3 条（待核实 + 处理中 + 审核中）→ 数字与商品卡一致；u3 只读点审核按钮被拦（商品卡不变、无弹窗），u2 运营可执行；0 异常、0 坏值；`node --check` 通过。版本：`ozon.css` → 33、`ozon/ui.js` → 26、`ozon/publish.js` → 7。
+
+## 第 80 轮（2026-12-23 · Ozon 在线商品补齐批量操作：批量改价、批量恢复上架、批量导出、批量改库存互通）
+
+- **批量条按钮（对齐 Shopee 在线商品的能力集合，按 Ozon 状态机裁剪）**：
+  - 商品资料视图：批量提交审核（N）· 批量归档（N）· **批量恢复上架（N）** · **批量改价（N）** · **批量改库存（N）** · **批量导出** · 取消选择（按钮上的数字为当前勾选中该操作适用的商品数）。
+  - 价格视图：批量采纳建议价（N）· **批量改价（N）** · **批量导出** · 取消选择。
+  - 库存视图：批量设置仓位库存（N）· **批量导出** · 取消选择。
+  - 只读角色仍不渲染勾选框与批量条；运营 / 管理员可执行全部批量动作。
+- **批量改价（`ozOlBulkPrice` / `ozDo('olBulkPrice')`）**：弹窗支持两种方式——`统一售价`（填 ₽）与 `按比例调整`（填百分比，如 `-10` / `5`，售价四舍五入到整数 ₽）；可选同时统一设置划线价与促销限制最低价（留空不改、填 0 清除）。作用于 已上架 / 审核中 / 被拒；逐条校验「新售价 > 0、划线价 ≥ 新售价、新售价 ≥ 最低价」，不满足的跳过并保留勾选，其余写入 `p.price / p.oldPrice / p.minPrice`，售价变化写调价流水（来源「批量改价」），接口口径 `/v1/product/import/prices`。
+- **批量恢复上架（`ozOlBulkUnarchive`）**：仅处理状态为「归档」的商品 → 置「审核中」并清空被拒原因（`/v1/product/unarchive`），非归档项跳过并保留勾选。
+- **批量导出（`ozOlBulkExport`）**：把当前勾选导出为带 BOM 的 UTF-8 CSV，文件名 `ozon_在线商品_<当前视图>_<日期>.csv`，列含 商品名称 / offer_id / SKU / 店铺 / Client-Id / 类目 / 审核状态 / 售价 / 划线价 / 促销限制最低价 / 建议价 / 价格指数 / 促销限制未更新天数 / FBO / FBS / rFBS / FBP / 可售合计。
+- **批量改库存（`ozSBulk` / `ozDo('stockbulk')`）**：资料视图与库存视图共用同一弹窗；仅更新有该仓位且状态为 已上架 / 审核中 的商品，无该仓位或状态不可改的跳过并保留勾选（此前一次性清空全部勾选）。
+- **验证**：`node --check` 通过；无头 Chrome（1280 宽）验证：三视图批量条按钮齐全、批量改价 -10% 售价按比例下调且弹窗关闭、批量改库存只改有该仓位商品并保留无仓位勾选、批量恢复上架仅作用于归档商品、批量导出不抛异常、只读无批量条、运营可见并可执行批量改价 / 导出 / 归档、Ozon 全路由 0 坏值 0 异常。
+- **版本**：`js/platforms/ozon/ui.js` v20261223-25、`js/platforms/ozon/products.js` v20261223-38。
+
+## 第 82 轮（2026-12-23 · Ozon 营销活动重写：对齐 Ozon Seller API 与卖家后台全部营销能力）
+
+- **范围**：Ozon 营销活动按「Seller API + 卖家后台全部功能」重写，4 个子页：平台活动 / 我的促销 / 促销码 / 批量策略（Tengo 自研）；促销码保留独立子页、旧「积分」机制改为「免息分期」。
+- **接口口径修正**：平台活动 `GET /v1/actions`、`POST /v1/actions/candidates`、`/v1/actions/products/activate`（`action_id` + `products[{product_id, action_price, stock}]`）、`/v1/actions/products/deactivate`、`/v1/actions/products`；自动加入 `/v1/actions/auto-add/products/{list,candidates,update,delete}`（旧 demo 的 `/v2/actions/auto-participate` / auto-activate 已纠正）；折扣申请 `/v2/actions/discounts-task/list`、`/v1/actions/discounts-task/approve|decline`；我的促销 `/v1/seller-actions/{list,create/*,update/*,products/{add,delete,candidates},change-activity,archive}`（旧 `seller-promotions` 纠正）；5 种机制 折扣 / 订单总额折扣 / 促销码（voucher）/ 多级满额 / 免息分期；促销限制与价格策略 `/v1/pricing-strategy/*` 属价格模块不在此页。
+- **平台活动（4 tab）**：活动列表 + 详情、报名弹窗（候选商品计算活动价、≥ 促销限制最低价校验、重叠活动提示、逐商品改活动价与库存）、已加入商品（退出）、自动加入清单（增删与候选）、折扣申请（同意 → 改商品卡价格 + 写调价流水；驳回；待处理 / 已同意 / 已拒绝 / 已过期）。
+- **我的促销**：列表 6 状态胶囊 + 搜索排序分页；3 步向导（基本信息与机制 → 受众与地理 → 选商品；机制切换联动字段，重码拦截）；编辑回填、详情、管理商品清单、暂停 / 启用、结束（终态）、归档、删除（仅已归档）。
+- **促销码**：从 voucher 类促销的 `codes[]` 展开列表（码 / 所属促销 / 折扣 / 有效期 / 已用 / 单次 / 隐藏 / 状态），「新建促销码」直达向导。
+- **批量策略**：适配新 `members / items` 结构，目标支持「平台活动」「我的促销」，运行一轮保留最近 5 条轮次（修复 `s.rounds=[]` 覆盖历史的 bug）。
+- **数据（`ozon/data.js`）**：`ozActionSeed` 重写（含 `members / autoAdd / idx`，ACT-6905 加 `clear`）；`ozPromoSeed` 12 条 SP-5001~5020 覆盖 5 机制 5 状态；`ozDiscountSeed` DT-8001~8005 替换 `ozCouponSeed`；`ozDefaults` 删 `coupons`、加 `discountTasks`、`seq` 删 `coupon` 加 `dt:8020`、`promo:5020`；新增 `ozMigrateMkt()`（旧 `coupons` → voucher 促销、旧 `promos` 补 mech/items/audience/geo/stats、`type:'积分'`→免息分期、旧 `actions.joined`（数字或 offer_id 数组）→ `members` 并补 `autoAdd/idx/discount/from/to`、旧策略目标「卖家促销」→「我的促销」、删 `coupons`），挂在 `ozLoad()` 迁移链上，并抬高 `seq.promo / seq.dt`。
+- **周边同步**：`ozon/ui.js`（`OZON_RO_ACTS` 加 `ozMkTab`；`OZ_BADGE` 加 待处理 / 已同意 / 已过期 / 已归档 / 待开始；删除旧营销分支与旧详情分支；路由切换重置 `ozMkTab / ozDtF`）；`navigation.js` Ozon 菜单改为「平台活动 我的促销 促销码 批量策略」；`automation.js` 动作库 6 条改为新接口口径；`ozon/api-docs.js` 改写 4 条营销条目并删除旧 `卖家促销` / `优惠券` 键；`index.html` 版本号 bump。
+- **版本**：`js/core/navigation.js` v20261223-10、`js/platforms/ozon/data.js` v20261223-13、`ui.js` v20261223-27、`marketing.js` v20261223-5、`automation.js` v20261223-3、`api-docs.js` v20261223-10。
+- **回归**（无头 Chrome 探针在 `/tmp/tengo-mkt`，结束已清理）：`node --check` 全部改动文件通过；u1 / u2 / u3 × 152 路由 0 异常 0 坏值；管理员全链路 40+ 断言通过（4 tab、报名 +1 / 退出 −1、自动加入 +1 / −1、折扣申请同意并写调价流水、新建折扣促销 SP-5021、切促销码机制建码、重码拦截、编辑 SP-5001、详情 / 管理商品清单、暂停 / 启用、结束 → 归档 → 删除 SP-5002、促销码页直达向导、批量策略运行一轮、`API_DOCS` 4 条新键齐备）；权限：u3 拦 `ozJoin / ozPromoNew / ozMkTgl`，u2 拦 `ozPromoDel / ozDtApprove` 放行 `ozJoin / ozPromoNew`；旧缓存迁移（v:1 旧结构）重载后补齐、4 页 0 坏值 0 异常。
+
+## 第 83 轮（2026-12-24 · Shopee 模板管理：物流 / 定价模板改全屏分段编辑器、列表规整、商品模板引用区就地新建、套用模板接入尺码表模板）
+
+- **物流 / 定价模板编辑器（`business.js`）**：旧 `tplEditor()` 朴素弹框替换为 `tplSubEditor()`，与商品模板 / 采集箱同一套 df 全屏分段表单（标题 + 左侧步骤锚点 + 上一步 / 下一步 + 右侧 `dfSec` 分段 + 底栏保存）；物流 3 步（基本信息 / 重量与尺寸 / 说明与适用范围），定价 5 步（基本信息 / 成本项 / 平台费用率 / 利润与取整 / 公式预览与适用范围）；新增 `tplStep / tplStepNext / tplStepPrev` 通用步骤滚动动作；校验与写入沿用 `tplEditSave`。
+- **物流 / 定价模板列表**：物流去掉「说明」独立列（并入参数列下方单行省略），改为「重量 · 包裹尺寸 · 发货天数」三段事实块（`tpKv`）+ 单行说明；定价改为「费率合计 / 利润 / 取整」三段事实块 + 精简公式 + 费率明细 / 说明单行省略；`tplPriceInfo()` 与 `pricingFormula()` 同源（新增 `.tplFact / .tpKv / .tpEll / .tplFormula` 样式）；商品 / 物流 / 定价三页签名称列统一 `tpNameCell`。
+- **商品模板引用区（编辑 / 新建商品模板 → 引用模板）**：物流 / 定价引用下拉旁新增「编辑」（编辑当前选中模板）「＋ 新建」（就地新建并自动引用本商品模板）；「试算」改为 `tplCalcRef / tplCalcBack`，关闭后回到商品模板表单不丢已填内容；`tplFormSnap()` 把模板表单已填的名称 / 引用槽 / 适用店铺收回 `editing`，子模板保存或取消后回到商品模板表单并保持原滚动位置（`tplKeepScroll`）。
+- **套用模板接入尺码表模板**：采集箱编辑「套用模板」弹窗新增第 4 组「尺码表模板（平台同步 · 只读）」，`resolveTpl()` 统一解析 `TPL*` 与 `sc:<id>`，`tplPlan()` 增加 `sizechart` 分支（走 `applySizeChart`，按草稿类目 / 店铺能力校验，不满足自动跳过）；差异预览标题对尺码表模板标注「平台同步 · 只读」。
+- **权限**：`js/core/app.js` 的 `RO_ACTS` 增加 `tplStep / tplStepNext / tplStepPrev / tplCalcRef / tplCalcBack`（翻步 / 试算返回属只读）；`tplInlineNew / tplInlineEdit` 仍被只读角色拦截。
+- **版本**：`css/style.css` v20261224-1、`js/platforms/shopee/business.js` v20261224-1、`js/core/app.js` v20261224-1。
+- **回归**（无头 Chrome 独立探针 9445 端口、`/tmp/tengo-tpl2`，结束已清理）：`node --check` 通过；u1 / u2 / u3 × 152 路由 0 异常 0 坏值；物流 / 定价编辑弹窗打开、步骤切换、保存生效（TPL4 重量 0.3→0.35 v2、TPL6 取整→int v2）；新建物流 / 定价模板保存成功；商品模板内就地新建物流 / 定价模板自动回填引用（TPL101），取消子模板回到商品模板表单且滚动位置保留（1377→1357），取消商品模板编辑不改原模板；试算打开→关闭回到商品模板表单；套用模板弹窗 4 组齐全，尺码表模板匹配类目可套用（D1014 写入 SC1002）不匹配给出范围提示；只读 u3 编辑被拦截、列表可看；列表行操作（编辑 / 试算 / 复制 / 停用 / 删除 / 被引用删除保护）正常。
+
+## 第 84 轮（2026-12-24 · Ozon 订单与履约）
+
+- 20 个货件中卖家待办 7 件，逾期优先。批量打包核对模式、搜索和必填标记。FBS 制单与交运分开，rFBS 自配送录入运单。可选字段 actPending、handed、lateHandoff 兼容原缓存。
+- 1 条 rFBS 待决策，接受后等待寄回。移除旧标签接口和未经证实的罚率，参见 [Ozon Seller API 公告](https://t.me/s/OzonSellerAPI/714)。仅本地模拟。
+- Chrome 3 角色 × 152 页、582 次页面动作和 225 次弹窗动作（按动作去重）通过。直接切换 current 曾触发 Shopee 空范围异常，使用 route 隔离范围后未复现。旧缓存商品 41 → 57，14 天广告花费两侧 11043.11。验证权限、筛选打包、标记、交运、退货与刷新持久化。3 个 JS 语法通过。
+
+## 第 85 轮（2026-12-24 · Ozon 客户运营）
+
+- 评价低分跟进、纯评分禁评与独立处理标记，问答按等待时间排序并核对同店商品，聊天双栏、草稿隔离、已读、货件与退货联查。旧缓存补等待时长与模拟发送权限。
+- 更正问答、聊天接口和动作库，AR-1007 按等待阈值筛选，已处理评价不重复提醒。修复仓库初始化时草稿读取尚未创建的运行时列表。
+- Chrome 临时副本 3 角色 × 152 路由无异常或坏值，按页隔离点击 924 个页面动作、199 个弹窗动作无异常。混合跨页连续点击曾触发 Shopee 空范围报错，未修改 Shopee。旧缓存恢复 57 条商品，14 天广告花费两端均 11043.11。客服专项覆盖 24 小时边界、权限、草稿、发送、只读、旧缓存和三店范围。未连接真实 Seller API。
+
+## 第 86 轮（2026-12-24 · Ozon 营销活动 4 个子页 UI 重设计）
+
+- 删掉 4 页顶部的 KPI 大卡与标题下 API 路径副标题；统一成与「在线商品」同套的列表骨架：`dxHead` 标题行（h1 + 业务副标题 + 右侧主按钮）→ `dxPills` 子页签（平台活动：活动 / 已加入商品 / 自动加入 / 折扣申请，带计数与待处理 warn 点）→ 状态 chips + 排序 + 搜索 → `ozOlCard` + `ozOlTable` 紧凑表格 → 每行 1 个主按钮 + 1 个次按钮 + 「⋯」更多。数字压进副标题与徽标，不再单独占卡。
+- **平台活动**：活动表 5 列（活动 / 折扣与时间 / 状态 · 价格指数 / 加入方式 / 操作）；已加入商品、自动加入、折扣申请三张表按列精简重排，折扣申请待处理行给「同意（主）+ 驳回（次）」。新增「⋯」弹窗 `ozMkMoreModal`（报名 / 详情 / 启停自动加入），自动加入页右上角「添加自动加入商品」。
+- **我的促销**：6 列列表 + 表现列（成交 / 订单 · 买家）；详情弹窗改 `.ozMkDet` 两栏（左：优惠与状态 / 受众与地理 / 促销归因；右：阶梯 / 促销码 / 商品表），底部给管理商品清单与启停；新建 / 编辑向导弹窗 3 步重做：机制 5 张卡片、日期改 `type="date"` + 实时天数、促销码机制分段切换折扣 / 立减、受众改分段按钮、城市与仓库改 chips（回车添加 + 预设快加）、商品清单改可搜索勾选清单并显示促销价与最低价校验；`ozCodeErr` 抽为公用校验（张数 / 6–12 位 / 重复 / 同店铺跨促销重码）。
+- **促销码**：7 列列表（等宽码 + 复制按钮 `ozCopy`、所属促销、优惠、有效期、使用情况、状态、操作）；新增「改码 / 加码」弹窗 `ozCodeEditModal`（`ozMktDo('codeSave')`，保留同码已核销次数，校验同上）；新建促销码直达向导并预选 voucher 机制。
+- **批量策略**：7 列（策略 / 店铺 / 目标 · 折扣 / 库存区间 · SKU / 最近一轮 · 试算 / 状态开关 / 操作）；状态列改 `ozSwitch` 开关；新建弹窗重做：目标可选「我的促销」并「指定促销」（`promoId`，`ozStPromoFill` 只列该店可加入促销），SKU 改可搜索勾选清单（按折扣 / 库存下限 / 上限实时算「可报名 / 原因」），底部 `#ozStDry` 试算摘要。
+- **权限与联动**：`OZON_RO_ACTS` 追加 `ozMkMore`；路由 reset 追加 `state.ozStSort / ozPromoSort`；`ozMktAct` 统一处理 `ozFilter`（`ozMkTab / ozSt / ozPromoF / ozCpF / ozStF / ozDtF / ozStSort / ozPromoSort`）。
+- **版本**：`css/ozon.css` v20261224-1、`js/platforms/ozon/ui.js` v20261224-1、`js/platforms/ozon/marketing.js` v20261224-1。
+- **回归**（无头 Chrome 9557 端口、`/tmp/tengo-ui83` 副本，结束已清理）：`node --check` 通过；u1 / u2 / u3 × 152 路由 0 异常 0 坏值，4 页 0 张 KPI 卡；平台活动 4 个 tab 切换、更多 / 详情 / 报名 / 退出 / 自动加入 / 折扣申请同意（改价写流水）与驳回通过；我的促销向导新建折扣与促销码、重码与短码拦截、编辑 SP-5001、详情、商品清单、暂停 / 启用、结束 / 归档 / 删除通过；促销码改码加码通过；批量策略新建（指定促销 + 实时试算）、运行一轮、开关、详情通过；权限 u3 拦报名 / 新建 / 编辑 / 暂停 / 删除、放行「⋯」，u2 拦删除、放行报名与新建；旧缓存删 promos / discountTasks / strategies 后重载自动补齐 12 条促销、4 页 0 报错。
+
+## 第 87 轮（2026-12-24 · Ozon 广告投放与策略）
+
+- 依据 Ozon Global 推广工具、周预算和 Performance API 帮助页拆分 CPC 与 CPO。2 个广告账户、5 个 CPC、2 个只读 CPO。按商品数校验周预算，旧日预算按 7 倍换算并保留原值。移除未核实的写接口和报表配额，具体方法与权限待核对。
+- 活动表合并诊断，筛选同步汇总与导出，支持同店多 SKU、缺货检查、批量确认、空数据保护。策略预览后重验范围与金额，保留 6 轮，费用占比按百分数录入。新样本低回报与高回报阈值分别为 3 和 3.5。自动化与财务同步修正。
+- 临时副本无头 Chrome 实测 3 角色 × 152 路由无异常和坏值，管理员按动作去重点击 890 次、弹窗点击 130 次无异常。广告专项覆盖创建、修改商品、批量、导出、权限、跨店、策略确认及历史、旧缓存与刷新。7 / 14 天财务比对通过，14 天广告花费 ₽49,141、估算成交 ₽152,984 与看板相等。7 个改动脚本语法检查通过。未连接真实账户。
+
+## 第 88 轮（2026-12-24 · Ozon 订单与履约深化）
+
+- 货件列表直达指定货件，交件优先排序，清除筛选，按店铺、模式与货号汇总拣货。逐件标记 markCodes 兼容旧 markCode，检查缺失和重复。自配送交运前可更正运单。
+- 退货关联原单商品，记录 returnTracking、验收和退款凭证（note），仅模拟跟踪。未调用平台写接口，不改变资金或库存。当前样本为 21 货件、7 退货。
+- 桌面指标条和表格，窄屏单据卡片。Chrome 1440 / 1024 / 390 三档各三页无表格横向溢出。24 项专项断言、三角色 456 次渲染、管理员按动作去重点击 596 次及弹窗 232 次通过。旧缓存 41 → 57 条商品，14 天广告两侧均 11043.11。orders.js、ui.js 语法通过。
+
+## 第 89 轮（2026-12-24 · Ozon 客户运营交互与视觉深化）
+
+- 评价星级分布筛选、低分跟进，问答等待时长队列，聊天会话 / 消息 / 货件三栏自适应布局。新增固定 ≥24h 筛选、同店商品与运单搜索、俄语短语插入。
+- 三页草稿按人、店、记录隔离。公开回应可逐条提交并打开下一条，富文本商品描述仅展示纯文本。已读或发送后保留当前买家，修复跨路由延迟搜索。接口说明与 README 同步，无新平台写接口。
+- 无头 Chrome 临时副本检查 1440、1280、1024、768、390 宽度，专项 28 断言、弹窗草稿与跨页搜索通过。3 角色 × 152 路由无异常和坏值，按页隔离点击 955 个页面动作与 203 个弹窗动作无异常。旧缓存恢复 57 条商品，客服记录保留。14 天广告花费均 11043.11。JS 语法检查通过，未接入真实账号。
+
+## 第 87 轮（2026-12-24 · Ozon 营销活动演示数据补齐）
+
+- 平台活动：已加入商品 10 → 17 条（3 店 8 / 5 / 4）、自动加入 2 → 7 条（3 店 3 / 2 / 2）；ACT-6904 折扣 20% → 15% 并补 6 个成员 + 2 个自动加入（原 BL-CHG-65W 792 < 最低价 820 的不一致已修）；ACT-6904 与 ACT-6901 日期重叠用于演示重叠提示；清仓 ACT-6905 补 MT-HOM-A3 / BL-LMP-R1 覆盖 3 店；ACT-6903 补 `clear`（黑五为清仓口径）。
+- 我的促销：12 → 18 条（SP-5021~5026；进行中 10 / 待开始 2 / 已暂停 3 / 已结束 2 / 已归档 1，3 店 6 / 7 / 5）：新增立减型促销码（满 1500 减 200，BEAUTY200）、隐藏码 + 限一次（SPRING12）、已暂停折扣（SP-5023）、待开始 3 期免息（SP-5024）、多级满额（SP-5025）、已结束促销码（DOUBLE11）；促销码页 3 → 6 张（3 店各 2，进行中 4 / 已暂停 1 / 已结束 1）。
+- 折扣申请：5 → 6 条（新增 DT-8006 蓝鲸家居待处理），待处理 3 条覆盖 3 店。
+- 批量策略：3 → 6 条（MS-4004~4006），运行中 4 / 已暂停 2，平台活动 / 我的促销 各 3 条并全部带 `promoId`（旧缓存缺 `promoId` 的按 seed 补齐）；轮次记录补齐「库存低于下限 / 超上限」跳过原因且与 `ozStEval` 当前试算一致。
+- 修复 `ozStrategyRun` 轮次计数：`submitted / skipped` 改为按试算通过 / 未通过计（原按「新增条数」计，SKU 已在促销清单时 skipped 会被算多）；`seq.promo` 5020 → 5026。
+- 顺带修日期换算：`ozDD / ozSpan` 从 `月*100+日` 改为「当年第几天」，跨月（12 月 → 1 月）与跨年不再算错天数（如「已结束 104 天」→ 34 天、12-20~01-10 共 21 天、跨年促销状态判定为待开始）。
+- 版本：`js/platforms/ozon/data.js` v20261224-1、`js/platforms/ozon/marketing.js` v20261224-3。
+- 回归：`node --check` 通过；数据一致性探针 0 问题（成员 / 自动加入 / 促销商品均在同店且已上架、活动价与促销价 ≥ 最低价、码格式与同店唯一、策略 SKU 与 promoId 合法、6 条策略轮次与当前试算严格相等）；u1 / u2 / u3 × 152 路由 0 异常 0 坏值；4 页 chips 全部非空、平台活动 4 tab 行数 5 / 10 / 7 / 6；旧缓存缺 promoId 重载后按 seed 补 SP-5011，18 条促销与 6 条策略保留。
+
+## 第 90 轮（2026-12-24 · Ozon 商品管理）
+
+- 采集箱预检包含归档货号、变体最低价与库存。批量调价覆盖变体，删除增加确认。发布记录支持多货号检索、逐卡查看和跨店隔离，拦截重复提交与过期重试。
+- 定价改为乘 13.33，折扣预留只扣一次。FBO / FBP 只读，草稿计划数量不转可售。精简四页标题说明，固定商品表操作列，补键盘焦点。
+- 官方公告参考 https://t.me/s/OzonSellerAPI?before=678 和 https://t.me/s/OzonSellerAPI/476 。未联调，按模式模拟库存和整批导入。
+- 5 个脚本语法检查通过。临时副本 Chrome 三角色 × 152 路由，管理员按动作去重点击 427 次、弹窗 190 次，无异常。专项 15 项通过，旧缓存恢复 10 家授权店与 17 份模板，14 天广告花费两侧均 11043.11。
+
+## 第 91 轮（2026-12-24 · Ozon 广告投放深化）
+
+- 近 7 / 14 天趋势、环比、筛选与导出同步。4 条未结束 CPC 样本补创建日，按创建日计算独立的七天预算周期，展示当期消耗和估算余额。流量仅有 14 天汇总，不分摊到商品。
+- 投放商品支持搜索和实时预算缺口提示。详情可直接调整，广告页操作按活动留存 20 条。策略改为规则卡片，可编辑最低花费、条件和动作，试算显示周预算合计变化，保留运行时条件与操作人。
+- 4 个 JS 语法检查通过。临时副本 Chrome 实测 1440 / 1280 / 1024 / 390 像素，活动页主表和概览无横向溢出，窄屏全选可用。3 角色 × 152 路由无异常和坏值，管理员按动作去重点击 907 次、弹窗点击 135 次无异常。验证跨期、单店、无授权、商品筛选、批量变更、策略编辑及过期阻断、CSV、角色、旧缓存与刷新。7 天花费 / 估算成交 ₽24,304 / ₽75,420，14 天 ₽49,141 / ₽152,984，均与看板一致。无真实 API 请求。
+
+## 第 92 轮（2026-12-24 · Ozon 批量策略并入「平台活动」页内 tab，对齐 Shopee）
+
+- 菜单收敛：Ozon「营销活动」由 4 个子页改为 3 个（平台活动 / 我的促销 / 促销码），删除独立路由 `ozon/营销活动/批量策略`（`navigation.js` 的 `ozonNav`、`ui.js` 的 `ozMarketingPage` 分支同步移除）；批量策略成为「平台活动」页内第 5 个 tab（活动 5 / 已加入商品 17 / 自动加入 7 / 折扣申请 3 / 批量策略 6），标题仍为「平台活动」，切到该 tab 时副标题换成批量策略口径、右上角主按钮换成「＋ 新建策略」，版式与 Shopee 活动营销 · 平台活动把批量策略挂在页内一致。
+- 能力原样保留：`ozStrategyBody` 接原策略列表（状态 chips / 搜索 / 分页——注意状态筛选不要在全部 tab 上共用，`ozFilter` 的 `ozMkTab` 切换清空 `state.ozQ` / `state.ozStF` 口径不变），新建策略（指定促销 + 可搜索 SKU + 实时试算）、运行一轮、暂停 / 恢复、详情、删除与权限拦截（u3 只读拦截新建 / 运行 / 启停 / 删除，u2 运营可新建 / 运行 / 启停、删除仅 u1）不变。
+- 旧链接兜底：`#ozon/营销活动/批量策略` 经 `legacyRoutes` 落到 `ozon/营销活动/平台活动`，`legacyOzonTabs` + `state.ozMkPending` 自动选中「批量策略」tab（`navigation.js` / `app.js` / `ui.js`）。
+- 接口文档：删除独立条目 `ozon/营销活动/批量策略`，其「批量策略」功能项与 `ozDb.strategies` 本地说明并入 `ozon/营销活动/平台活动` 条目；同时修掉营销三条条目残留的「· 4 个 KPI」旧描述、促销 seed 号 5020 → 5026。`automation.js` 动作库标签「营销活动 · 批量策略」→「平台活动 · 批量策略」。
+- 版本：`js/core/navigation.js` v20261224-1、`js/core/app.js` v20261224-2、`js/platforms/ozon/ui.js` v20261224-9、`js/platforms/ozon/marketing.js` v20261224-4、`js/platforms/ozon/automation.js` v20261224-5、`js/platforms/ozon/api-docs.js` v20261224-6。
+- 路由数：Ozon 24 → 23 页，全站 152 → 151 条，Ozon 接口文档 25 → 24 条；README / AGENTS 计数与目录说明同步。
+- 回归：`node --check` 6 个改动 JS 通过；u1 / u2 / u3 × 151 路由 0 异常 0 坏值（NaN / undefined / Infinity）；平台活动 5 个 tab 行数 5 / 10（首屏，共 17）/ 7 / 6 / 6，计数 pill 与数据一致；旧 hash 进入平台活动并选中批量策略 tab；新建策略弹窗 u1 / u2 打开、u3 拦截；运行一轮 u2 可执行（MS-4001 轮次 1 → 2）、u3 拦截；删除仅 u1 生效（6 → 5）；API 弹窗含批量策略功能项；清缓存重建后 `ozDb.strategies` 6 条、`promos` 18 条。
+
+## 第 93 轮（2026-12-24 · Ozon 仓储与供货审计与重构）
+
+- 审计发现（改前）：① 仓库与配送 — FBO 仓容是假的（`limit/60` 推「上限 N SKU」、`stockSku` 手填），并声称「FBO 限 2 个平台仓」（不实）；截单时间写成「14:00 · 承诺 6 小时内交件」；接口写成不存在的 `/v2/warehouse/…`；不能新建 / 编辑 / 归档卖家仓，无类型筛选，旧版 title + 4 KPI 卡版式。② FBO 供货单 — 新建只填「数量 / SKU 数 / 货位数」不选商品，详情靠 share 派生货位，SKU 数可超过店铺在售数（OW-3003 sku:9 不实）；流程只有单一 `ozSupNext`，无货位 / 司机通行证 / 删除草稿；接口写成 `/v2/draft/supply-order/list|create`、`/v4/draft/cargo-place/create`、`/v1/supply-order/act/create` 等不存在 / 过时路径。③ 退货 — rFBS 待决策无操作入口、少一条已入库样本（订单与履约由第 88 轮重写，本轮未改 `orders.js`，只补退货与货件种子）。
+- 仓库与配送（`supplies.js` 重写 + `ui.js` 动作）：`ozDb.warehouses` 6 仓 = FBO 平台仓 ×2（`/v1/warehouse/fbo/list`，只读）/ FBS 卖家仓 ×2（莫斯科 14:00、圣彼得堡 12:00）/ rFBS 自发货仓 ×1（义乌 18:00）/ FBP 合作仓 ×1（`/v1/fbp/warehouse/list`，只读）；`ozWhStock()` 派生在仓 SKU / 件数（FBO 平台仓无单仓库存接口，按 offerId 稳定哈希拆到店铺 FBO 仓；FBS / rFBS / FBP 取对应仓位）；类型胶囊 + 搜索 + 分页，列宽按 1440 视口排定；新建 / 编辑卖家仓（`ozWarehouseForm` + `ozWhSave`，校验名称 / 城市 / HH:MM 截单 / 配送方式，新建号 `WH-F${++seq.wh}`）、更多操作（编辑资料 / 改截单时间 `/v1/warehouse/fbs/first-mile/update` 待核对 / 归档与恢复 `/v1/warehouse/archive|unarchive`）。归档不再硬拦，仅提示该店待处理货件数；FBO / FBP 仓无编辑与归档入口。
+- FBO 供货单（`supplies.js` 重写 + `ui.js` 动作）：`ozSupplySeed` 5 条统一为 `lines:[{offerId,qty}]` + `cargo` 货位数 + `created` + `timeslot` + `note`（OW-3003 带 `driver`），件数合计 420 / 180 / 640 / 260 / 300，SKU 数 6 / 3 / 7 / 4 / 3 全部不超过该店在售数；`ozSupCargos()` 按货位数顺序装箱（容量 ⌈总量 / 货位数⌉，Σ 各箱 = 总件数）；`ozSupUnits/ozSupSku/ozSupTotalUnits` 同源派生。状态机 草稿 → 待预约时间窗 → 已预约 → 运输中 → 已交接，操作按状态给：草稿（转供货单 `/v2/draft/supply/create`、货位 `/v1/cargoes/create`、详情、删除草稿）；待预约（预约时间窗 `/v2/supply-order/timeslot/list` 选窗 → `/v1/supply-order/timeslot/update`）；已预约（填司机通行证 `/v1/supply-order/pass/create`）；运输中（确认交接，支持 `POST /v2/posting/fbo/list` 口径按货件交接）；已交接（只读详情）。新建草稿弹窗 `ozSupNewModal`：选目的仓（仅当前范围 FBO / FBP 仓）→ 货位数（1–30）→ 该店已上架商品补货数量（1–99999）→ 备注；跨仓按目的仓所属店铺校验；每店限 2 次 / 分钟、50 次 / 小时的限流提示写入页脚说明。详情弹窗含 KV、步骤条、商品清单（`/v1/supply-order/bundle`）与货位清单（`/v1/cargoes/create`）。
+- 退货与货件种子（`data.js`）：`ozReturnSeed` 7 条（rFBS 待决策 ×2 含新增 RET-900115 → 货件 rFBS-7700211-0007 / MT-KIT-A2 1990₽；FBP 已入库 ×1；FBS 已入库 / 运输中 ×2；rFBS 已退款 / 已拒绝 ×2）；新增货件 `rFBS-7700211-0007`（共 21 条），`FBS-5510012-0001` 补 `markedRequired:true`（强制标记样本）、`FBS-5510012-0005` 补 `act:'ACT-790001'`（交接单样本）、`FBP-6600431-0003` 改为 `delivering` + `tracking:'OZN-77110234'`。
+- 旧缓存迁移（`data.js` `ozMigrateOps()`）：补 `warehouses`（缺省取种子，旧字段 `cutoff` 去「· 承诺…」后缀、补 `address`、删 `limit` / `stockSku`、`seq.wh` 抬到 `WH-F<max>`），旧 `supplies` 无 `lines` 时把 `share` 货位拆成 `lines:[{offerId,qty}]`（`ozLegacySupplyLines()`）并删 `units` / `sku`，旧 FBS 退货「待决策」→「运输中」、`RET-900101` →「已入库」，`delivering` 货件补 `tracking`；`ozLoad` 合并列表加 `warehouses`；`automation.js` 的 `supply_draft` 动作写入改为 `lines` + `/v1/draft/direct/create`。
+- 接口文档：重写 `ozon/仓储与供货/仓库与配送` 与 `ozon/仓储与供货/FBO供货单` 两条（API 路径按 Ozon Seller API 现口径修正，`/v1/warehouse/fbs/first-mile/update` 等不确定项标「接入前按官方文档核对」；本地说明更新 `ozDb.warehouses` / `ozDb.supplies` 结构）。
+- 样式：`css/ozon.css` 新增 `.ozStep.mini`（详情弹窗紧凑步骤条，不换行）。
+- 版本：`css/ozon.css` v20261224-12、`js/platforms/ozon/data.js` v20261224-7、`ui.js` v20261224-10、`supplies.js` v20261223-3、`automation.js` v20261224-6、`api-docs.js` v20261224-8。
+- 回归：`node --check` 改动的 5 个 JS 通过；u1 / u2 / u3 × 151 路由渲染 0 异常 0 坏值（NaN / undefined / Infinity）；仓库与配送 / FBO供货单两页管理员逐按钮点击与弹窗确认 0 异常（`ozWhNew`/`ozWhEdit`/`ozWhSave`/`ozWhMore`/`ozWhArchive`/`ozWhCutoff`/`ozDetail`/`apiDoc`、`ozSupNew`/`ozSupToOrder`/`ozSupCargo`/`ozSupSlot`/`ozSupPass`/`ozSupHand`/`ozSupDel`/`ozDetail`）；链路实测：新建 WH-F21 → 编辑 → 归档 → 恢复，WH-FBS1 归档 → 恢复，改截单 15:00 → 15:30，类型筛选 FBO 2 行，新建供货单 OW-3021 草稿（2 SKU / 15 件 / 2 货位）→ 转供货单 → 预约 12-18 14:00–16:00 → 填司机通行证 → 交接待；空表单拦截、删除草稿生效；u3 拦截新建仓库 / 新建供货单、u2 可新建 / 可删；旧缓存（无 warehouses、share 结构 supplies、旧退货状态）迁移后 `lines` 合计 420 与货位数一致、`seq.wh=20`、两页正常渲染；1440 截图核对列表、新建弹窗、详情弹窗无溢出 / 错位。
+
+## 第 94 轮（2026-12-24 · 接手 Ozon 多规格部分发布与财务对账）
+
+- 商品管理：增加部分成功任务与逐货号结果，PB-ARC（两成功、两失败）与 OD-LOFT（待发布、服务繁忙、条码冲突、待核实）两组示例；同店成功商品卡不重复创建或改写。仅勾选且确认失败的 SKU 重发，保留实际提交货号及尝试历史；待核实先查询，旧多规格无逐条回执、原草稿关联缺失、已有同货号的旧任务不得直接整批重发。补齐批量、自动化、模板、只读权限与本地保存失败回滚；各次真实 API task_id、错误码、账户权限待联调。
+- 财务：经营估算、平台付款、银行实收三者分开。3 店 9 张结算单、4 笔回单、3 类本地 CSV；按戈比记录差额，汇总绝对值防止抵消，管理员登记/更正保留历史，其他角色只读或导出。日表唯一键及行数双检、费用下钻、回单表单前次金额日期预填及字段长度校验；不把经营估算当作利润或实际应收。按日销售报告资格及 32 日限制来自 Ozon 帮助，中国跨境店实际资格待核实；旧交易接口按官方通知迁移至应计接口。
+- 专项：SKU 15 项断言及 4 项旧任务边界、合并后额外 4 项旧草稿直接重发阻断断言通过；财务 50 项断言和 6 份实际下载的模拟 CSV 独立复算通过，移动端至桌面截图核查通过。最终合并版无头 Chrome 临时副本 3 角色 × 151 路由 453 次渲染通过、964 个去重页面动作、204 个弹窗动作均未抛异常；Shopee 14 天广告两端均 11,043.11，JS 全仓语法检查通过。以上仅本地模拟，未连接真实店铺或证明生产接口执行。
+- 版本：ozon.css v20261224-13、data.js -8、ui.js -11、products.js -41、publish.js -10、templates.js -7、automation.js -7、finance.js -5、api-docs.js -9；README / AGENTS 更新数据与流程，保留原有其他模块未提交改动。
+
+## 第 95 轮（2026-12-24 · Ozon 发布记录操作列收窄）
+
+- 问题：发布记录列表操作列按内容收缩（`width:1px`），「审核中」行三个按钮横排（查询审核结果 99px + 查看商品 66px + 详情 41px）把该列撑到 230px，比「结果 / 下一步」（176px）还宽，挤压任务 / 商品列。
+- 改动：列表内主按钮文案收短为 4 字——`查询审核结果` → `查询审核`、`重新提交审核` → `重新提交`（`查询结果` / `重新发布` / `SKU 结果` 不变；`ozTaskDetailModal` 弹窗与在线商品页的按钮文案保持完整不变）；`css/ozon.css` `.ozPubWrap .tkTable td:last-child` 由 `width:1px` 改为定宽 140px 并允许折行、`.ozPubWrap .ozTkActs` 允许 `flex-wrap`，主按钮一行、「查看商品 / 详情 / 编辑草稿」自动排到第二行。
+- 结果：操作列 230px → 140px，全表 8 个页签所有行 0 溢出（最宽内容 查看商品 66 + 详情 41 + 间距 2 = 109px，内容区 120px）；2 个按钮的行仍保持单行、行高 76px 不变，3 个按钮的行折成两行、行高约 92px；省出的宽度回到提交时间 / 任务 / 商品列。
+- 版本：`css/ozon.css` v20261224-14、`js/platforms/ozon/publish.js` v20261224-11（`index.html` 同步 bump）。
+- 回归：`node --check js/platforms/ozon/publish.js` 通过；无头 Chrome 临时副本 u1 / u2 / u3 × 151 路由 453 次渲染 0 异常、0 坏值（NaN / undefined / Infinity）；发布记录 8 个页签（全部 / 处理中 / 待核实 / 失败 / 审核中 / 已上架 / 被拒 / 部分成功）逐行点击操作列按钮 22 次（SKU 结果 / 查询结果 / 详情 / 查看商品 / 重新发布 / 编辑草稿 / 查询审核 / 重新提交）0 异常，弹窗正常打开；1440 截图核对「审核中」与「全部」两页签无错位 / 溢出。
+
+## 第 96 轮（2026-12-24 · Ozon 采集箱操作列三段化 + 已发布「再发布」+ 全状态演示数据）
+
+- 问题：采集箱行内操作列只摆「主按钮 + 编辑 + ⋯」，已发布行只剩一条「商品卡详情」文字链，发布完想再上其他店铺 / 同店再建一条链接没有入口；部分状态筛选数据太少（发布中 4 / 部分成功 1 / 发布失败 5 / 已发布 5），点进去看不到分页。
+- 操作列（`ozDraftActs(d)`，商品管理 · 采集箱）：列宽 188px → 196px、状态列 124px → 136px，固定「主操作 + 次操作 + ⋯」三段，主操作按状态给下一步：编辑中 → 完善 / 详情；待发布 → 发布 / 编辑；发布中 → 查询结果 / 任务；部分成功 → SKU 结果 / 商品卡（无卡回退详情）；发布失败 → 重新发布 / 编辑；已发布 → **再发布** / 商品卡，状态列补「商品卡已上架 / 审核中 / 被拒」。`⋯` 只留查看货源、草稿详情、复制为新草稿（已发布 / 部分成功改为「再次发布（选店铺）」，发布中不给复制）、删除草稿（锁定态不给）；状态页签加 `title` 提示每个状态的下一步。
+- 再发布（`ozDRepublishModal` / `ozDRepubDo` + `ozRepubPlan` / `ozOfferNext` / `ozOfferTaken`）：已发布或部分成功的草稿弹窗列出 3 家已授权店铺并标明 offer_id 处理方式（未占用沿用 / 本店已占用或该店已有同货号自动顺延 `-2`、`-3`），可多选店铺一次生成多份新草稿：带类目属性、主图、价格、规格，清空 `taskId / pubState / productOfferId`，按目标店重映射发货仓（原仓不属于目标店时换该店默认仓），流转写「由 OD-xxxx 再次发布至 店铺」；新草稿置顶「全部」第一页且预检通过直接「待发布」。部分成功样本同样可用（成功变体货号已建商品卡自动顺延，失败变体沿用原货号），继续原任务只重发失败变体仍走「SKU 结果」。角色拦截：只读拦「再发布 / 创建新草稿」，运营放行，「商品卡 / 任务 / 详情」只读可用。
+- 演示数据（`data.js`）：草稿 38 → 77（编辑中 15 / 待发布 15 / 发布中 12 / 部分成功 11 / 发布失败 12 / 已发布 12；店铺 31 / 24 / 22；来源 公共采集 22 / 手工新建 53 / 手工演示 2），全部 8 页、6 个状态页签各 2 页；发布任务 33 → 65（处理中 6 / 成功 27 / 部分成功 11 / 失败 15 / 待核实 6，`seq.task=7188`）；商品卡 30 → 49（已上架 25 / 审核中 19 / 被拒 3 / 草稿 1 / 归档 1）；`seq.draft=1075`。新增 `ozSkuDraftSeed` 11 条多规格样本（OD-1051 三色待核实 + OD-1052~1061 部分成功 10 条，含条码重复 / 服务繁忙两种失败、1 成功 2 失败 3 变体），由 `ozSkuDraftBuild()` 同源生成草稿 + 任务 + 成功变体商品卡；OD-1062~1068 发布失败 7 条（5 条预检仍有待完善项 → 重新发布会引导编辑，2 条可直接重发）；OD-1069~1075 已发布 7 条对应真实商品卡（已上架 4 / 审核中 2 / 被拒 1）。旧缓存经 `ozLoad()` 按 id / offerId 补齐，序号自动抬高。
+- 文档：`ozon/api-docs.js` 采集箱补「已发布后再发布」接口条目；README §3.1c 与数据表、AGENTS 快照、api-docs 同步。
+- 版本：`css/ozon.css` v20261224-15、`js/platforms/ozon/data.js` v20261224-9、`ui.js` v20261224-12、`products.js` v20261224-42、`api-docs.js` v20261224-10。
+- 回归：`node --check` 改动 JS 通过；无头 Chrome 临时副本 u1 / u2 / u3 × 151 路由 453 次渲染 0 异常、0 坏值；采集箱 7 个页签 × 每页前 3 行 62 次行内按钮点击（完善 / 编辑 / 发布 / 重新发布 / 再发布 / 详情 / 商品卡 / 任务 / SKU 结果 / ⋯）弹窗全部正常打开、0 异常；OD-1051「查询结果」→ 部分成功（冷白成功建卡、樱花粉繁忙失败）；OD-1068 重新发布 → 发布中 PB-7189；OD-1062 重新发布 → 预检未通过并引导编辑；「再发布」勾 3 店生成 OD-1076~1078 全部「待发布」0 错（同店 `BL-HOM-V4-2`、他店沿用 `BL-HOM-V4`）；只读拦「再发布 / 发布」、放行「商品卡详情」，运营可再发布、删除草稿被拦；模拟旧缓存（清掉本轮 39 草稿 / 32 任务 / 19 商品卡）重载后恢复 77 / 65 / 49 且序号抬到 1075 / 7188；商品成交额 Σ = KPI GMV = 2,505,732。
+
+## 第 97 轮（2026-12-24 · Ozon 在线商品「商品资料」审核中行按钮收短为「查询」）
+
+- 问题：「商品资料」视图审核中行的次按钮「查询审核结果」6 字（92px），与主按钮「编辑」+「⋯」同排把 172px 的操作列撑出 20px（文字被表格右缘截断）。
+- 改动：`ozOnlineProfileView` 行内次按钮文案 `查询审核结果` → `查询`（2 字 44px，`title` 提示完整「查询审核结果 /v3/product/info/list」）；「⋯」更多弹窗与商品详情弹窗里仍保留完整文案「查询审核结果」；操作列定宽 204px → 180px（回收 24px 给商品列）。
+- 结果：审核中行操作列 编辑 44 + 查询 44 + ⋯ 30 + 间距 12 = 130px，内容区 160px，右留白 40px 不溢出；三视图（商品资料 180 / 价格 192 / 库存 192）全部行 0 溢出、最右按钮距列右缘 ≥ 16px。
+- 版本：`js/platforms/ozon/products.js` v20261224-43。
+- 回归：`node --check js/platforms/ozon/products.js` 通过；无头 Chrome 临时副本 u1 / u2 / u3 × 151 路由 453 次渲染 0 异常 0 坏值；在线商品三视图逐行测量 0 溢出；审核中行点「查询」→ 审核通过转已上架并分配 SKU、0 异常；1440 截图核对商品资料视图无截断。
+
+## 第 98 轮（2026-12-24 · Ozon 在线商品三视图操作列重排 · 弹窗组件统一 · 商品卡信息补全）
+
+- 操作列（`ozOnlineProfileView / ozOnlinePriceView / ozOnlineStockView`）：三视图统一「1 主 + 1 次 + ⋯」，主按钮用紫色实心 `.ozOpr--pri`、次按钮浅紫 `.ozOpr--sec`、更多 30×30 `.ozOpr--more`（旧 `.ozOlEdit / .ozOlQuick` 不再出现，采集箱另用 `ozDraftActs` 不受影响）。资料：已上架 编辑+改价；审核中 编辑+查询；被拒 编辑+重新提交；草稿 编辑+提交审核；归档 恢复上架+⋯。价格：改价+（采纳建议价｜查看详情）；库存：改库存+查看详情（无可写仓则 查看详情 为主）。操作列宽 资料 180 / 价格 192 / 库存 192，逐行测量 0 溢出。
+- 「⋯」更多弹窗 `ozProductMoreModal` 重做：顶部商品摘要条 `ozProdHero`（缩略图 / 名称 / offer_id / 店铺 / 类目 / 状态胶囊），按用途分「商品维护（改价、改库存）/ 审核与状态（查询审核结果、归档危险色）/ 查看（查看完整详情）」三组，每项带现价、分仓库存、接口与后果说明。
+- 操作弹窗统一结构（`ozDlgHero` 摘要 + `.ozDlgMeta` 只读指标 + `.ozFormGrid` 两列表单 + `.ozFldErr` 字段级校验 + `.ozDlgNote` 影响说明 + 取消/主按钮）：改价（当前售价·价格指数·促销限制天数·建议价 + 「填入建议价」`ozPriceFill`，三字段实时校验 `ozPriceLive`）、改库存（分仓库存清单 + 仓位切换联动当前值 `ozStockDelta`）、批量改价 / 批量库存 / 批量采纳建议价（已选·可处理·跳过计数 + 逐项清单 `.ozDlgPicks`，可处理蓝色 / 跳过红色）。归档 / 恢复上架 / 批量归档 / 批量恢复上架 / 批量提交审核 / 批量采纳建议价 均补二次确认弹窗（`ozArchiveDo / ozUnarchiveDo / ozPfBulkArchiveDo / ozOlBulkUnarchiveDo / ozPfBulkReauditDo / ozPBulkAdoptDo`），列出受影响商品与接口后果。
+- 信息补全（`data.js ozProductFull` 派生 + 旧缓存 `ozLoad` 补齐）：商品卡新增 `barcode`（460 开头 EAN-13 派生）、`stockWarn` 低库存警戒线（默认 20，列表/库存视图「低库存」改读 `ozStockWarn / ozIsLow`）、`createdAt / updatedAt` 上架与最近更新时间（改价 / 改库存 / 归档 / 恢复上架 / 编辑保存 / 审核通过均刷新 `updatedAt`）。商品详情弹窗补 条码、上架时间、最近更新、低库存警戒线；编辑弹窗 7 块 → 8 块，新增「7 · 物流与包装」（重量 kg、长宽高 cm，实时算体积重 / 计费重）与 条形码、库存警戒线输入，左侧保存校验同步加「重量大于 0 / 包装尺寸大于 0 / 条码 8–13 位数字」三项；详情弹窗按钮顺序调整为 次操作在前、主操作（编辑商品 / 恢复上架）在末。
+- 版本：`css/ozon.css` v20261224-16、`js/platforms/ozon/data.js` v20261224-10、`ui.js` v20261224-13、`products.js` v20261224-44。
+- 回归：改动 JS `node --check` 通过；`/tmp/tengo-review` 副本无头 Chrome（CDP）42 项断言全部通过 —— u1 / u2 / u3 × 全路由 0 异常 0 坏值；三视图每行按钮 ≤3、0 溢出、无旧按钮；⋯ 弹窗分组与危险色归档；改价非法输入字段级红字并拦截、合法改价生效；改库存生效；详情补字段；编辑弹窗 8 块、体积重实时刷新、条码非法标红、保存写入警戒线 / 物流 / 条码并刷新时间；归档 → 二次确认生效 → 归档筛选恢复上架 → 二次确认生效；批量归档 / 批量改价 / 批量库存 / 批量采纳建议价确认弹窗；只读角色无勾选与编辑按钮；模拟旧缓存删掉 4 个新字段重载后自动补齐；1440 截图核对列表、⋯ 弹窗、改价弹窗、编辑弹窗版式。临时目录已清理。
+
+## 第 99 轮（2026-12-24 · Ozon 模板管理重构：商品模板与采集箱编辑同骨架 · 按模板创建商品 · 尺码表模板）
+
+- 问题：商品模板弹窗是一张粗糙表单，和采集箱 / 在线商品的左右分栏编辑差距太大；操作上是「套用模板（覆盖已有草稿）」的反向逻辑；没有尺码表模板。
+- 商品模板编辑器 `ozTplProdOpen / ozTplProdModal / ozTplProdSave`：改用与采集箱「编辑商品」同骨架 `ozEd` + `ozEdDlg`（左 `.ozEdSide` / 右 `.ozEdMain`）。左栏：模板名称与状态、模板元信息（编号 · 版本 · 已创建草稿数）、适用店铺（不勾 = 全部）、引用模板（物流 / 定价 / 尺码表，只存 id，`data-oztfref` → `ozTplProdRefChange` 只改引用并重渲染，引用物流时带出其重量尺寸）、保存校验清单 `ozTplProdChecks`。右栏 8 块：① 基本信息与类目（商品名称 / 货号前缀 / 品牌 / 两级级联 `ozCatPickerHtml`，可留空 = 不限类目）；② 类目属性（跟随类目字典）；③ 商品规格与 SKU（复用通用 `ozTierEditorHtml(tiers, 'ozTf', …)` + `ozSkuComboGen`：规格维度 ≤2 → 自动生成 SKU 组合，SKU 表带 采购成本 ¥ / 预设售价）；④ 主图（`ozDraftImgAdd` 本地上传压缩、设主图 / 移除）；⑤ 价格（预设售价 / 划线价 / 最低价）；⑥ 物流与库存（引用物流模板时只读解析值，否则可填）；⑦ 尺码表（引用信息）；⑧ 商品详情（HTML 预览 `ozTfDescPreview`）。保存校验名称 / 商品名称 / 类目必填属性 / 划线价 ≥ 售价 / 售价 ≥ 最低价 / SKU 货号唯一 / 物流字段。
+- 操作逻辑去「套用」：删除旧 `ozTplPickModal / ozTplPreviewModal / ozTplPlan / ozTplApply* / ozTplUsableDrafts` 链路。**按模板创建商品** `ozTplCreateModal / ozTplCreateDo`：选目标店铺（多选，受模板适用店铺限制）→ 字段预览 → 每店生成 1 份采集箱草稿（来源「模板创建」，`tplId / tplName / sizeChartTplId`，`offer_id = 前缀-NN` 店内查重顺延、变体 SKU 货号 `主货号-NN`）；定价模板按每个 SKU 采购成本算价（单规格划线价 1.3× / 最低价 0.85×，变体取最高价写划线 / 最低价）；物流模板绑定仓库不属目标店改用该店默认仓并提示；尺码表仅服装 / 鞋靴类目且类目 / 店铺匹配写入；引用的模板已停用则跳过并提示；结果弹窗 `ozTplCreatedModal`（继续编辑 / 去采集箱）。模板列表操作列：「创建商品（主）+ 编辑 + ⋯ 更多」，更多弹窗 `ozTplMoreModal` = 复制 / 停用·启用 / 删除（写明后果；被引用的物流 / 定价 / 尺码表不可删，批量删除自动跳过并保留勾选）。
+- 采集箱保留「存为模板」：草稿编辑弹窗左栏模板卡改为「存为模板」`ozDSaveTplModal / ozDSaveTplDo`（把改造后的草稿沉淀为通用商品模板，适用类目 = 草稿类目、适用店铺 = 全部店铺、货号前缀 `ozTplOfferPrefix(d.offerId)`，草稿写流转记录）。
+- 尺码表模板（新增第 4 页签）：`ozScOpen / ozScModal / ozScSave`（`ozEdDlg` 左右分栏）：适用类目（服装 / T恤、鞋靴 / 运动鞋，`OZ_SIZECHART_CATS`；留空 = 通用）+ 适用店铺；维度列（逗号分隔 ≤8 列，`ozScColsChange` 重建列保留行值）、尺码行（`tr[data-scrow]` 尺码值 + 各维度数值 / 区间，≤60 行）、说明。种子 TP-401 服装 T 恤（5 行 3 列）/ TP-402 运动鞋（10 行 2 列）/ TP-403 停用通用 / TP-404 童装 T 恤（仅 shop 0）；编号 TP-4xx。
+- 数据与预检：类目新增 `服装 / T恤`（17034011）、`鞋靴 / 运动鞋`（17035021），共 11 个 Ozon 类目；属性字典补 `尺码`、`鞋面材质` 与 `材质` 的 `棉`；商品模板种子 8 → 9（新增 TP-109 服装 T 恤，9 SKU + 引用 TP-401；TP-103 / 105 带 tier 规格维度；TP-101 / 102 / 103 / 106 / 109 带主图）；模板总数 22（商品 9 / 尺码表 4 / 物流 5 / 定价 4）。草稿补 `tplId / tplName / sizeChartTplId` 默认值；`ozLoad` 旧缓存迁移：templates 以种子为基线按 id 合并、旧 skus[].spec 反推 tier、补齐字段，sizechart / drafts 补默认值。`ozDraftPreflight` 增加「尺码表（服装 / 鞋靴类目）」检查（启用中且类目匹配），草稿编辑弹窗对服装 / 鞋靴类目插入「尺码表」区块 `#ozDSc`；采集箱来源筛选加「模板创建」；规格 / SKU 组件通用化（`ozTierReadDom / ozTierRead / ozSkuComboGen / ozSkuGen / ozSkuRowsInner / ozTierEditorHtml(tiers,pre,acts) / ozTierInner`，草稿 pre=`oz`、模板 pre=`ozTf`）。
+- 权限：`OZON_RO_ACTS` 去 `ozTplUse / ozTplPick / ozTplApplyDry`，加 `ozTplMore / ozTfCatOpen / ozTfCatL1 / ozTfCatClose / ozTfDescPreview`；只读角色点「新建 / 保存 / 创建商品 / 存为模板」被 `app.js` 拦截。
+- 文档：`ozon/api-docs.js` 模板管理条目改四页签 + 创建商品 + 存为模板 + 尺码表口径，采集箱条目把「套用模板」改为「存为模板 / 按模板创建」并加「尺码表」条目与预检项；README §2.1 29b / §3.1c / §3.1d 与 AGENTS 目录同步。
+- 版本：`css/ozon.css` v20261224-17、`js/platforms/ozon/data.js` v20261224-11、`ui.js` v20261224-14、`products.js` v20261224-45、`templates.js` v20261224-9、`api-docs.js` v20261224-12。
+- 回归：改动 JS `node --check` 通过；`/tmp/tengo-tpl` 副本无头 Chrome（CDP）— ① 模板专项 39 项全过：4 页签与种子数、编辑器 ozEdDlg 左右分栏与 8 块、类目面板选服装 T 恤加载属性与尺码表区块、规格值生成 3 SKU、必填属性拦截、保存新模板 TP-110、按 TP-109 多店创建 2 份草稿（尺码表 TP-401 / 9 SKU / 定价模板算价 / 划线价最低价 / 仓库重量）、尺码表增行保存版本 +1、维度列变更重建列、被引用模板不可删、复制 / 删除副本、草稿存为模板 TP-111（全部店铺）、模板创建草稿的编辑弹窗有尺码表区块与存为模板、定价试算无坏值、只读点新建被拦、旧缓存（删 tier / sizeChartTplId / 尺码表种子）重载自动补齐；② 3 角色 × 151 路由 453 次渲染 0 异常 0 坏值；Ozon 23 页 318 次按钮点击 0 异常 0 失败。
+
+## 第 100 轮（2026-12-24 · Ozon 在线商品逐按钮复核：弹窗表单补全预览 / 字段级校验 / 确认步骤 · 只读收敛）
+
+- 复核范围：在线商品三视图（资料 / 价格 / 库存）行内与 ⋯ 弹窗的每个按钮，以及点开后的表单——改价、改库存、采纳建议价、重新提交 / 提交审核、归档、恢复上架、编辑保存、批量改价、批量库存、批量采纳、批量导出、批量归档 / 恢复 / 提交审核、查询审核结果。
+- 改价弹窗 `ozPriceLive`：三字段错误分别落在 `ozPrice / ozOld / ozMin`（划线价 < 售价 落在 `ozOld`）；新增 `#ozPriceAfter` 实时预览「改价后售价 · 较现价 ±% 与金额 · 预计价格指数（按当前指数 × 新价 / 现价线性估算，仅演示参考）」；非法时显示「修正上方标红字段后显示改价结果」并禁用提交按钮。
+- 改库存弹窗 `ozStockLive`：校验可售库存为非负整数；新增 `#ozStockDelta`（仓位 旧 → 新）与 `#ozStockAfter`（修改后合计、与警戒线对比：售罄 / 低库存 / 正常）；非法时禁用提交。仓位切换 `ds.ozwhsel` 同时刷新当前值与预览。
+- 批量改价 `ozBulkPriceState / ozBulkPricePreview / ozBulkPriceCand`：调价方式切换后单位文案（`₽` / `%`）、placeholder 与字段备注同步重算（统一售价模式下不再显示「比例填 -10 或 5」）；支持只填划线价 / 最低价（数值留空 = 只改这两项）；逐项给出「现价 → 新价」或跳过原因（无变化 / 新售价需大于 0 / 划线价低于新售价 / 新售价低于促销限制最低价），命中蓝色、跳过红色，`#ozBPMeta` 统计命中 / 跳过；提交函数 `olBulkPrice` 复用同一 `ozBulkPriceState()`，跳过项保留勾选。
+- 批量设置仓位库存 `ozSBulkModal / ozSBulkPreview`：仓位切换后按该仓重新计算命中与跳过（`state.ozSBWh` 记忆上次选择），`#ozSBMeta` 显示已选 / 命中 / 该仓无库存跳过 / 写入后件数，`#ozSBPicks` 逐项 `offerId 当前 → 新值`；数量实时校验；提交通知带 旧 → 新。
+- 采纳建议价 `ozPAdopt`：由直接改价改为确认弹窗（现价 / 建议价 / 降幅 / 价格指数 + 兜底提示 + 影响说明），`ozPAdoptDo` 执行；批量采纳 `ozPBulkAdopt` 补已选 / 跳过统计、跳过清单（仅已上架可采纳 / 无需调价）与逐项 ±% 幅度。
+- 重新提交 / 提交审核 `ozReaudit`：改为确认弹窗——被拒原因（`ozAlert`）+「提交前校验 N / M 通过」+ 复用 `ozOEChecks` 的校验清单（`.ozEdCheck.ozDlgCheck`）+ 接口与提交后状态；有未通过项时主按钮为「去编辑补齐」（`ozOnlineEdit`），全部通过才给 `ozReauditDo`「确认重新提交 / 确认提交审核」（执行前再校验一次必填属性）。
+- 归档 / 恢复上架确认弹窗补 `ozDlgMeta`（当前状态 · 售价 · 库存合计 · SKU）。
+- 编辑弹窗 `ozOnlineEditDo`：由「只 toast」改为字段级校验——`ozMarkErr(target,msg)` 统一给 `.ozFld` 与 `label` 两级包裹加 `.bad` 与 `.ozFldErr` 文案，失败时滚动到第一个错误字段并 focus，再用该字段文案 notify；覆盖 名称 / 售价 / 划线价 / 最低价 / 重量 / 长宽高 / 条码 / 警戒线 / 分仓库存 / 必填属性（先清空旧标红）。输入时自动清除该字段标红；类目重渲染时 `ozOnlineEditSnap` 补抓 重量 / 尺寸 / 条码 / 警戒线 不再丢失。左侧「保存校验」清单新增「库存警戒线为非负整数」「分仓库存为非负整数」两项（`ozOEEditFormWh / ozOEChecks / ozOESideCheck`）。
+- ⋯ 更多弹窗 `ozProdMoreModal`：被拒商品补「改价」与「重新提交审核」（与批量改价允许 被拒 的口径一致），改库存限 已上架 / 审核中 且至少有一个可写卖家仓；`roleOf()==='只读'` 时只保留「查看完整详情」。
+- 只读角色收敛：三视图行内对只读仅渲染「查看详情」主按钮（不渲染 ⋯ 与写按钮），`ozProductModal` 底部写操作整组不渲染；批量条 `ozBulkBtn` 计数为 0 时 `disabled` + 提示「所选商品里没有可处理的项」（三视图重新统计 可重新发布 / 可归档 计数）。
+- 数据细节：`ozStockWarn` 取 `p.stockWarn` 时 0 视为有效值（旧写法 `+p.stockWarn||20` 把 0 当 20）；批量导出 CSV 增加 条形码、低库存警戒线、上架时间、最近更新 四列。
+- 样式 `css/ozon.css`：`label.bad` 的 `.ozFldErr` 显示与红色输入框规则；`.ozDlgCheck`（校验清单卡片，`max-height:220px`）；`dialog .actions button:disabled, .bulkDock button:disabled`（`.45` 透明 + not-allowed）；`.ozEdCheck` `max-height` 200 → 260（编辑弹窗 10 项校验完整可见）。
+- 版本：`css/ozon.css` v20261224-19、`js/platforms/ozon/ui.js` v20261224-16、`js/platforms/ozon/products.js` v20261224-46。
+- 回归：改动 JS `node --check` 通过；`/tmp/oz-audit/probe.mjs` 无头 Chrome（CDP）55 项全部通过 —— 3 角色 × 全路由渲染 0 异常 0 坏值；三视图逐按钮点击 0 异常；改价预览 / 非法禁用 / 提交生效；改库存预览（合计 125 · 正常）/ 非法禁用；批量改价统一售价 1990 命中 1 跳过 2 且跳过原因正确、按比例模式文案切换、仅填划线价只改划线价；批量库存 FBS 命中 3 且切 FBO 后命中 0 全部跳过、非法数量禁用；采纳建议价与重新提交 / 提交审核确认弹窗（10 项清单）、归档 / 恢复确认；编辑保存空名称 + 非数字条码 → 两处标红 + 侧栏校验 4 项待完善、修正后保存生效；⋯ 被拒含 改价 / 重新提交审核；只读行内仅 查看详情、⋯ 与详情无写按钮、批量条 0 计数禁用；旧缓存补齐；1440 截图核对改价 / 改库存 / 批量改价 / 批量库存 / 批量采纳 / 重新提交 / 编辑错误态 / 归档。临时目录 `/tmp/oz-audit` 已清理。
+
+## 第 100 轮（2026-12-24 · Ozon 模板管理按钮操作与表单详细复核：分栏弹窗 · 实时校验 · 二次确认）
+
+- 问题：用户复核模板管理所有按钮与弹出表单后指出「很多都很粗做，且不满足按钮功能」——物流 / 定价编辑只有平铺 formGrid、无校验无实时试算、发货仓是普通下拉；更多里的停用 / 删除与批量停用 / 删除点击即执行无确认；创建商品无真实 offer_id 预览、无全选 / 清空、布局不在 ozEdDlg；存为模板只有名称输入框；尺码表类目下拉能选出非服装鞋靴类目、列数超限被静默截断、校验不含数值完整性；商品模板选过类目无法清空、侧栏校验不实时；试算表单只有一个成本输入。
+- 模板管理页（`templates.js`）：新增通用件 `ozTplDlg`（`ozEdDlg` 左右分栏 + 底部 tip / 主按钮）、`ozTplConfirm`、`ozTplCheckBox` / `ozTplCheckRefresh`（保存校验卡随输入实时刷新并更新「N 项待完善 / 全部通过」）、`ozTplWhPickHtml`（发货仓单选卡片）。批量条按钮改为 `ozTplBatchOffAsk / ozTplBatchDelAsk`。
+- 物流模板编辑器 `ozTplEditModal`：改 `ozEdDlg` 左右分栏。左栏模板信息（编号版本 / 被引用商品模板）+ 适用范围（类目 × 店铺）+ 保存校验 `#ozLogiChecks`；右栏 ① 重量（0–25kg）与包装尺寸，实时显示包装尺寸 / 体积重（长×宽×高 ÷ 6000）/ 计费重（实重与体积重取大，体积重更大时橙字）② 发货仓单选卡片（不绑仓 + 各仓类型 / 店铺 / 截单 / 城市）③ 说明。`ozTplFormRead` 改读单选 `ozTPlWhPick` 与 `ozTShops`，保存校验名称 / 类目 / 重量 / 尺寸 / 仓库存在性。
+- 定价模板编辑器 `ozTplEditModal`：同改 `ozEdDlg`。左栏模板信息 + 适用范围 + 公式摘要（实时）+ 保存校验 `#ozPrChecks`；右栏 ① 成本构成 ② 平台费率（实时费率合计 `#ozPrRateSum` / 分母剩余 `#ozPrDenom`，<5% 标红）③ 利润与取整（方式切换单位 `#ozPrValUnit` 在 % / ¥ 间联动）④ 实时试算 `ozTplPriceLiveHtml`（采购成本 ¥20 / ¥50 / ¥100 三行：售价 / 折人民币 / 预期净利 / 净利率 + 公式说明）⑤ 说明。`ozTplPriceLive` 统一处理 input 联动；`ui.js` 移除旧 `data-ozp` 分支（只改 banner 文本）。
+- 试算弹窗 `ozTplCalcModal`：增加 ¥20 / ¥50 / ¥100 / ¥200 快捷成本档（`ozCalcQuick`，只读可用，已入 `OZON_RO_ACTS`），点击填入 `#ozCalcCost` 并即时重算 `#ozCalcOut`。
+- 商品模板编辑器：新增「清空类目（改为不限类目）」`ozTfCatClear`（清类目同时清属性、失效尺码表引用）；类目切换时若已引用尺码表且类目不再匹配则清空该引用；`ozTplProdChecks` 增加「规格维度」完整性项；`ozTplProdLive` 让侧栏校验随输入 / 属性下拉实时刷新（文案「随表单实时更新」）；引用启用中定价模板时价格三字段置灰并明示「创建会被定价模板重算覆盖」。
+- 按模板创建商品 `ozTplCreateModal`：改 `ozEdDlg` 左右分栏。左栏模板摘要 + 目标店铺（多选，非适用店置灰禁选；全选 `ozTplCAll` / 清空 `ozTplCNone`）+ 货号前缀 + 实时校验 `#ozTplCChecks`（模板启用 / 目标店铺 / 前缀合法 / 货号可用 / 可生成草稿）；右栏 ① 各店生成预览 `#ozTplCPrev`（offer_id、SKU 数、售价 + 划线 / 最低、SKU 数、发货仓及是否改用默认仓、尺码表）② 跳过与提示 `#ozTplCNotes` ③ 将写入草稿的字段。新增 `ozTplPlan(t,si,prefix)` 统一口径，预览与实际创建 `ozTplCreateDo` 共用（offer_id 避让 `ozTplNextOffer`、定价公式、仓库归属、尺码表归属），并修复模板全无采购成本且无预设价时变体售价可能为 `-Infinity` 的边界。
+- 存为模板 `ozDSaveTplModal`：改 `ozEdDlg` 左右分栏。左栏模板名称（实时校验）+ 状态 + 来源草稿元信息 + 适用范围 + 校验 `#ozDSChecks`；右栏 ① 待保存内容表（名称品牌 / 类目属性 / 规格 SKU 与采购成本为 0 提示 / 主图详情 / 价格 / 物流库存 / 尺码表 / 说明）② 模板化规则（适用店铺 = 全部、预设货号不带入、引用不自动挂载、不回写草稿）。`ozDSaveTplDo` 支持所选状态、沿用草稿 `sizeChartTplId`。
+- 尺码表编辑器：适用类目下拉仅列 `OZ_SIZECHART_CATS`（服装 / T恤、鞋靴 / 运动鞋）+ 不限类目（历史其他类目保留显示并标注）；维度列为空或 >8 时恢复原输入并提示（不再静默截断）；`ozScChecks` 6 项（名称 / 适用类目 / 列数 / 行数 / 尺码值完整 / 维度数值完整）实时刷新；`ozScSave` 增加逐行尺码值与各列数值完整性校验并指出具体行与列；行增删 / 说明区补计数提示。
+- 更多操作与二次确认：`ozTplMoreModal` 文案写明影响；停用 / 启用 `ozTplToggleAsk`、删除 `ozTplDelAsk`、批量停用 `ozTplBatchOffAsk`、批量删除 `ozTplBatchDelAsk` 均弹 `ozTplConfirm`（列出影响范围：引用方商品模板会跳过对应区块、已创建草稿保留、删除不可恢复；批量删除列出将删 / 因引用跳过并保留勾选），确认后才执行 `ozTplToggle / ozTplDel / ozTplBatchOff / ozTplBatchDel`；复制 / 批量复制即时执行并提示新编号。
+- 样式：`css/ozon.css` 追加 `.ozWhList / .ozWhPick`（发货仓与店铺选择卡、`:has(input:checked)` 高亮）、`.ozTplMini`（预览小表）、`.ozPrBad`、`.ozTplNotes`、`.ozTplQuick`（快捷成本档）。
+- 权限：`OZON_RO_ACTS` 增加 `ozCalcQuick`；其余新动作（`ozTplCAll / ozTplCNone / ozTfCatClear / ozTplToggleAsk / ozTplDelAsk / ozTplBatchOffAsk / ozTplBatchDelAsk`）均在写操作拦截范围内，只读仍只能查看、展开类目、试算。
+- 文档：`ozon/api-docs.js` 模板条目同步第 100 轮分栏 / 实时校验 / 二次确认口径；README §2.1 29b、§3.1d 新增「按钮与表单复核（第 100 轮）」与权限段；AGENTS 目录表 templates.js 行同步。
+- 版本：`css/ozon.css` v20261224-18、`js/platforms/ozon/ui.js` v20261224-15、`templates.js` v20261224-10、`api-docs.js` v20261224-13。
+- 回归：改动 JS `node --check` 通过；`/tmp/tengo-tpl` 副本无头 Chrome（CDP）：① 模板专项 44 项全过（物流分栏 / 体积重计费重实时、定价分栏 / 费率异常与单位联动、试算快捷档、尺码表类目限定 / 列超限恢复 / 缺值保存拦截、商品模板实时校验 / 清空类目、创建预览按店 offer_id / 前缀实时 / 全选清空 / 生成 4 份草稿（9 SKU · TP-401 · ₽580）、停用启用与删除 / 批量停用删除二次确认、存为模板分栏与实时校验、只读可用试算快捷档）；② u1 / u2 / u3 × 151 路由 453 次渲染 0 异常 0 坏值；③ 管理员 Ozon 23 页（模板管理四页签）共 609 次按钮点击 0 异常 0 失败；④ 旧缓存（删 tier / sizeChartTplId / 尺码表种子）重载自动补齐 22 个模板、尺码表 4、TP-109 tier 2；⑤ 只读点新建被拦截。临时目录 `/tmp/tengo-tpl` 与探针已清理。
+
+## 第 101 轮（2026-12-24 · Ozon 采集箱按钮操作与表单复核：新建 / 复制 / 删除 / 批量改价 / 批量改库存 / 批量发布弹窗重做）
+
+- 问题（逐按钮复核）：① 新建草稿只弹 3 个店铺按钮，无名称 / 货号 / 类目，创建出空草稿（取消编辑后留下「未命名商品」）；② 复制为新草稿直接复制且 offer_id 清空，新草稿只能停在「编辑中」；③ 删除草稿、批量删除、批量发布用浏览器 `confirm()` 或直接提交，看不到影响清单；④ 批量改价 / 批量改库存只有 1 个旧式 `formGrid` 字段（无已选数量、可改 / 跳过说明、逐份预览、字段级报错，改库存输小数时只是 notify）；⑤ `⋯` 是旧的 `owMenuList` 纯文字列表，草稿详情只读无下一步动作；⑥ 编辑弹窗点「存为模板」直接替换弹窗，取消 / 创建后未保存的表单、图片、SKU 全部丢失；⑦ 再发布弹窗里 offer_id 不可用的店铺仍可勾选。
+- 改动（`products.js` / `ui.js` / `templates.js` / `css/ozon.css`）：
+  - 统一弹窗表单件：`ozDraftHero()` 摘要条（缩略图 / 名称 / 草稿号与货号 / 店铺 / 状态）+ `ozDlgMeta` 指标 + `ozFormGrid` + `ozFldErr` 字段级校验 + `ozDlgPicks` 影响清单（`.chg` 变更 / `.skip` 跳过）+ `ozDlgNote` 口径说明；`ozDraftPublishModal`、`ozDraftDetailModal` 顶部补摘要条。
+  - 新建草稿 `ozDraftNewModal / ozDNewDo` + `ozDraftNewLive`：目标店铺 select（含 Client-Id / 模式）、商品名称、卖家货号 offer_id、Ozon 类目（选填）四字段；名称必填、offer_id 格式 `^[A-Za-z0-9_.-]{1,50}$` 与店内唯一实时校验、确认按钮禁用态；创建后写 `cat / brand（Нет бренда）/ attrs.名称` 并进编辑弹窗；取消不产生草稿。
+  - 复制为新草稿 `ozDraftCopyModal / ozDraftCopyDo` + `ozDraftCopyLive`：新名称 + 新 offer_id 表单（默认 `ozOfferNext` 顺延如 `MT-LOFT-2`，实时格式 / 同店唯一校验）；复制类目属性 / 规格 / 主图 / 价格 / 库存 / 详情，变体货号按原货号顺延并避开新主货号（实测 OD-LOFT → MT-LOFT-2 + MT-LOFT-WH/BK/BL/GN-2）；清空 `taskId / pubState / failReason / productOfferId`，创建后直接进编辑弹窗（新草稿预检通过即「待发布」）。
+  - 删除草稿 `ozDraftDeleteModal / ozDDeleteDo`、批量删除 `ozDraftBpDeleteModal / ozDBatchDelDo`：去掉 `confirm()`，确认弹窗列 offer_id / 发布任务 / 流转条数 / 删除与跳过（锁定态）清单。
+  - 批量改价 `ozDraftBpPriceModal` + `ozDraftBpPricePlan / Preview`（预览与提交同源）：按比例 / 统一固定售价，逐份 `₽2,290 → ₽2,060` 或跳过原因（锁定 / 未定价 / 低于最低价）；非法输入字段级报错并禁用确认；提交后低于最低价的保留勾选，锁定 / 未定价移出勾选。
+  - 批量改库存 `ozDraftBpStockModal` + `ozDraftBpStockPlan / Preview`：逐份显示 `仓库（FBS/rFBS/FBO/FBP）· 现库存 → 新数量`；只改有效 FBS / rFBS 且未锁定草稿，FBO / FBP 只读跳过并保留勾选；数量非负整数校验；提交同步写 `stock` 与全部变体。
+  - 批量发布 `ozDraftBpPubModal / ozDBatchPubDo`：先确认再提交，列出将提交的待发布草稿与跳过清单及原因；编辑中 / 发布失败 / 发布中 / 部分成功 / 已发布逐类给引导（`ozDraftSkipWhy`）。
+  - 更多操作 `ozDraftMoreModal` 改 `ozMoreMenu`（查看 / 流转 / 危险操作三组，`ozMoreIt` 单行图标 + 标题 + 说明，删除 `ozMoreIt--danger`；补回草稿详情 `data-kind="draft"`）；草稿详情底部按状态给下一步按钮（去完善 / 发布 / 查询结果 / SKU 结果 / 重新发布 / 再发布）+ 商品卡；编辑弹窗「预览渲染效果」开关切换文案「收起预览」；类目切换后 notify 提示属性已按新类目重载。
+  - 再发布 `ozDRepublishModal`：不可分配 offer_id 的店铺复选框 `disabled`，`.ozRepubRow:has(input:disabled)` 置灰不可勾。
+  - 存为模板 `ozDSaveTplOpen / ozDSaveTplBack`（`templates.js`）：进入前把编辑弹窗未保存输入快照到 `ozEditSnap / ozEditSkus / ozEditTiers`；`ozTplDlg` 支持 `cancelLabel / cancelAct / cancelKey`，模板弹窗按钮改「返回编辑 / 创建模板」，两者都回到编辑弹窗且未保存的名称 / 详情保留（实测改名 + 详情在返回与创建后均保留）。
+- 版本：`css/ozon.css` v20261224-19、`js/platforms/ozon/ui.js` v20261224-16、`js/platforms/ozon/products.js` v20261224-46、`js/platforms/ozon/templates.js` v20261224-11（与并行轮次共用同一文件，按当前号递增）。
+- 回归（`/tmp/tengo-audit` 副本无头 Chrome）：改动 JS `node --check` 通过；3 角色 × 151 路由 453 次渲染 0 异常 0 坏值；采集箱 7 个页签 × 每页前 2 行行内按钮 38 次点击全部正常弹窗 / 0 异常（发布中「查询结果」为即时动作、按钮随后消失属预期）；表单专项：新建（空值 / 重号报错与确认禁用 → 创建 OD-1076 并进编辑）、复制（空值 / 占用报错、默认顺延、多规格变体货号重排）、删除 / 批量删除弹窗与确认、批量改价（-10% 预览 `₽2,290 → ₽2,060`、固定价非法值报错、低于最低价保留勾选）、批量改库存（小数报错、FBO 跳过并保留勾选、FBS 主商品 + 4 变体同写 33）、批量发布（1 份待发布 + 2 跳过 → PB-7189 发布中）、再发布（不可用店铺置灰；勾 2 店 → OD-1076 / OD-1077 均待发布）；编辑弹窗预览切换、存为模板返回 / 创建不丢未保存修改；只读拦「再发布 / 新建 / 发布」，可开「更多操作 → 草稿详情 / 查看货源」，运营可再发布与新建，全部通过；错误 `confirm()` 已归零。
+
+## 第 102 轮（2026-12-24 · Shopee 采集箱 / 在线商品逐按钮复核：修复校验项带清单 · 操作确认补齐 · 批量空态 · 采集箱列布局）
+
+- 复核范围：采集箱（商品视图 / 店铺视图 / ⋯ 菜单）与在线商品（店铺商品 / 全球商品 / ⋯ 菜单）全部行内按钮 + 批量条 + 新建商品弹窗，逐个点开核对弹窗是否满足按钮语义（Ozon 商品管理同期已由第 100 / 101 轮完成复核，本轮抽检 采集箱 6 个状态页签 / 在线商品 3 视图 / 模板管理 4 页签 / 发布记录，行内与 ⋯ 弹窗全部正常打开、内容完整，无改动）。
+- 修复校验项（`draftFix` / `draftFixList`）：原来「修复校验项」「去完善资料」直接打开完整 5 步编辑表单，但 `openDraftForm()` 未传 errors，顶部「请先修正以下问题」永远不显示、也不定位。现在打开即在顶部列出预检不通过的每一项（可点击，`formStep` 跳到对应步骤），并自动切到第一个出错步骤的「!」与滚动位置；表单内清单改回可点击的 `.formErrLink`（style.css）。
+- 主按钮文案收短并改名：采集箱 `在线商品管理` → `管理商品`（⋯ 菜单里叫「管理在线商品」）；`修复校验项` → `去修复`；`创建并发布` → `创建发布`；`查看店铺商品` → `查看商品`。
+- 操作确认补齐：`targetRemove` → 先弹确认（说明只移除未提交任务的目标；已提交任务的任务店铺改为「无法移除目标店铺」提示），确认后 `targetRemoveDo` 才保存并关闭弹窗；`draftCopy` 复制后关闭菜单弹窗；在线商品 `siToggle`（上架 / 下架）→ 先确认（`product.unlist_item` 的 unlist 值与影响说明）再 `siToggleDo` 执行。
+- 普通商品草稿「发布」弹窗重做：补 待发布摘要（图片 / 类目 / 必填属性 / 重量与发货天数）+ SKU 价格换算表（草稿 CNY、站点币种换算价、price_limit 校验、库存）+ 提示项与提交按钮「创建发布任务并上架到 XX」。
+- 本地创建商品补「改库存」：在线商品行与 ⋯ 菜单新增 `siStock`（`siStockModal` / `siStockSave`）：按 SKU × 绑定仓（CNZ / 本地仓）填库存，`product.update_stock` 口径，校验非负整数，改完写操作记录并刷新；全球来源商品走原来的共享仓 `globalStock`。
+- 批量弹窗空态 / 确认：采集箱批量改价在选中项全部已上线时改为纯提示（不再渲染无效下拉 / 输入框）；批量转交、单人转交负责人改为「下拉选负责人 + 确认转交」两步，未选时红字提示。
+- 采集箱列布局：商品视图新增独立「更新时间」列（`relTime`，≤1380px 隐藏），操作列定宽 168px；两个视图改 `table-layout:fixed` 固定列宽，只读角色无勾选框时用 `.pickPh` 占位保持表头与数据列对齐；重写 ≤1380px / ≤1100px 的隐藏列规则（原第 3 / 6 / 7 列规则把 1280 宽下的「商品」「状态/失败原因」误藏）。
+- 版本：`css/style.css` v20261224-3、`js/platforms/shopee/business.js` v20261224-3。
+- 回归：`node --check js/platforms/shopee/business.js` 通过；/tmp 副本无头 Chrome — u1 / u2 / u3 × 151 路由 453 次渲染 0 异常 0 坏值；采集箱 + 在线商品 12 类行内按钮逐个点击 0 异常；去修复 → 顶部 8 条清单、自动落到 secAttr，点清单项 `.dfStep.on` 切到 secBasic；店铺视图 1920 / 1440 / 1366 / 1280 / 1180 宽 商品与状态列可见、操作列 170px 不截断（剩余横向 4–7px 滚动）、商品视图 5 档宽度 0 溢出；普通草稿发布弹窗表格 2 行 0 坏值；本地商品改库存 +7 → toast 成功、页面无 NaN；下架先确认再生效；批量改价全已上线时弹窗 0 个输入控件；批量转交未选负责人被拦、选中后成功转交；只读角色采集箱 8 列表头与行对齐 0 坏值。
+
+## 第 103 轮（2026-12-24 · Shopee 采集箱「目标店铺与状态」列排错：去掉无意义“认领分配”文案 · 压缩行高 · 窄屏保留更新时间）
+
+- 问题：商品视图「目标店铺与状态」里每个目标店都渲染成「店铺徽标+店名 / 状态标签 / 认领分配」三行，多目标草稿整行高 200px 以上；其中「认领分配」只是 `<small class="muted">` 纯文字残留（没有任何可点动作，也不是状态），像链接却是死文案；同时每个目标店重复打「编辑中」「成功」标签，与行级「状态」列重复；≤1380px 时「更新时间」列被整列隐藏，又回到了没有更新时间的问题。
+- 修复：
+  - `draftTargetCell()` 改为每家店紧凑一行（`.tgt` flex 横向：徽标 + 店名），只有目标状态与行级状态不同时才补状态标签（失败 / 待核实 / 部分失败行里的成功店），「已发布」行不再重复「成功」；超价格区间、失败原因按需另起一行提示；删除「认领分配」残留文案；标准商品草稿同样按 `st!==rs` 判断。
+  - 列宽：商品视图「目标店铺与状态」140 → 164px（≤1100px 为 138px），「木棉优选·菲律宾店」等长店名不再折行；≤1380px 仅隐藏「认领人 / 负责人」一列，**保留「更新时间」**；≤1100px 才隐藏「更新时间」并把 SKU 列收到 150px（不再在 1100 宽下隐藏目标店铺列）。
+  - 版本：`css/style.css` v20261224-4、`js/platforms/shopee/business.js` v20261224-4。
+- 回归（/tmp 副本无头 Chrome）：u1 / u2 / u3 × 151 路由 453 次渲染 0 异常 0 坏值；采集箱商品视图 1500 / 1366 / 1280 / 1100 四档宽度 0 横向溢出，「更新时间」在 ≥1100 宽均可见；1366 宽首行行高 154 → 108px（两目标店草稿）；「全部 / 部分失败 / 发布失败 / 待发布 / 编辑中」页签目标列内容正确（部分失败行仍显示 成功 + 待核实 及失败原因，发布失败行显示 失败 及原因）；页面无「认领分配」死文案；商品视图 8 个行内按钮点击 0 异常；店铺视图渲染正常。
+
+## 第 104 轮（2026-12-24 · Shopee 采集箱各状态页签排版收口 + 演示数据补充至 34 条草稿）
+
+- 排版问题（部分失败 / 发布失败 / 编辑中 / 待发布各页签都能看到）：
+  - 失败原因整段塞进 164px 的「目标店铺与状态」列，被折成 4–5 行，整行高达 216–225px；改为单行省略（`title` 悬停看全文，点击仍进任务详情），行高回落到 129–151px。
+  - 「认领人 / 负责人」列 100px 放不下「认领 12-16 09:30」，文字被右侧店铺徽标盖住；列宽 100 → 124px，日期只显示到天（`认领 12-16`）。
+  - 目标店行内的店铺徽标 29px 过大导致「店名 + 状态标签」换行成两行；`draftList .tgt` 内徽标收到 22px、字号 12px，`暮光生活馆 成功` 这类组合可在一行内放下。
+  - 普通商品草稿目标列里重复的「普通商品（add_item）」小字删除（商品列已写「普通商品草稿」）。
+- 演示数据（`data.js`，均带 id 自动合并进旧缓存）：
+  - 新增草稿 16 条 `D1019–D1034`：发布中 ×4（D1019–D1022）、发布失败 ×3 + 待核实 ×1（D1023–D1026）、部分失败 ×2（D1027 成功+失败、D1028 成功+待核实）、编辑中 ×3（D1029 缺品牌、D1030 缺主图、D1031 缺重量）、待发布 ×3（D1032–D1034）。
+  - 配套发布任务 14 条 `PT1024–PT1037`（发布中 / 失败 / 待核实 / 成功）；成功站点补在线商品 `8814001`（暮光生活馆 20000mAh 移动电源）、`8814002`（蓝鲸配件专营店 复古便携数码相机）。
+  - 采集箱页签分布：全部 34 · 编辑中 5 · 待发布 7 · 发布中 4 · 部分失败 4 · 发布失败 5 · 已发布 9；店铺商品 59 条（在售 58 / 下架 1）；发布任务 36 条。`AGENTS.md` 快照与 `README.md` 种子说明同步更新。
+- 版本：`js/platforms/shopee/data.js` v20261224-4、`js/platforms/shopee/business.js` v20261224-5、`css/style.css` v20261224-5。
+- 回归：`node --check` 通过；u1 / u2 / u3 × 151 路由 453 次渲染 0 异常 0 坏值；采集箱 7 个页签 × 2 个视图 28 次行内按钮点击 0 异常；模拟旧缓存（删掉新种子后重载）自动补齐 16 草稿 / 14 任务 / 2 商品；在线商品（59 条）与发布记录（36 条）页面渲染正常无坏值。
+
+## 第 105 轮（2026-12-24 · Ozon 我的促销全量优化：按 Ozon 卖家促销口径补齐校验 / 二次确认 / 交互细节）
+
+- 口径修正（Ozon 卖家促销创建后不可换类型、最长 6 个月、同批商品重叠清单平台拦截）：
+  - 编辑态机制卡锁定（`disabled` + `ozMkLockTip`），新建仍可切换；向导标题带促销编号（`编辑促销 · SP-5017 · …`），编辑态底部文案改「保存后约 12 小时…」。
+  - 促销时长上限由 620 天改为 `OZ_PROMO_MAX_DAYS = 180`，与「最长 6 个月（约 180 天）」文案一致。
+  - 新增 `ozPwOverlap()`：同店、商品清单集合完全相同、日期重叠（排除已结束 / 已归档）时保存拦截并报出冲突促销名称与编号。
+  - 第 3 步低于最低价的已选商品自动取消勾选并置灰不可选；保存前 `ozPwLowList()` 再兜底校验一次；受众选「人群分群 / 顾客名单」时说明必填（`ozPwErr` 改为返回 `{field,msg}`）。
+  - 跨年日期修正：`ozPwDateVal()` 结束月日早于开始时取次年（SP-5017 显示 2026/12/20 ~ 2027/01/20，不再出现结束早于开始）；列表 / 详情 / 促销码列表跨年日期加「次年」徽标（`ozRangeTxt` + `.ozNextYr`）。
+- 按钮与操作：
+  - `ozPromoEndAsk` / `ozPromoArchiveAsk`：结束促销、归档促销、删除促销均先弹二次确认并说明影响（不可延长或重启、归档不可恢复、删除不可恢复），确认按钮用 `dangerBtn`；「⋯」更多操作中结束 / 删除同用红色样式，归档按钮去掉错误的 `aria-label="停用归档"`；促销码「⋯」补齐结束 / 归档 / 删除。
+  - 详情弹窗：促销码表加复制按钮，底部新增「更多操作」，结束 / 归档等收敛到更多弹窗；促销码页已结束 / 已归档行隐藏「改码」，状态胶囊补齐待开始 / 已归档。
+  - 只读角色可复制促销码：`ozCopy` 并入 `OZON_RO_ACTS`。
+  - 列表新增「全部机制」下拉筛选（`state.ozPromoMech`，路由切换重置），搜索覆盖店铺与机制；副标题补齐已结束 / 已归档计数。
+- 向导交互：
+  - 步骤条改为按钮：已完成步骤（`ozPwGo`）可点击回跳，当前与未到步骤禁用；校验失败同时显示顶部 `.ozFormErr` 横幅 + 字段级 `.ozPwErr` 内联报错并自动聚焦字段（避开队列中原有默认隐藏的 `.ozFldErr`）。
+  - 数字 / 日期 / 下拉字段收窄（`.ozModalRow.narrow`），折扣机制加 5/10/15/20/30/50% 快捷档（`ozPwDiscQ`）。
+  - 城市 / 仓库输入加 datalist 候选，只接受 `OZ_CITIES` / 本店仓库，已添加或不在候选内会提示；城市候选扩到 12 个。
+  - 第 3 步：新增「清空已选」（`ozPwClear`）、「全选可选 / 取消全选」文案随勾选切换、筛选计数按当前可见可选计算、底部提交摘要（店铺 / 机制 / 优惠 / 时间 / 促销码张数 / 已选数 / 促销价区间，`ozPwPickSync` 实时更新）。
+  - 关闭保护：X / 取消 / Esc 走 `ozPwCloseAsk`（先 `ozPwRead` 同步输入再比对初始快照），有改动时弹「关闭促销向导」确认（继续编辑 / 确认关闭），未改动直接关闭。
+- 清单与改码弹窗：
+  - 管理商品清单：底部实时显示「待保存：新增 N · 移除 M」（`ozPiOrig`），未改动或未选时禁用保存，至少保留 1 个提示；低于最低价项不可选且自动取消勾选。
+  - 改码弹窗：`ozCdLive` 边输边校验格式 / 重复 / 张数并显示「解析到 N 张：…」，有错时禁用保存；补充「激活次数 / 买家端展示对全部码统一生效」说明。
+- 版本：`js/platforms/ozon/marketing.js` v20261224-5、`js/platforms/ozon/ui.js` v20261224-17、`js/platforms/ozon/api-docs.js` v20261224-14、`css/ozon.css` v20261224-20。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 通过；u1 / u2 / u3 × 151 路由 453 次渲染 0 异常 0 坏值；只读角色新建 / 编辑被拦、复制促销码可用、运营可新建；向导空名 / 空受众 / 非法城市 / 重叠清单 / 折扣拉升后被拦、可全选 / 清空、摘要与分项报价一致、关闭确认可继续编辑再关闭；新建成功落库 SP-5027；SP-5017 编辑日期 2026-12-20 ~ 2027-01-20 且机制锁定；结束 / 归档二次确认后状态落库；促销码页已结束行无「改码」、6 个状态胶囊齐全；改码弹窗非法码禁用保存、合法码解析预览；清单弹窗未改动禁用、勾选后「待保存：新增 1 · 移除 0」并启用保存。
+
+## 第 106 轮（2026-12-24 · Ozon 广告投放按 Ozon 口径补齐：商品互斥 / 创建顺序 / 单日 25% 上限 / 出价策略说明 / 诊断阈值）
+
+对照 Ozon Performance 与卖家后台口径复核后（Shopee 广告投放按 Shopee `v2.ads.*` 口径核对无改动），只改 Ozon 广告投放：
+
+- 商品互斥：新增 `ozAdBusy(shop, offerId, excludeId)`——同一商品同一时间只能参加一个未结束（状态 ≠ 已结束）的 CPC 活动；CPO 商品清单独立不互斥。新建 / 调整弹窗里已在其它活动的商品置灰不可选并标注「已在 PC-xxxx」（`.ozAdGoods label.ozAdOff`），`ozAdSave` 再兜底校验；编辑时排除当前活动自身。
+- 创建顺序：`ozCampaignSeed` 补 `created`（PC-8801 11-06 / 8802 11-08 / 8803 11-04 / 8804 10-20 / 8811 11-07 / 8812 11-10 / 8813 11-03），旧缓存 `ozAdNormalize` 按种子回填（无种子的取 `started` 或基准日）；`ozAdList` 的 `new` 排序由恒返 0 改为按创建日倒序，新建活动写 `created:'2026-12-16'` 排最前；CSV 导出沿用同一排序。
+- 单日上限：新增 `ozAdDayCap(c)=周预算×25%`，新建 / 编辑弹窗的选品摘要实时显示「单日最多约 ₽X」，详情弹窗「计费与投放」补「单日最多约 ₽X（周预算 25%）」，弹窗提示文案同步。
+- 出价策略标注：新建 / 调整弹窗与接口文档写明仅模拟「平均点击成本」一种（Ozon 另有自动策略 / 顶部展示 / 目标 ДРР，未纳入演示）。
+- 诊断阈值：ДРР「费用占比高」阈值 15% → 30%（原阈值下 4 个运行中活动全部命中），页面提示写明阈值按当前所选周期（近 7 / 14 天）计算；「需关注」由 4 个降为 2 个（PC-8811、PC-8813）。
+- 文档：`js/platforms/ozon/api-docs.js` 广告投放条目、README「Ozon 广告投放」同步。
+- 版本：`js/platforms/ozon/ads.js` v20261224-4、`js/platforms/ozon/data.js` v20261224-12、`js/platforms/ozon/api-docs.js` v20261224-15、`css/ozon.css` v20261224-21。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 通过；u1 / u2 / u3 × 151 路由 453 次渲染 0 异常 0 坏值；创建顺序 = 8812 / 8802 / 8811 / 8801 / 8803 / 8813 / 8804；「需关注」2 个；`ozAdBusy` 跨活动拦截、自身排除、CPO 不互斥；新建弹窗忙商品置灰且点击无效、绕过 disabled 提交被拦；调整弹窗自身商品可选、PC-8803 占用商品置灰；日上限 ₽3,150 显示正确；合法新建 PC-8814 并排最前、周期剩余 = 预算；看板广告花费 = 模块 14 天合计（₽49,141）；清掉 `created` 重载自动回填；只读隐藏写操作、运营可新建；广告页 33 个按钮点击 0 异常。
+
+## 第 106 轮（2026-12-24 · Ozon 营销活动：平台活动补「促销码」机制、促销码页聚合两类来源、三页 UI 对齐 Shopee 营销页）
+
+- 平台活动补 Ozon 官方「促销码」机制（来自 Ozon 的促销活动）：
+  - `data.js` 新增 `ozPlatformPromoCode()` 追加 `ACT-6921`「Ozon 冬季促销码 · 满 2,000 ₽ 减 15%」：`mech:'促销码'`、`discount:.15`、`pcode{code:'OZONWINTER', discount:.15, threshold:2000, once:true, hidden:false, used:428, limit:1000}`、6 个已报名商品（BL-TWS-A1 / BL-KBD-M3 / MT-HOM-A1 / MT-HOM-A6 / BL-LED-D1 / BL-SNH-S1，活动价同源计算且 ≥ 最低价）；`ozLoad()` 按 id 合并种子，旧缓存自动补齐。
+  - 平台活动列表 / 详情 / 报名 / 更多弹窗按机制区分：促销码活动卡展示 `ozMkTicket` 平台码票面（面额、门槛、限用次数、展示设置、已核销 / 上限、复制），按钮为「报名商品」，不提供自动加入；详情弹窗增「活动机制」「促销码（平台发放）」行；报名弹窗标题「参加促销码活动」并说明码由 Ozon 发放、卖家不能改码；更多弹窗不再出现自动加入，改为报名商品 / 查看活动详情 / 复制平台促销码。
+- 促销码页聚合两类来源（`ozCodeRows` 重写）：
+  - 来源 = 卖家在「我的促销 · 促销码」机制自建的码（`ozDb.promos` 中 `mech='促销码'` 的 `codes[]`，按店铺范围）+ Ozon 平台活动「促销码」机制发放的码（`ozDb.actions` 中 `mech='促销码'` 的 `pcode`，固定排在最前）。
+  - 表格新增「来源」列（卖家促销码 + 店铺 / 平台活动码 + Ozon 平台发放），工具栏新增「来源」下拉（`state.ozCpSrc`：全部 / 卖家促销码 / 平台活动码）；平台活动码行只给「查看活动 / ⋯」（活动详情、复制、报名商品），不显示改码；旧「店铺」列并入来源与所属促销。
+- 促销管理 UI 对齐 Shopee 营销页（`css/ozon.css` 第 106 轮样式块）：
+  - 公共组件：`ozMkInfo` 接口信息条（API tag + 说明 + 可展开「接口与口径」）、`ozMkStats` 可点击状态统计卡（再点取消）、`ozMkTime` 时间进度条（剩余 / 已过天数 + 进度）、`ozMkEmpty` 空状态、`ozMkSel` 带标签下拉、`ozMkClearBtn` 清空筛选。
+  - 平台活动 · 活动 tab：状态 chips 表 → 4 张统计卡（全部 / 进行中 / 即将开始 / 已结束）+ 机制 / 排序 / 清空 / 搜索工具栏 + 双列活动卡 `ozMkCamp`（机制标签、折扣、时间、价格指数、加入方式、进度条、活动说明、已加入 / 自动加入数、报名 / 详情 / ⋯）；`ozActionPage` 统一输出标题 + 5 个页内 tab + 各 tab 内容。
+  - 我的促销：表格 → Shopee 店铺营销同款卡片列表 `ozMkPCard`（状态色条与徽标、名称 / ID / 机制 / 店铺、编辑 / 详情 / ⋯、时间进度条、优惠 / 受众 / 地理、商品 chips +N、促销码 chips 可复制、商品数 / 促销码数 / 成交 / 订单 / 买家 / 创建日），5 张状态统计卡 + 机制 / 排序 / 清空 / 搜索工具栏。
+  - 促销码页：5 张状态统计卡 + 来源 / 清空 / 搜索工具栏 + 8 列表格（促销码可复制、使用情况压缩为一行）；平台活动码固定第一行。
+- 动作：`ozMkClear`（按当前页清空 `ozQ` 与筛选项）、`ozMkMore` 新增 `pcode:` 类型；`OZ_MK_FILTERS` 增 `ozStMech`、`ozCpSrc`；`ui.js` 路由重置同步清空 `ozCpSrc`、`ozStMech`。
+- 版本：`js/platforms/ozon/marketing.js` v20261224-6、`js/platforms/ozon/data.js` v20261224-13、`js/platforms/ozon/ui.js` v20261224-18、`js/platforms/ozon/api-docs.js` v20261224-16、`css/ozon.css` v20261224-22。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 通过；u1 / u2 / u3 × 151 路由 453 次 0 异常 0 坏值；平台活动机制筛选「促销码」1 张卡（ACT-6921）、详情含平台促销码行、更多无自动加入、统计卡筛选 / 清空生效、报名弹窗可勾选 21 个候选并成功加入 1 个；我的促销 10 卡、已结束统计卡筛出 4 张且全为 off 样式、清空还原、排序切换、编辑打开向导、更多弹窗正常；促销码页 11 张（平台码 1 张排首行、无改码），来源筛选「平台活动码」1 行，查看活动 / 更多 / 复制可用，清空还原；截图核验三页卡片与表格版式无折行溢出。
+
+## 第 107 轮（2026-12-24 · 采集箱与平台活动行版式收口 + 演示数据扩充 + Ozon 批量策略按活动逻辑重做）
+
+- 列表行版式统一（Ozon / Shopee 采集箱各状态页签、Ozon 平台活动 5 个页签）：
+  - `css/ozon.css` 新增 `.ozTidy`（行高 72–84px、每格 ≤ 2 行、单行省略 `.ozNS`、操作列按钮三段定宽）/ `.ozTagRow` / `.ozStSeg` / `.ozStTgtName`；`css/style.css` 新增 `.draftList.spTidy` 与 goodsView / shopView 列宽；`ozon/products.js`、`shopee/business.js` 采集箱行按同一规范重排（状态 + 预检错误一行、目标店铺一行省略、SKU / 价格 / 库存一行），去掉无意义留白与多行折行。
+  - `ozon/marketing.js` 平台活动（活动 / 已加入商品 / 自动加入 / 折扣申请 / 批量策略）5 个页签统一 tidy 行与统计卡 / 工具栏骨架。
+- Ozon 批量策略重做（对齐活动逻辑，Tengo 自研编排层，非 Ozon 原生 API）：
+  - 策略绑定 `activityId` / `promoId`，目标已结束自动「已完成」；试算顺序：已上架 → 已在目标清单 → 库存区间 → 活动价 ≥ 促销限制（清仓活动 `clear:true` 例外）→ 同期重叠 warn。
+  - 操作按钮：运行一轮（`ozStRunAsk` 确认弹窗列出将提交 / 跳过 SKU 与写入接口 `/v1/actions/products/activate` | `/v1/seller-actions/products/add` → `ozStRunDo` 写入 members / items 并记一轮 `{at,target,scanned,submitted,skipped,reasons[]}`）、暂停 / 恢复（`ozStTglAsk` / `ozStTglDo`，已完成策略禁用）、编辑（`ozStEdit`）、复制（`ozStCopy`，新编号）、删除（`ozStDelAsk` / `ozStDelDo`，提示已加入商品不退回）、⋯ 更多菜单 `st:` 分支。
+  - 新建 / 编辑弹窗 `ozStEditModal`：`ozTplDlg` 左右分栏（左 策略信息 / 状态 / 校验清单 / 说明；右 基本信息 · 报名目标分段 · 折扣与库存区间 · 指定 SKU 勾选 + 搜索 + 实时试算），`ozStReadForm` / `ozStSync` / `ozStFormErr` 实时校验并禁用保存，保存前二次校验并聚焦出错字段。
+- 演示数据扩充（`ozon/data.js` 新增 `ozExpandDemo()`；`shopee/data.js` 新增 `seedDraftExtras` / `seedPublishTasksExtra` / `seedShopItemsExtra`，旧缓存按 id 补齐）：
+  - Ozon 采集箱 77 → 124（编辑中 24 / 待发布 24 / 发布中 18 / 部分成功 18 / 发布失败 24 / 已发布 16）；发布任务 65 → 94（处理中 12 / 成功 31 / 部分成功 18 / 失败 27 / 待核实 6）；商品卡 49 → 61（已上架 27 / 审核中 29 / 被拒 3 / 草稿 1 / 归档 1）。
+  - Ozon 平台活动 5 → 21（`ACT-6906~6920` 常规活动 + `ACT-6921` 平台促销码；进行中 9 / 即将开始 5 / 已结束 7；已加入 17 → 76、自动加入 7 → 30）；我的促销 18 → 30（含 10 张促销码）；折扣申请 6 → 16（待处理 7 / 已同意 3 / 已拒绝 3 / 已过期 3）；批量策略 6 → 12（运行中 7 / 已暂停 3 / 已完成 2）；`seq = {task:7240,supply:3020,promo:5045,review:3010,draft:1135,plog:7010,dt:8025,strategy:4030,adst:9005,wh:20}`。
+  - Shopee 采集箱 34 → 60（`D1035~D1060`：编辑中 11 / 待发布 13 / 发布中 8 / 部分失败 8 / 发布失败 9 / 已发布 11）；发布任务 36 → 60（`PT1038~PT1061`）；店铺商品 59 → 66（新增 `8815001~8815007`）。
+- 版本：`css/style.css` v20261224-6、`css/ozon.css` v20261224-23、`js/platforms/shopee/data.js` v20261224-5、`js/platforms/shopee/business.js` v20261224-6、`js/platforms/ozon/data.js` v20261224-14、`js/platforms/ozon/products.js` v20261224-47、`js/platforms/ozon/marketing.js` v20261224-7。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 全部改动 JS 通过；u1 / u2 / u3 × 151 路由渲染 0 异常、`#page` 无 NaN / undefined / Infinity；管理员逐页按钮点击 558 次 0 异常；批量策略端到端：新建弹窗分栏 + 25 个候选 SKU、填表保存落库 `MS-4031`（不撞号）、编辑回填并改折扣生效、运行确认 → 轮次 +1、暂停 → 已暂停、恢复 → 运行中、复制 +1、删除确认 → 减 1、已完成策略开关禁用；角色：u2 可新建 / 编辑，u3 只读被拦截。
+
+## 第 108 轮（2026-12-24 · Ozon 广告投放：新建 CPC / 策略弹窗排版与输入修复 + 演示数据扩充）
+
+按 Ozon Performance API 与卖家后台口径复核（Shopee 广告投放不动），只改 Ozon 广告投放：
+
+- 新建 / 调整 CPC 弹窗重排（`ozAdForm`）：表单改三列栅格（`.ozAdForm .ozModalRow`，广告账户 1 列 + 活动名称跨 2 列，展示位置 / 周预算 / 平均点击成本目标 3 等列，列边对齐）；选品区 `ozAdPick` 独立成块，标题与搜索框同行基线对齐（h4 去默认 margin、搜索框定宽 260），选品行定高 63px + `scroll-snap-type` 整行吸附（`max-height:252px` 正好 4 整行，不再半截裁行），列表行小字单行省略；底部说明由一整段改为分点列表 `.ozFormTip`；未选商品时的计数文案改为「尚未选择商品 · 单日最多约 ₽X」，选后显示「已选 n 件 · 最低周预算 · 单日最多约 · 还差」。
+- 新建 / 编辑广告策略弹窗修复（`ozAsForm` / `ozAsFields` / `ozAsPreview`）：三列栅格对齐（策略名称跨 2 列 + 最低累计花费 1 列；指标 / 比较 / 阈值 3 等列；动作 / 幅度 / 预览 3 等列）；比较下拉由 `< ≤ ≥ >` 改为中文语义「低于（<）/ 不高于（≤）/ 不低于（≥）/ 高于（>）」；切换指标自动重置阈值默认值与步长（ROAS 2.5 step 0.1 / ДРР 15 step 1 / 花费 1000 step 100）并显示 placeholder；动作选「暂停活动」时幅度禁用；第三列实时显示填写校验或命中试算（`ozAsDraft` → `ozAsCheck` → `ozAsEval`），保存与预览共用同一校验口径（`ozASNewDo` 复用 `ozAsCheck`）。
+- 演示数据扩充（`ozCampaignSeed` 7 → 17、`ozAdStrategySeed` 3 → 6，旧缓存经 `merge('campaigns')` / `merge('adStrategies')` 自动补齐）：
+  - 新增 CPC 10 条：shop0 `PC-8805`（搜索和推荐，ROAS 3.4）、`PC-8806`（低回报 2.1）、`PC-8807`（有花费无成交）、`PC-8808`（商品 BL-EAR-SP1 被拒 → 检查库存或上架状态）、`PC-8809`（周预算已用尽，已用 ₽4,001 > 预算 ₽3,199）、`PC-8810`（已结束）；shop1 `PC-8814`（搜索和推荐 3.8）、`PC-8815`（费用占比高 38.5%）、`PC-8816`（已暂停）、`PC-8817`（已结束）。合计运行中 11 / 已暂停 3 / 已结束 3、CPC 14 / CPO 3、需关注 7（低回报、无成交、不可售、预算用尽、费用占比高三类样本全覆盖）；`PC-8809` / `PC-8811` / `PC-8814` 补广告页操作记录。
+  - 新增策略 `AS-9004`（ДРР > 34% → 点击目标 −15%）、`AS-9005`（花费 ≥ ₽9,000 → 暂停）、`AS-9006`（ROAS < 2 → 暂停，已暂停）；`AS-9001~9003` 补 `minSpend`，`AS-9001` / `AS-9002` / `AS-9004` 的种子运行记录按当前命中重算（AS-9001 命中 4 执行 3 跳过 PC-8815 已达下限；AS-9002 命中 2 执行 2；AS-9004 命中 3 执行 3）。
+- 版本：`js/platforms/ozon/ads.js` v20261224-5、`js/platforms/ozon/data.js` v20261224-15、`css/ozon.css` v20261224-24。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 通过；u1 / u2 / u3 × 151 路由 453 次 route() 渲染 0 异常 0 空页 0 坏值；新建 CPC 弹窗两行字段列边对齐（1/3 与 2/3 处）、选品行高 63 共 4 整行、未选 / 已选计数与周预算 min 联动正确；新建活动保存为 PC-8818；新建策略 drr 36 → 存为 `{metric:'drr',op:'<',val:.36}` 且实时试算同步，编辑 AS-9004 回填阈值 34 / 单位 ДРР (%) 且试算「命中 3 个 · 可执行 3 个活动」；AS-9001 命中 4 执行 3 跳过 1、AS-9002 命中 2、AS-9003 命中 3、AS-9004 命中 3、AS-9005 命中 2、AS-9006 命中 2；试算弹窗与运行确认（AS-9005 执行 2 项暂停）正常；看板广告花费 = 模块 14 天合计 ₽94,896；旧缓存（仅留 7 活动 3 策略、无 created / place / minSpend）重载自动补齐为 17 / 6 且 `place` 保留、无坏值；u2 可新建 / 编辑 / 运行、u3 只读全部隐藏。
+
+## 第 108 轮（2026-12-24 · Ozon 客户运营界面与演示数据）
+
+- 需求：优化 Ozon 客户运营三页（评价管理 / 买家问答 / 买家聊天）界面，并补充演示数据。
+- 演示数据（`js/platforms/ozon/data.js`，基准日 2026-12-16）：
+  - 评价 6 → 37 条（RV-3001~RV-3037；5★ 18 / 4★ 7 / 3★ 5 / 2★ 4 / 1★ 3，均分 3.89，4–5 星占比 67.6%；未回复 18 / 已回复 19；低分待跟进 11 / 已处理 1（RV-3014 `handled:true`）；含媒体 11 条，RV-3016 同时有图片与视频、RV-3017 / RV-3027 为纯评分）。新增字段 `buyer`（买家名）、`photos` / `videos`（晒图 / 视频数量，仅作标签）、`handled`（内部处理标记）。3 店 11 / 15 / 11。
+  - 问答 4 → 25 条（Q-2001~Q-2025；未回答 15 / 已回答 10；等待 ≥24h 8 条，最长 96h Q-2004）。
+  - 会话 4 → 18 个（CH-4101~CH-4118；3 店 9 / 5 / 4；待回复 10 / 已回复 8 / 未读 8，CH-4111、CH-4115 为已读未回，CH-4104 保持 `canSend:false`；等待 ≥24h 4 条，最长 46h CH-4109、40h CH-4118；消息第三项为时间字符串如 `12-16 08:10`；posting 均为同店真实货件）。
+  - 旧缓存兼容：`ozLoad()` 的种子补齐循环加入 `reviews`，旧评价按 `seed && !x.buyer` 回填 `buyer / photos / videos / handled`，已持久化的修改不被覆盖；实测仅留旧 6 / 4 / 4 条记录重载后自动补齐为 37 / 25 / 18，卡片与编辑器无坏值。
+- 界面（`js/platforms/ozon/service.js` + `css/ozon.css`）：
+  - 评价管理：`ozHead` 页头 + 新评分卡 `ozCsScale`（平均分 + 星级 + 4–5 星占比 + 可点击的 5→1 星分布条 + 待回复 / 低分待跟进 / 回复率侧栏）；筛选胶囊增加「含媒体」；卡片 `ozCsReviewCard` 的 meta 行右侧显示编号 · 日期 · 买家，含媒体时打「图片 N / 视频 N」标签，店铺回应带「店铺回应」标题；弹窗同步显示买家与媒体标签，未回复显示「暂无公开回应。」。
+  - 买家问答：`ozHead` + 新摘要 `ozCsSummary`（全部提问 / 待回答 / 等待 ≥24h / 回答率，带副说明）；提问行 `ozCsQuestionRow` 显示编号 · 日期 · 买家。搜索覆盖买家名。
+  - 买家聊天：`ozHead` + 新联系人卡（首字母头像、姓名、店铺 · 主题、未读 / 时间、最后消息摘要）；消息气泡上方显示发送方与时间；发送追加卖家消息带「刚刚」；俄语短语 3 → 5 条（新增发货时效、退货指引）；编辑框底部提示「草稿仅保留至刷新 · ⌘ / Ctrl + Enter 发送」并支持快捷键发送；未开放发送显示禁发提示。搜索覆盖买家与消息内容。
+  - 原有口径不变：草稿按人 / 店 / 记录隔离、提交并处理下一条、标记处理、已读、只读拦截、`ozCsWrite` 权限、`ozInScope` 范围。
+- 接口文档（`js/platforms/ozon/api-docs.js`）：评价条目注明买家名与晒图数量为演示字段、「含媒体」为本地计算；聊天条目注明消息时间与未读标记为演示字段。
+- 版本：`js/platforms/ozon/data.js` v20261224-17、`js/platforms/ozon/service.js` v20261224-6、`js/platforms/ozon/api-docs.js` v20261224-17、`css/ozon.css` v20261224-28。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 通过；u1 / u2 / u3 × 152 路由 0 异常 0 坏值；客服专项 45 项全过（筛选计数 37 / 18 / 19 / 11 / 1 / 11，星级交叉筛选，搜索，草稿保留与回填，公开回应，下一条流程，标记处理，只读拦截，问答回答，聊天筛选 / 切换 / 标已读 / 短语 / Ctrl+Enter 发送 / 禁发会话，单店范围评价 12）；旧缓存测试通过；1440 / 1280 / 1024 / 768 / 390 五档宽度三页均无横向溢出。
+
+## 第 109 轮（2026-12-24 · Ozon 营销活动三页（平台活动 / 我的促销 / 促销码）UI 2.0 整套对齐 Shopee 营销页）
+
+第 106 轮的三页局部卡片改版被评价"设计的不好"，本轮整套换用与 Shopee 营销页 UI 2.0 同一套组件语法（自有前缀 `ozM2*`，写进 `css/ozon.css`，删除第 106 轮 `ozMkInfo / ozMkStats / ozMkSel / ozMkTime / ozMkEmpty / ozMkPCard / ozMkCamp / ozMkTicket` 样式块）；业务口径、弹窗、动作（`ozPromoWizardModal` / `ozPromoModal` / `ozCodeEditModal` / `ozJoinModal` / `ozMkMoreModal` / `ozActionModal`）与演示数据不动。
+
+- 统一骨架（三页一致，`ozM2*` 组件）：`ozM2Info` 接口信息条（API 标签 + 说明 + 可展开「接口与口径」）→ `ozM2Stats` 带占比统计卡（左侧 3px 色条、状态圆点带光晕、占比 % 胶囊、24px 大数字、占比条、副文案；可点击按状态筛选，再点取消）→ `ozM2Toolbar` 统一筛选条（「筛选」标签 + 带标签的下拉 `ozM2Sel`（已选紫框高亮）+ 搜索 + 清空筛选 + 数据范围 + 右侧「显示 x / y 条」）→ 卡片列表 → `ozM2Pager` 分页。
+- 我的促销（单列卡 `ozM2Card`，每页 5 张）：头部 状态徽标（带圆点）+ 名称 + SP-ID + 机制 tag | 右侧文字操作（查看 / 编辑 / 暂停·启用 / 结束·归档·删除（红色）/ ⋯，按状态收敛）；meta 行 店铺色块胶囊 + 起止日期（跨年「次年」）+ 剩余天数 + 进度条；规则行（优惠摘要 / 受众 / 地理）；内容框：折扣 / 订单总额折扣 / 多级满额 / 免息分期 → 商品行（名称 + `offer_id` + 红色促销价 + 划线原价 + –XX% 标签 + 底价，最多 2 行，超出显示「另有 N 个商品 · 查看详情」可点开详情），促销码机制 → 码票行（码 + 已核销次数 + 复制，最多 4 张 +N）；底部事实行 商品数 · 促销码数 · 成交 · 订单 · 买家 · 创建日。价格口径沿用 `ozPromoItemPrice(product, promo)`，与向导 / 清单校验同源。
+- 平台活动 · 活动 tab（三列卡 `ozM2CampGrid`，每页 9 张）：卡头 类型标签（折扣 / 促销码）+ 名称 + ACT-ID + 状态徽标；两栏「活动时间（含剩余天数 + 进度条）| 折扣大字」；规则行 价格指数 tag / 加入方式 / 活动价限制；促销码活动（ACT-6921）加码票块（面额、平台生成说明、门槛 / 限用次数 / 展示设置、码 + 复制、已核销 / 上限进度条）；活动说明底色框（3 行截断）；已加入 / 自动加入商品数；底部「报名 / 加入」（促销码活动「报名商品」）· 详情 · ⋯。统计卡 4 张（全部活动 / 进行中 / 即将开始 / 已结束）。
+- 促销码（表格 → 单列码卡 `ozM2Card`，每页 5 张；平台活动码固定第一行）：卡头 状态徽标 + 来源标签（卖家促销码 / 平台活动码）+ 大号等宽码 + 复制 | 右侧 改码 · 查看（平台码为「查看活动」）· ⋯；meta 行 店铺胶囊（平台码为「OZ · Ozon 平台发放」）+ 所属促销名称 / ID + 起止日期 + 剩余天数 + 进度条；券票 `ozM2Ticket`：面额（卖家码立减金额或折扣 %，平台码取平台折扣）+ 所属促销 / 优惠摘要 / 限用次数 / 公开展示设置 + 核销进度条（平台码带已核销 / 上限与只读说明）。
+- 只读口径：统计卡、下拉筛选、搜索、清空筛选、查看 / 详情 / ⋯ / 复制对 u3 放行（`ozFlex` / `data-ozsortf` / `ozMkClear` 走现有分派）；报名、编辑、暂停 / 启用、结束、归档、删除、改码对只读角色被拦截（实测弹窗不打开）。
+- 版本：`css/ozon.css` v20261224-28、`js/platforms/ozon/marketing.js` v20261224-8、`js/platforms/ozon/api-docs.js` v20261224-17。
+- 回归（/tmp 副本无头 Chrome）：`node --check` marketing.js / api-docs.js 通过；u1 / u2 / u3 × 152 路由 456 次渲染 0 异常、0 坏值；三页 0 个旧 `ozMk*` 组件 / 0 个表格节点，统计卡 4 / 5 / 5 张同行排列（宽 732 = 内容宽），点击统计卡筛选 / 再点取消、下拉筛选高亮、搜索无结果空状态、清空筛选恢复全部均生效；平台活动 报名 / 详情 / ⋯ 弹窗打开，我的促销 查看 / 编辑 / 暂停 / 结束 / ⋯ 与促销码 查看 / 改码 / ⋯ 弹窗打开；只读角色点击写操作被拦截，筛选 / 查看放行；三页 1440 宽截图复核与 Shopee 营销页同语言。
+
+## 第 110 轮（2026-12-24 · Ozon 广告投放：新增「广告总览」数据 Tab + 广告策略支持自动运行）
+
+- 背景：用户指出 Ozon 广告投放缺数据总览、策略是否自动化。确认方案：① 独立「广告总览」Tab 放最前（广告总览 | 广告活动 | 广告策略），原顶部 KPI 与趋势迁入总览，活动页只留筛选 + 列表；② 策略「两者都要」：保留手动试算，新增「自动运行」开关。
+- 广告总览（`js/platforms/ozon/ads.js` · `ozAdBoard(list)`，默认 Tab）：8 张 KPI 卡（广告花费 ₽94,896 含环比 +2.9% / 估算成交额 ₽274,963 · 209 单 / ROAS 2.90 / ДРР 34.5% / 曝光 149,490 · 点击 8,305 · CTR 5.6% · CPC ₽11.43 / 活动数 11 运行中 / 在投周预算 ₽57,599 已用 41.2% / 需关注 7 个）；花费与成交额趋势（柱 + 线，`gid:'ozAdFlow'`）、花费结构环形 + 7 列表（CPC·搜索 67.1% / CPC·搜索和推荐 19.0% / CPO 13.9%）、每日 ROAS（`gid:'ozAdRoas'`）、按店铺（2 家 Performance 授权店）、需关注活动（带详情）、最近策略执行（`ozAsFeed(5)`：时间 / 策略 / 触发 / 命中·执行）。总览花费合计 = 看板「广告花费」= ₽94,896（同源 `ozAdAccess` + `ozAdPeriod`）。
+- 广告策略自动运行（`ads.js` + `js/platforms/ozon/data.js`）：策略加 `auto` / `lastAuto` 字段与「执行方式」下拉（手动 / 自动）；卡片加执行方式 tag、运行记录表加「触发」列；新增 `OZ_AS_DAY='2026-12-16'`、`ozAsAuto()`（进入广告页时对 `auto && 运行中 && lastAuto!==今日` 的策略执行一次 `ozAsApply`，写 `lastAuto` 并插入 `trigger:'自动'` 记录，幂等）、`ozAsFeed()`、动作 `ozASTglAuto`（自动运行 / 改手动，开启时重置 `lastAuto=''` 以立即检查）；新建 / 编辑写 `auto`，自动转手动时不触发。种子：AS-9001 / 9002 / 9004 `auto:true,lastAuto:'2026-12-16'`，AS-9002 增加一条 `trigger:'自动'` 运行记录；AS-9003 / 9005 / 9006 手动（AS-9005 留手动便于演示「自动运行」按钮 → 命中 PC-8801 / PC-8811 并暂停、写自动记录）。旧缓存：`ozAdNormalize` 给缺 `auto` 的策略补 `auto = 运行中`、`lastAuto = '2026-12-16'`（不触发补跑）。
+- 排版与顺带修复：`css/ozon.css` 新增 `.ozAdOvStats / .ozAdOvStat / .ozAdOvCard / .ozAdOvGrid / .ozAdOvMix / .ozAsTags`，`.ozAsPrev` 加 `grid-column:1/-1`；`ui.js` 切路由重置 `state.ozAdTab='总览'`；修复 `data.js` 结算单 2026-12A 的 `ozFinNormalize(ozDb)` 在 `const ozShopsAll` 之前调用导致的 TDZ（`Cannot access 'ozShopsAll' before initialization`），把 `ozShopsAll` 定义前移到 `ozDaily` 前。
+- 只读口径：u3 看不到「新建策略 / 自动运行 / 编辑 / 运行 / 删除」按钮，`ozASTglAuto` 走只读拦截；u2 运营可用。
+- 版本：`js/platforms/ozon/ads.js` v20261224-6、`js/platforms/ozon/data.js` v20261224-18、`js/platforms/ozon/ui.js` v20261224-20、`css/ozon.css` v20261224-29。
+- 回归（/tmp 副本无头 Chrome）：`node --check` ads.js / data.js / ui.js 通过；u1 / u2 / u3 × 152 路由 456 次 route() 渲染 0 异常、0 空页、0 坏值；默认进入广告页 `state.ozAdTab='总览'` 且 8 KPI 与 6 张卡片渲染；总览花费 = 活动合计 = 看板广告花费 ₽94,896、ROAS 2.90 一致；AS-9005 点「自动运行」→ PC-8801 / PC-8811 变已暂停、运行记录 `trigger:'自动'` 1 条，再调 `ozAsAuto()` 返回 0、刷新后仍 1 条；旧缓存（策略去 `auto`）重载后自动补齐且进入广告页不补跑（已暂停仍 3 条）；只读 u3 开关 / 新建 / 运行按钮均为 0 个。
+
+
+## 第 111 轮（2026-12-24 · Ozon 订单与履约：新增「履约总览」首页 BI 看板）
+
+- 背景：Ozon「订单与履约」菜单下只有 货件列表 / 发货交接 / 退货管理，缺少一张总览入口（Shopee 订单管理首项为「订单总览」）。新增「履约总览」并置为分组首项（`ozonNav` 订单与履约：`履约总览 货件列表 发货交接 退货管理`，默认页改履约总览）。
+- 数据口径（全部同源派生，不另存数字）：`ozFulOverview()`（`js/platforms/ozon/orders.js`）汇总 `ozPostingsVisible()` / `ozSellerJob` / `ozReturnView`，按当前主体 / 市场 / 店铺范围计算。
+- 页面构成（`.ozOv`）：
+  - 8 张可点击 KPI 卡（`ozOvKpi`）：逾期货件 / 待处理货件 / 缺标记待组装 / 退货待决策 / 货件总数 / 已送达 / 取消率 / 退货单，卡内注明来源口径与去向（如「去货件列表」「去退货管理」）。
+  - 优先处理队列（P0 立即 / P1 今日 / P2 跟踪，按紧急度排序，只列 count>0 的待办，行内主按钮「去处理」带筛选直达）。
+  - `.signal` 智能摘要 + 双栏面板：左「近 7 天货件趋势」（新建 / 取消 / 退货申请，`adChart`）、右「履约链路漏斗」（货件总数 → 已交运 / 出库 → 已送达，`ozFunnel`）。
+  - 「按履约模式分布」表（FBS / rFBS / FBO / FBP：货件数、占比、货件金额、待处理、逾期、取消 / 退货、送达 / 取消）+「店铺履约表现」表（含错误指数条与「看货件」按钮）。
+  - 只读口径：总览不放写操作与状态流转按钮；`ozOvGo` / `ozOvShop` 收入 `OZON_RO_ACTS`，只读角色可点击跳转（带筛选），写操作仍留在目标页并被拦截。
+- 跳转机制（`js/platforms/ozon/ui.js`）：`OZ_OV_GO` 映射 key → [路由, state 键, 值]；`ozonAct` 的 `ozOvGo` 写 `state[键+'Next']` 后 `go(路由)`，`ozonPage` 切页时应用 `ozOrdFNext / ozStNext / ozRaNext` 复位筛选；`ozOvShop` 设 `state.shop` 为店铺全名后跳货件列表。
+- 样式（`css/ozon.css`）：`.ozOvKpis`（4 列，1140px 2 列 / 560px 1 列）、`.ozOvKpi`（button 形态 card.stat：图标 + 24px 数值 + 蓝色去向链接）、`.ozOv` 内间距规则。
+- 接口文档（`js/platforms/ozon/api-docs.js`）：新增「ozon/订单与履约/履约总览」条目，说明为汇总视图、不新增接口（数据来自 `/v3/posting/fbs/list`、`/v2/posting/fbo/list`、`/v1/returns/list`、`/v2/returns/rfbs/list`）。
+- 版本：`js/core/navigation.js` v20261224-2、`js/platforms/ozon/orders.js` v20261224-5、`js/platforms/ozon/ui.js` v20261224-21、`css/ozon.css` v20261224-29、`js/platforms/ozon/api-docs.js` v20261224-17。
+- 回归（/tmp 副本无头 Chrome）：`node --check` navigation.js / orders.js / ui.js / api-docs.js 通过；u1 / u2 / u3 全路由 0 异常、0 空页、0 坏值；履约总览 8 张 KPI（逾期 1 / 待处理 7 / 缺标记 1 / 退货待决策 2 / 货件总数 21 / 已送达 5 / 取消率 14.3% / 退货单 7）、优先队列 7 行（P0 2 / P1 4 / P2 1）、3 卡片 + 1 双栏面板 + 趋势图 + 3 段漏斗 + 智能摘要；`overdue` 卡 → 货件列表且 `ozOrdF='overdue'`、`retdec` → 退货管理 `ozRa='待决策'`、`ozOvShop` → `state.shop='蓝鲸跨境·Ozon 旗舰店'`、只读 u3 点 `delivered` 卡跳货件列表 `ozSt='delivered'` 不被拦截；店铺范围切到「蓝鲸家居」KPI 归零为 0/0/0/0/4/1/0.0%/1 且店铺表 1 行；900px 窄屏无水平溢出。
+
+## 第 112 轮（2026-12-24 · Ozon 客户运营：评价评分卡与问答摘要重做）
+
+- 评价管理评分卡（`ozCsScale`，`js/platforms/ozon/service.js` + `css/ozon.css`）：改为三段式——左「平均评分」大字 + 星级 + 共 N 条评价 · 4–5 星占比；中为 5→1 星横向分布条（每行：星级 / 琥珀色条形 / 条数 / 占比，点击按星级筛选并高亮，再点取消），替代原来悬空的 5 个条形胶囊；右为待回复 / 低分待跟进 / 回复率三行，数字右对齐并附副说明（占全部 %、1–3 星且未处理、已回复 N 条）。
+- 买家问答摘要（`ozCsSummary`）：由四列等宽文字块改为复用营销页 UI 2.0 的带占比统计卡 `.ozM2Stat`（左侧色条 + 状态点 + 占比胶囊 + 大数字 + 占比条 + 副文案）：全部提问（灰）/ 待回答（琥珀）/ 等待 ≥24h（红，新增 `.ozM2Stat.bad` 变体）/ 回答率（绿，胶囊显示已回答 / 全部）。
+- 响应式：≤1190 评分卡为「评分 + 分布条」两列 + 右侧三项转三列横排；≤940 评分卡单列，分布条整行。1440 / 1024 / 768 / 390 实拍无横向溢出。
+- 版本：`js/platforms/ozon/service.js` v20261224-7、`css/ozon.css` v20261224-29。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 通过；u1 / u2 / u3 × 155 路由 0 异常 0 坏值；1 星筛选 3 条、等待 ≥24h 8 条与统计卡一致；营销页平台活动统计卡 4 格（active / on / info / off）不受 `.ozM2Stat.bad` 新增样式影响。
+
+## 第 113 轮（2026-12-24 · Ozon 财务对账五页：应计明细 / 结算与提现 / 对账中心 / 利润分析）
+
+- 背景：Ozon 财务对账原为 3 页（财务概览 / 应计明细 / 结算与报表），净额未扣退款本金与采购成本、结算单与日表不同源、无对账与提现。按确认方案扩为 5 页，`js/platforms/ozon/finance.js` 重写（约 550 行），导航改为「财务概览 / 应计明细 / 结算与提现 / 对账中心 / 利润分析」（Ozon 28 页，全站 156 路由）。
+- 口径（`data.js`）：`ozDaily()` 新增 `refund`（退货单 × 客单价估算）与 `acquiring`（成交额 × 1.5%）；`ozAggValues()` 增 `refund / acquiring`，费用 = 销售佣金 + 物流 + 退货服务 + 仓储 + 收单手续费 + 其他服务，`revenue = gmv − refund − fees`；新增 `ozNetOf(r)`。经营看板同步改口径：KPI「应计净额（预估）」、费用构成加「收单手续费」、提示语「成交额 − 退款本金 − Ozon 费用合计 = 应计净额」。商品卡 `ozProductFull` 补 `cost`（CNY，旧缓存按 offer_id 稳定派生）。
+- 结算种子：`ozPayoutSeed` 改为 4 账期 × 3 店 = 12 张结算单（`PAY-2026-12A / 11B / 11A / 10B`；等待付款 3 / 待核对 2 / 有差异 2 / 已匹配 5；11B-0 含调整项 −1200、11A-1 含 +150）；`ozFinNormalize(ozDb)` 在加载后把 `derive:true` 的 2026-12A 结算单 `accrual = Σ(12-01~12-15 的 ozNetOf)`、`amount = opening + accrual + adjust`，与账面日表同源。回单 7 笔（11A×3 / 11B×1 / 10B×3），`ozLoad` 按 `id|ref` 补齐。新增 `ozBalanceSeed`（3 店 待结算 + 可提现 = balance）、`ozWithdrawSeed`（WD-2101~2107 共 7 条本地提现流水）、`ozAccrualDiffSeed`（10 笔平台应计差异，diff 合计 9080）、`OZ_FIN_REASONS`、`ozReportSeed` 6 个报表模板；`ozDefaults` 增 `withdraws / finRecon`。
+- 财务概览（`ozFinanceHome`）：4 项 KPI（应计净额 / 成交额 / 退款与平台费用 / 预估利润）、双组告警（回款核对、应计对账待核销）、应计净额趋势、费用构成 6 类下钻、各店收支（含余额快照）、5 项内部校验（含商品利润合计 = 店铺利润）。
+- 应计明细（`ozAccrualDetail`）：三视角 daily（店铺日表）/ lines（8 类收支：销售收入、退款本金、销售佣金、物流服务、退货服务、仓储费用、收单手续费、其他服务）/ types（类型聚合）；筛选、小计、CSV 导出、当日收支弹窗。金额按店铺日表模拟，不分摊到货件 / SKU。
+- 结算与提现（`ozPayoutPage` → `ozFinPayoutList` / `ozFinBalance` / `ozFinReports`）：三页签 结算单 | 余额与提现 | 报表中心。回单登记 / 更正仅管理员（等待付款不可登记、一单一笔同币种、按戈比比较差额、流水号唯一）；提现为本地模拟流水；报表中心 6 类 CSV（每日收支 / 分类明细 / 类型汇总 / 结算核对 / 对账差异 / 利润表）+ 当前筛选导出。
+- 对账中心（`ozReconPage`）：平台应计 vs 账面日表 10 笔差异（筛选 全部 / 待核查 / 已核销）、结算单 vs 本期应计（12A 逐店 3/3 一致）、单笔核销 / 撤销、全选批量核销（按各自差异类型写原因）；`ozDb.finRecon` 键 `shop|d`，记录 `{by, at, reason, note}`；核销只写本机，不改平台账单，未映射类型不并入费用分类。仅管理员可核销 / 撤销：`OPS_MUT` 改 `/(Delete|Remove|^finRecon|^ozFinRecon)/`，运营 / 只读不渲染按钮且函数内校验 `roleOf()==='管理员'`。
+- 利润分析（`ozProfitPage`）：预估利润 = 应计净额 − 广告花费 − 采购成本；调整后利润 = 预估利润 + 已核销差异；店铺利润 / 商品利润（前 20、亏损标红）/ 费用结构三视图；采购成本 `units × cost ÷ OZ_RATE.CNY[1]`（1 ₽ = ¥0.075）；费用 / 退款 / 广告按成交额占比分摊；未扣国内运费、头程、包装与退货残值，广告仅计已授权 Performance 店铺。
+- 接口文档：财务对账条目 3 → 5 条（财务概览 / 应计明细 / 结算与提现 / 对账中心 / 利润分析），口径对照 `/v1/finance/accrual/by-day|types|postings`、`/v1/finance/balance`、`/v1/finance/realization/by-day`（待真实账号核对）。
+- 样式与权限：`css/ozon.css` 追加 `.ozFinMetrics.six / .ozFinAlertGrp / .ozFinAlertOps / .ozFinFeeSum / .ozFinDot / .ozFinWrw / .ozFinCkCell / .ozFinCk` 等；`OZON_RO_ACTS` 增 `ozFinPayTab / ozFinReconSt / ozFinPTab / ozFinReconPickAll / ozFinReconClearPick`；`ui.js` 切页重置 `ozReconSt / ozReconPick / ozProfitTab`，`ozDetail` 增 `recon` 类型，`change` 处理 `data-ozreconpick`（非管理员回滚并提示）。
+- 附带修复：`supplies.js` 补货计划行内 `ozShopCell(r.shop)` 传店铺对象导致 `cNaN`，改传 `r.shop.i`。
+- 版本：`index.html` 中 `css/ozon.css` 20261224-31、`navigation.js` -4、`ozon/data.js` -20、`ozon/ui.js` -23、`ozon/dashboard.js` -5、`ozon/supplies.js` -2、`ozon/finance.js` -6、`ozon/api-docs.js` -19、`core/app.js` -3（与其他轮次共用递增）。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 通过；u1 / u3 全量 156 路由、u2 仅 ozon/*，0 非 nav-miss 异常、0 坏值、0 空页；等式全 true（revenue_eq / fees_eq / profit_eq；prod_profit_sum = profit = 1416256.64；shop_rev_sum = rep_rev = 3782361；2026-12A 结算 amount = 0；stage 有差异 2 / 待核对 2 / 等待付款 3 / 已匹配 5；结算核对 3/3；余额校验通过；差异 10 笔；接口文档 5 条）；交互：核销 1 笔 10→10→撤销→10→全选批量→10（pending 0、已核销差异 9080、调整后利润 1446365.64），u2 / u3 无核销入口且直接调用无效；回单登记 11B-0 后待核对 1 / 已匹配 6，非法金额与重复流水号被拦；导出、下钻、近 7 天筛选正常；旧缓存（无 accrual / 4 回单 / 无 withdraws / 无 cost / 3 报表）重载后自动补齐 12 张结算单、7 回单、7 提现、finRecon、cost、6 报表且五页 0 坏值。
+
+## 第 110 轮（2026-12-24 · Ozon 营销活动新增「营销总览」页 + 促销创建入口统一到「我的促销」）
+- 菜单：`ozon/营销活动` 子页由 3 页变 4 页 = **营销总览**（默认页，`ozon/营销活动/营销总览`）/ 平台活动 / 我的促销 / 促销码（`navigation.js` 的 `ozonNav`，路由 156 条 = Ozon 28）。
+- 新增营销总览（`marketing.js` 的 `ozMktOverview` / `ozMvKpi` / `ozMdOfDay` / `ozEndLeft`，样式 `css/ozon.css` 的 `ozMv*`）：
+  1. 6 张 KPI 卡：进行中促销 14 / 进行中平台活动 9 / 生效中促销码 6 / 待处理折扣申请 7 / 促销带动成交 ₽2,326,500（1,067 单）/ 运行中批量策略 7；「待处理折扣申请」「运行中批量策略」带 tab 跳转（`data-act="ozMkGo"` + `state.ozMkPending`）。
+  2. 未来 14 天营销节奏：每天生效中的我的促销（进行中 / 待开始）+ 平台活动（进行中 / 即将开始）柱图（23,23,23,23,24,22,22,21,20,19,20,19,20,18）。
+  3. 待办与提醒：折扣申请待处理、3 天内结束的促销、7 天内结束的平台活动、可恢复的已暂停促销（按数据实时计算，无则显示空态）。
+  4. 促销成交 TOP 5（按 `promos[].stats.gmv` 排序，点击开促销详情）与按机制分布（5 机制促销数 / 进行中数 / 成交额条）。
+  5. 快捷新建：5 个机制磁贴（`ozPromoNewMech` 打开 3 步向导并预选该机制）+ 参加平台活动；说明文案写明「5 种机制统一在『我的促销』创建，促销码是其中一种机制」。
+- 促销创建入口统一：删除促销码页头部「＋ 新建促销码」与空态按钮及 `ozPromoNewCode` 动作；促销码页头部改为「去我的促销新建」文本链接（`data-go`），空态改 `link('我的促销')`，信息条写明「新建统一走 我的促销 → 新建促销 → 促销码」；「我的促销」仍是唯一创建入口（5 机制同一向导）。
+- 权限：`OZON_RO_ACTS` 增 `ozMkGo`（仅切页 / 切 tab 的导航动作，只读可用）；`ozPromoNew` / `ozPromoNewMech` 为写操作，只读角色被拦截（实测弹窗不打开、数据不变）。
+- 接口文档：`api-docs.js` 新增 `ozon/营销活动/营销总览` 条目，更新 `促销码` 条目（不再有新建促销码入口）；`README.md` / `AGENTS.md` 同步。
+- 版本：`index.html` 中 `css/ozon.css` 20261224-31、`navigation.js` -4、`ozon/ui.js` -23、`ozon/marketing.js` -9、`ozon/api-docs.js` -19。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 通过（marketing.js / ui.js / navigation.js / api-docs.js）；u1 / u2 / u3 × 156 路由 = 468 次渲染 0 异常、0 坏值；营销总览 6 KPI / 14 天 / 3 待办 / 5 TOP / 5 机制 / 6 磁贴；促销码页无 `ozPromoNewCode` 按钮且有「去我的促销新建」；快捷新建「促销码」磁贴打开向导且 `ozPromoWiz.mech='促销码'`；KPI 折扣申请跳转落到「平台活动 · 折扣申请」tab；只读角色快捷新建被拦截、`ozMkGo` 跳转可用；总览页按钮点击 0 异常；1440 宽截图核对版式。
+
+## 第 114 轮（2026-12-24 · Ozon 广告投放：广告总览排版收口 + 数值对齐 + 多店铺广告数据补齐）
+
+- 背景：用户反馈「广告总览排版要整齐、数据要对齐、演示数据多一些，整个广告板块要考虑多店铺」。
+- 多店铺（`js/platforms/ozon/data.js`）：蓝鲸家居（i=2，哈萨克斯坦 · FBP 合作仓）接入 Performance API（`perf:true` / `perfKey`），Performance 授权店 2 → 3 家，分属 2 个主体（蓝鲸跨境 = 旗舰 + 家居；木棉贸易 = 木棉优选）与 2 个市场（俄罗斯 / 哈萨克斯坦）；补齐 6 条活动 PC-8818~8823（化妆镜·搜索竞价、温湿度计·搜索和推荐、护眼台灯·搜索竞价、桌面温湿度计·已暂停、大号化妆镜·CPO、冬季灯具·已结束），覆盖 CPC / CPO / 运行中 / 已暂停 / 已结束 / 低回报样本。活动 17 → 23（CPC 20 / CPO 3；运行中 15 / 已暂停 4 / 已结束 4，需关注 9）；旧缓存按 `merge('campaigns')` 自动补 6 条（实测旧 17 条重载后 23 条、蓝鲸家居花费 ₽21,029）。
+- 广告总览排版（`ads.js` · `ozAdBoard` + `css/ozon.css`）：
+  - KPI 4×2 等宽等高（`min-height:112px`、副文案单行省略、数值 `tabular-nums`）；
+  - 趋势（2fr，w760×h230）与每日 ROAS（1fr，w360×h230，窄卡隔天显示 x 轴标签）同行、等高；
+  - 花费结构改「环形 260px + 6 列表」（投放方式含活动数 / 花费 / 占比 / 成交额 / ROAS / ДРР）；
+  - 按店铺表 9 列（店铺含市场·模式 / 运行中·活动 / 在投周预算 / 花费 / 花费占比 / 成交额 / ROAS / ДРР / 需关注），多店时追加「合计」行；
+  - 需关注活动拆 ROAS / ДРР 两列对齐；最近策略执行改「时间 / 策略 / 触发 / 命中·执行」4 列；
+  - 新增 `.ozAdOvTbl`（数值列右对齐 + 等宽数字 + 不换行）、`--num / --shop / --risk / --feed` 分列对齐、`--split` 底部行顶对齐；所有表容器 `scrollWidth-clientWidth = 0` 不溢出。
+- 多店铺联动实测：主体 = 蓝鲸跨境 → 2 店 ₽74,787（活动 16）；木棉贸易 → 1 店 ₽41,138（活动 7）；市场 = 哈萨克斯坦 → 1 店 ₽21,029（活动 6）；店铺单选同口径；页头「已接入 N 家广告账户」随范围变化。
+- 版本：`js/platforms/ozon/ads.js` v20261224-7、`js/platforms/ozon/data.js` v20261224-20、`css/ozon.css` v20261224-31。
+- 回归（/tmp 副本无头 Chrome）：`node --check` ads.js / data.js 通过；u1 / u2 / u3 × 156 路由 468 次渲染 0 异常、0 空页、0 坏值；总览花费 = 活动合计 = 看板「广告花费」= ₽115,925、ROAS 2.96 一致；5 组范围切换下 4 张表均无横向溢出；旧缓存兼容通过。
+
+## 第 115 轮（2026-12-24 · Ozon 仓储与供货按真实 Ozon 路径重做（FBO / FBP 双链路 + 取消 / 改清单 / 改约）+ 新增「补货计划」销售监控 + 自动化「可售天数」触发源）
+
+- 背景（用户提出「仓储与供货是否满足 API 口径 / 用户需求 / 使用场景；要不要做销售监控与补货提醒；必须按真实 Ozon 路径设计」）：审查发现原两页存在 P0 口径缺口与功能缺口 —— ① FBO 与 FBP 混用一条链路（FBP 也走货位 / 通行证 / FBO 时间窗接口）；② 草稿创建接口已废弃（2026-06-19 起 `/v1/draft/create` → `/v1/draft/direct/create`）；③ 缺 取消（`/v1/supply-order/cancel`）、改清单（`/v1/supply-order/content/update`）、改约（`/v1/supply-order/timeslot/update`）、独立设货位入口；④ 时间窗写死 4 个固定时段不按仓返回；⑤ 没有按销速判断的补货监控（只有固定件数「低库存警戒线」）。本轮全部补齐，并新增第 3 页「补货计划」。
+- 仓库与配送（`supplies.js` / `ui.js`）：配送方式改为按「店铺 + 仓类型」的复选池（`ozDlvPool()`，`/v2/delivery-method/list`），新建 / 编辑至少选 1 项；归档前校验：该仓仍有草稿 / 待预约 / 已预约 / 运输中的供货单时禁止归档并提示原因（`/v1/warehouse/archive` 前置约束）；`/v1/product/info/stocks-by-warehouse/fbo` 口径注释更正为「按来源（入库 / 退货）拆分、非按单仓」，演示仍用 `ozFboWhOf()` 哈希拆 FBO 单仓。
+- 供货单（`js/platforms/ozon/supplies.js` 重写 + `ui.js` 动作块）：状态扩为六态 草稿 → 待预约时间窗 → 已预约 → 运输中 → 已交接，另加 已取消（`OZ_SUP_STATUSES`）；`ozSupApi(kind, step)` 统一映射 FBO / FBP 各步接口（FBO：`/v1/draft/direct/create` → `/v2/draft/supply/create` → `/v1/cargoes/create` → `/v2/supply-order/timeslot/list` · `/v1/supply-order/timeslot/update` → `/v1/supply-order/pass/create`；FBP：`/v1/fbp/draft/direct/create` · `/v1/fbp/draft/direct/timeslot/get|edit` · `/v1/fbp/draft/direct/registrate`，不走货位与通行证）。`ozTimeslots(whId)` 按目的仓哈希错开 2 天 × 2 时段；行操作按状态收敛：草稿（转供货单 / 编辑 / 详情 / 删除）、待预约（预约时间窗 / 设货位（仅 FBO）/ 详情 / ⋯）、已预约（填通行证 / 改约 / 详情 / ⋯）、运输中（确认交接 / 详情 / ⋯）、已交接与已取消仅详情；「⋯」= 设置货位（FBO 待预约）/ 改清单 / 改约时间窗（已预约）/ 取消供货单（待预约 · 已预约 · 运输中，二次确认）。新建草稿弹窗重做：按目的仓列出该店已上架商品的 当前库存 / 在途 / 日均 / 可售天数 / 建议量，可按建议量一键填入；FBP 隐藏货位数并注明不走 FBO 货位；同时承担 草稿编辑与 改清单（`ozSupNewModal(whId, prefill, editId)`，提交时校验数量与货位数）。`ozSupplyOrderFormRead()` 统一读表单；删除草稿仅限草稿。
+- 种子与旧缓存（`data.js`）：`ozDb.supplies` 6 条（六状态各 1，新增已取消样例 `OW-3012`）；`ozDb.restockCfg = {lead:7, safe:7}`；`ozLoad()` 旧缓存补 `restockCfg`、`ozMigrateOps()` 补 `OW-3012`。实测去掉 `OW-3012` / `restockCfg` / `AR-1009` 重载后自动补齐（6 条供货单、9 条规则、补货计划 37 行）。
+- 新增「补货计划」页（`ozon/仓储与供货/补货计划`，`ozRestockPage()`；路由 156，Ozon 28 条）：`ozRestockRows(shops, days)` 按 已上架商品 × 渠道组（平台仓 = FBO / FBP，卖家仓 = FBS / rFBS）派生 37 行 —— 日均销量 = 近 N 天 `ozProductGmv()` ÷ 售价 ÷ N（7 / 14 天可切）；在途 = 已预约 / 运输中供货单（`ozInTransitOf(shop)`，FBO / FBP 分渠道汇总）；可售天数 =（渠道库存 + 在途）÷ 日均（`ozCoverTxt` 显示，≥100 显示 99+）；状态：库存与在途均 0 且有销量 → 已断货；≤ 备货提前期 → 紧急；≤ 提前期 + 安全天数 → 预警；> 60 天 → 滞销；日均 0 有库存 → 滞销；建议补货量 = ⌈日均 ×（lead + safe）− 库存 − 在途⌉；预计断货日 `outOn`。页面：状态统计胶囊（全部 37 / 已断货 2 / 紧急 15 / 预警 8 / 正常 11 / 滞销 1）、渠道胶囊、周期与排序下拉、搜索、分页 10 行、补货参数弹窗（lead / safe 0–60 整数校验 + 立即重算）；行内：平台仓「生成草稿」→ 预填目的仓与建议量打开供货单草稿弹窗，卖家仓「改库存」→ 改到 `库存 + 建议量` 并写库存日志。头部口径「断货风险 17 项 · 预警 8 项 · 有补货缺口 25 项 · 滞销 1 项」。
+- 销售监控结论：有必要，按 Ozon 后台「Управление остатками」的可售天数口径做（不引入库龄：无库龄接口数据）；在线商品页「低库存警戒线」保留为商品级固定件数提醒，提示文案补「按日均销量的可售天数见补货计划」与直达链接。
+- AI 自动化（`automation.js`）：`OZ_AUTO_TRIG` 新增 `cover`「可售天数」（阈值默认 7 天、每轮 5 个）；`ozAutoEval` 新增 `cover` 分支（`/v1/analytics/turnover/stocks` · `/v1/analytics/stocks` 口径）：按可售天数升序取 日均 > 0 且 可售 ≤ 阈值 的行，平台仓生成 FBO / FBP 供货单草稿（同仓同商品已有草稿幂等跳过，`/v1/draft/direct/create` · `/v1/fbp/draft/direct/create`），卖家仓补库存（`/v2/products/stocks`），超上限转提醒；`ozAutoApply` 的 supply_draft 去重同时匹配草稿 `lines[].offerId`；新增种子规则 `AR-1009`「按可售天数补货」（需确认）+ 当日 1 条待确认种子执行（5 个动作全部为卖家仓补库存，第 6 个起超上限转提醒）；种子现为 9 条规则（AR-1001 ~ AR-1009）、9 类触发源、9 条当日 + 30 条历史共 39 条执行记录、待确认 7 批 / 47 个动作。动作库 44 行（16 模块，已接入引擎 8 个）：修正 supply_draft 与 预约时间窗 / 转供货单 的 API 口径，新增「编辑供货单商品清单」「取消供货单」两行（仅人工确认，未接入规则）；「补货改库存」「生成供货单草稿」使用规则补 AR-1009；库存护栏补充可售天数口径。待人工确认里 supply_draft 影响文案改为「生成供货单草稿 N 件」。
+- 接口文档（`api-docs.js`）：重写「仓库与配送」「FBO供货单」（更名 FBO / FBP 供货单，分开列 FBO / FBP 接口，补充 cancel / content/update / 改约 / 2026-06-19 规格变更 / 限流与同店同仓同 offer 不重复草稿约束），新增「补货计划」条目，更新「AI 自动化」（9 类触发源、AR-1001 ~ AR-1009、44 个原子动作）。
+- 版本：`index.html` —— `js/core/navigation.js` 20261224-4、`ozon/data.js` -20、`ozon/ui.js` -23、`ozon/products.js` -48、`ozon/supplies.js` -2、`ozon/automation.js` -8、`ozon/api-docs.js` -19（上述版本号含并行轮次的递增，均已 ≥ 本轮改动前的值）。
+- 回归（/tmp 副本无头 Chrome，收尾已清理）：`node --check` 全部改动 JS 通过；u1 / u2 / u3 × 156 路由 468 次渲染 0 异常、0 坏值（NaN / undefined / Infinity）、0 空页、0 路由不匹配；仓储与供货三页按钮逐个点击 0 异常；功能回归 73 项全过 —— 补货计划（头部统计、筛选、渠道、参数校验 / 重算、生成草稿预填建议量）、供货单全链路（转供货单 → 设货位 → 预约 → 改约 → 改清单 → 通行证 → 运输中 → 交接，在途计入与退出）、取消 → 已取消且已退出在途、FBP 独立链路（无货位、无司机通行证 → 确认交付 → 运输中 → 交接）、AR-1009 试运行 / 立即执行（待确认 5 个）/ 同意落库、动作库 44 行；只读 u3 点「补货参数 / 改库存」被拦（提示「写操作已被拦截」）；旧缓存兼容通过。
+
+## 第 116 轮（2026-12-24 · Ozon 订单与履约：履约总览改 BI 看板（先数据后待办）+ 三页多店铺筛选与批量处理）
+
+- 背景（用户反馈三连）：① 履约总览排版松散、缺少订单总览数据，要求按 BI 看板 + 数据分析设计；② 整个订单板块要考虑多店铺与批量处理；③ 区块顺序纠正为「一进来先看数据，接下来才是要处理的待办」。
+- 履约总览（`orders.js` `ozFulOverview` / `ozOvBlk` / `ozOvCell` 重写）：区块顺序 = 标题 + 快捷跳转 → 订单 / 履约 / 售后 三组 12 格 KPI → 近 7 天趋势（订单数 + 取消柱、退货申请线、成交金额右轴线）+ 履约漏斗 4 段 → 智能摘要 → 优先处理队列（P0 / P1 / P2 紧凑表，行高 42px，操作列为「去处理 →」）→ 按履约模式分布表 → 店铺订单与履约表现表 → 口径说明。KPI 口径（快照，演示基准日 12-16）：订单数 21（= 货件 posting）、成交金额 ₽41,020（不含已取消 3 件 6,570）、客单价 ₽2,279（41,020 ÷ 有效订单 18）、取消率 14.3%（卖家责任 1）、待处理 7（审核 1 · 组装 3 · 交运 3）、逾期 1、配送中 5、已送达 5、退货单 7（申请 ₽14,130）、退货率 33.3%、待决策 2（₽4,380）、已退款 ₽1,690；每格点击经 `OZ_OV_GO` 写 `state[.. Next]` 直达货件列表（含 `valid / active / delivering / refunded / cancelled` 等筛选）/ 发货交接 / 退货管理。
+- 多店铺筛选：新增 `ozFulShopChips(list)`（全部店铺 + 各店待办 / 单量计数，顶部范围只选一店时不显示）；货件列表 / 发货交接 / 退货管理三页共用 `state.ozFShop`，切换时清空已选。
+- 批量处理（只读角色 `roleOf()==='只读'` 不渲染勾选列与批量条）：
+  - 货件列表：新增「有效订单」标记筛选（`ozOrdF='valid'`）、勾选列 + 批量条「已选 N 件 · 导出 CSV · 清空选择」，`ozOrdCsv()` 导出选中货件（Blob + BOM）；`state.ozOrdPick` / `ozOrdPageIds`。
+  - 发货交接：勾选列 + 批量条「批量执行（N）· 清空选择」；`ozOrdBatchPlan()` 按「店铺 × 下一步动作」分组（`OZ_BATCH_STEPS`：ozApprove / ozPack / ozLabel / ozActStart / ozActCheck / ozShip），需逐件填运单号 / 标记码（ozMark / ozTrack）的自动跳过并在确认弹窗列出；`ozOrdBatchDo` 二次确认后逐件推进本地状态（实测：FBS-5510012-0002 待组装 → 待交运（确认打包）、FBS-5510012-0004 申请交接单 → 待交运 LK-880013、FBS-5510012-0001 缺标记被跳过）。
+  - 退货管理：仅 `ozCanDecide`（rFBS 待决策）可勾选，批量条「已选 N 单 · 申请金额 · 批量接受 · 批量拒绝 · 清空选择」；`ozRetBatchGo(mode)` 二次确认弹窗（拒绝必填原因 `#ozRetWhyB`：商品已使用 / 退回商品与订单不符 / 超过退货期限），`ozRetBatchDo` 批量推进为「等待寄回」或「已拒绝」；`state.ozRetPick` / `ozRetPageIds`。
+- `ui.js`：`OZ_PICK_ACTS` 增 `ozOrdPick / ozRetPick`，change 处理增 `ozOrdPickAll / ozRetPickAll`，路由切换重置 `ozFShop / ozOrdPick / ozRetPick`，`ozFulReset` 增 `ozFShop`，`ozonAct` 增 `ozOrdPickClear / ozRetPickClear / ozOrdBatchGo / ozOrdBatchDo / ozOrdExport / ozRetBatchAccept / ozRetBatchRefuse / ozRetBatchDo`。
+- `css/ozon.css`：删除旧 `.ozOvKpis` 4 列大卡，改为 `.ozOvKpis`（3 列，≤1140 单列）/ `.ozOvBlk` / `.ozOvCells`（2×2 格）/ `.ozOvCell` / `.ozOvTbl` / `.ozOvTodo`（table-layout:fixed，行高 42px）/ `.ozPri`（P0/P1/P2）/ `.ozOvAct` / `.ozFulGrid .bulkDock`。
+- 文档与接口口径：`api-docs.js` 履约总览条目按新结构重写（三组 KPI 口径 / 摘要与优先队列 / 模式与店铺表 / 多店铺与批量说明）；README `orders.js` 行与 AGENTS `orders.js` 行同步。
+- 版本：`index.html` —— `css/ozon.css` 20261224-32、`js/platforms/ozon/ui.js` -24、`js/platforms/ozon/orders.js` -6、`js/platforms/ozon/api-docs.js` -20。
+- UI 收口（同日二改，用户反馈「趋势图大量留白 / 发货交接与退货管理统计条太宽」）：趋势图 `adChart` 设计宽高由 1080×300 改为 600×286（与半栏卡片同比例，不再被 `min-height:200px` 撑出上下留白），`.ozOv .panels.duo` 加 `align-items:start`、`.adChartWrap` 限宽 640px、副标题收短、`货件列表 →` 链接 `white-space:nowrap`；`.ozFulMetrics` 由「一张 4 等分大卡条 + 8% 内边距」改为 4 张紧凑指标卡（`flex:1 1 180px;max-width:272px;padding:12px 14px 12px 12px`，图标 34px、数值 21px），≤880 容器改 2×2，货件列表 / 发货交接 / 退货管理三页一致；`css/ozon.css` -38、`js/platforms/ozon/orders.js` -7。
+- 回归（/tmp 副本无头 Chrome，收尾已清理）：`node --check` orders.js / ui.js / api-docs.js 通过；u1 / u2 / u3 × 156 路由 468 次渲染 0 异常、0 空页、0 坏值；总览 12 格 KPI 文案与数值、3 个分区、7 行待办（行高 45–46px）、漏斗 4 段、摘要渲染正常；KPI「有效订单」点击落到货件列表且 active 筛选为「有效订单」18 件（首页 10 行）；店铺 chips 过滤生效（货件列表 10 → 6 行）；发货交接多选 3 件 → 弹窗 2 组 + 跳过 1 件 → 确认后状态推进；货件列表勾选 2 件 → 导出 CSV 无异常、全选 10 件、清空选择后批量条消失；退货管理多选 2 单 → 批量拒绝（必选原因）→ 均变「已拒绝」，批量接受 → 「等待寄回」；u3 三页勾选框 0 个、批量条 0 个，u2 可勾选；1440 / 1180 / 980 三档宽度无横向溢出、12 格 KPI 等高 76px 且无截断。
+
+## 第 117 轮（2026-12-24 · Ozon 财务对账：财务概览看板精细化 + 利润分析公式链 + 多店铺维度）
+
+- 背景：用户反馈 ① 财务概览太简陋、看板粗糙；② 利润分析顶部 6 格大指标（2×3）不合理——「已核销调整 ₽0.00」与利润同级堆两行、把利润等式拍扁，导出按钮脱节；③ 多店铺客户使用时店铺维度不足。按三点重做（`js/platforms/ozon/finance.js` + `css/ozon.css`）。
+- 财务概览（`ozFinanceHome` 重写，拆出 `ozFinSpark / ozFinDelta / ozFinMBar / ozFinProfitSplit / ozFinKpiCard / ozFinTodos / ozFinFlow / ozFinTrendCard / ozFinFeeCard / ozFinSettleCard / ozFinShopTable`）：
+  - 4 张 KPI 卡：环比徽标（费用类反向着色）+ 迷你趋势线（应计净额 / 成交额 / 退款与费用）或利润构成条（广告 / 采购 / 利润占应计净额）+ 3 项子指标（日均 / 净额率 / 每单、订单 / 客单价 / 退款率、退款本金 / 平台费用 / 费用率、利润率 / 调整后 / 上期利润），整卡可点下钻（profit→利润分析、gmv→应计明细销售收入分类、fees→类型聚合、revenue→日汇总）。
+  - 待处理事项 4 格（回单有差异 / 回单待核对 / 应计差异待核销 / 结算单等待付款）：笔数 + 金额或差额 + 说明，点击带筛选直达（新增 drill 键 `paymentsDiff / paymentsWait / paymentsUnpaid / reconPending`，`ozFinDrillTo` 同步设置 `ozPayF`）。
+  - 钱去哪了：成交额堆叠条（退款本金 + 六类费用 + 广告 + 采购成本 + 预估利润，条宽 = 占成交额比）+ 10 项图例（金额 + 占比，均可点：费用 → 应计明细分类、广告 → 广告投放、采购 → 利润分析费用结构、利润 → 利润分析）+ 口径等式（成交额 − 退款与费用 = 应计净额 − 广告 − 采购 = 预估利润）。
+  - 应计净额趋势重画（`ozFinTrendCard` SVG）：本期柱 + 上期虚线 + 本期日均线 + 最高 / 最低 / 上期日均，柱悬停显示本期与上期。
+  - 费用构成：新增列头，6 类费用 + 退款本金逐行显示 占成交额 / 每单 / 金额，卡头汇总费用合计 / 费用率 / 每单。
+  - 结算与回款：4 阶段卡（等待付款 / 待核对 / 有差异 / 已匹配 = 笔数 + 金额 + 说明），卡头回单登记实收与笔数、余额快照 待结算 / 可提现，点击进结算单并预置阶段筛选。
+  - 各店经营对比：排名 + 成交额 / 应计净额 / 预估利润（各带全店占比细条）+ 费用率 + 退款率 + 利润率 + 待核销差异 + 余额 + 环比 + 查明细；多店时 tfoot 合计行（与顶部 KPI 同源）、单店范围隐藏合计；标题副文案显示当前范围（全部 3 家 / 1 家店铺（蓝鲸旗舰））。
+- 利润分析：`ozFinMetrics` 六格改为 `ozFinProfitEq` 利润公式链——应计净额 − 广告花费 − 采购成本 = 预估利润 + 已核销调整 = 调整后利润（6 步 + 运算符，每步附占成交额 / 利润率 / 笔数），下方成交额去向堆叠条 + 5 项图例；导出按钮从表格上方移到页头（与页签同组 `.ozFinHeadOps`）。`ozFinProfit` 增 `adjN`（已核销笔数）。
+  - 店铺利润：排名、成交额 / 预估利润占比条、利润率、已核销调整、调整后利润、环比（盈亏着色）、多店合计行。
+  - 商品利润：新增店铺筛选 chips（`state.ozPfShop`，`ozFilter` 切换，`ozFinClear` / 切路由重置）+ 筛选范围小计条（筛选范围 / 成交额 / 预估利润 / 亏损商品数），占比条按筛选范围重算。
+  - 费用结构：保留当前范围费用结构，新增「各店费用率对比」表（店铺 × 成交额 / 退款率 / 六类费用率 / 费用率合计 / 净额率，含合计行）。
+- 对账中心：新增「按店铺汇总 · 近 N 天」卡（逐店差异笔数 / 待核销 / 已核销 / 待核销差异 / 已核销差异）。
+- 样式（`css/ozon.css` 末尾新增的财务批次块）：`.ozFinKpis / .ozFinKpi / .ozFinDelta / .ozFinSpark / .ozFinSplit / .ozFinTodos / .ozFinTodo / .ozFinFlow* / .ozFinLegend / .ozFinTrendFoot / .ozFinFeeHead / .ozFinStages / .ozFinStage / .ozFinShopTbl / .ozFinRank / .ozFinCellSub / .ozFinMBar / .ozFinEq* / .ozFinHeadOps` 与 1180 / 700 两档响应式。
+- 版本：`css/ozon.css` 20261224-35（含并发轮次递增）、`js/platforms/ozon/finance.js` 20261224-7、`js/platforms/ozon/ui.js` 20261224-25（切路由重置 `ozPfShop`）。
+- 回归（/tmp 副本无头 Chrome）：`node --check` finance.js / ui.js 通过；u1 全量 156 路由 0 异常 0 空页 0 坏值；财务概览 4 KPI / 3 趋势线 / 4 待办 / 10 图例 / 4 阶段卡 / 3 店行 + 合计行 / 1 趋势图，下钻实测：profit→利润分析、paymentsDiff→结算与提现且 `ozPayF='有差异'`、reconPending→对账中心且 `ozReconSt='待核查'`、ad→广告投放、cost→利润分析费用结构、logistics→应计明细按分类（logistics）；利润分析 6 步公式 + 5 运算符 + 3 店 + 合计行 + 5 图例；商品利润 4 个店铺 chips，选「蓝鲸旗舰」后 10 行、范围条 成交额 ₽2,742,239.00 / 预估利润 ₽532,626.53 / 亏损 3 个；费用结构 2 表；对账中心 3 个 h3 含「按店铺汇总 · 近 14 天」；单店范围：概览 1 行 0 合计、页头显示「1 家店铺（蓝鲸旗舰）」，利润 1 行 0 合计；7 天口径 0 坏值；u2 / u3 五页 0 坏值、待办与阶段卡可看可点、对账中心核销 / 批量按钮 0 个。
+
+## 第 118 轮（2026-12-24 · Ozon 广告投放：总览收口留白 + 广告模块多店铺维度补齐）
+
+- 背景：用户对第 114 轮广告总览截图反馈 ① 留白太多（花费结构整卡横向拉满、表格行高松散；最近策略执行被左侧「需关注」拉高，底部大片空白，且策略名被裁切）；② 整个广告模块要再考虑多店铺场景。Shopee 不动，只改 Ozon（`js/platforms/ozon/ads.js` + `css/ozon.css` + `index.html`）。
+- 广告总览重排（`ozAdBoard`）：
+  - KPI 8 卡收掉 `min-height:112px`（内边距 16→13px，三行内容贴齐）；「活动数」副文案改为「N 家店 · 暂停 x · 结束 y · 共 z」。
+  - 第二行：花费与成交额趋势（2fr）| 每日 ROAS（1fr）。
+  - 第三行（新增 `.ozAdOvRow--half` 1fr | 1fr）：花费结构（160px 环形 + 隐藏原图例，右侧 3 条紧凑结构条 `ozAdMixRow`：名称 / 活动数 / 花费 + 占比条 + 占比 · 成交额 · ROAS · ДРР）| 最近策略执行（`ozAdFeedRow` 列表行：时间 / 策略名+ID+触发 / 命中·执行，不再用宽表格，长名省略不裁切）；两卡等高（实测 344 / 344px）。
+  - 第四行：按店铺（3 店 + 合计，9 列）整宽；第五行：需关注活动整宽 7 列（新增「店铺」列：活动 / 店铺 / 提示 / 花费 / ROAS / ДРР / 操作）。
+  - 卡片间距 16→14px、内边距 18/20→16/18px，标题下边距 12→10px。
+- 多店铺：
+  - 广告活动页新增「店铺」下拉筛选（`state.ozAdShop`，仅 Performance 授权店铺 > 1 家时显示；`ozAdList` 过滤，`ozAdClear` 重置）；实测选蓝鲸家居 → 6 行全为该店。
+  - 需关注活动表补「店铺」列。
+  - 广告策略：新增 `ozAsShops(res)`，卡片摘要加「覆盖 N 家店」+「店铺分布 · 蓝鲸旗舰 2 / 木棉优选 2 / 蓝鲸家居 1」；新建 / 编辑弹窗试算同步显示覆盖店铺数。
+- 版本：`css/ozon.css` 20261224-36、`js/platforms/ozon/ads.js` 20261224-9。
+- 回归（/tmp 副本无头 Chrome）：`node --check ads.js` 通过；总览 / 表格 / 结构条 / 策略执行行溢出检测全 0；u1 / u2 / u3 × 156 路由 0 异常 0 坏值；看板「广告花费」= 总览合计 = ₽115,925；范围切换 全部 23 / ₽115,925 · 蓝鲸跨境 16 / ₽74,787 · 木棉贸易 7 / ₽41,138 · 俄罗斯 17 / ₽94,896 · 哈萨克斯坦 6 / ₽21,029 · 蓝鲸家居 6 / ₽21,029。
+
+## 第 119 轮（2026-12-24 · Ozon 财务对账：修趋势卡留白 + 利润链路随页签 / 店铺筛选联动）
+
+- 财务概览「应计净额趋势」卡留白：趋势图高度 236→352（`ozFinTrendCard` viewBox 720×352），`.ozFinPanels>.card` 改 flex 列布局、卡内说明 `.hintTxt` 用 `margin-top:auto` 沉底，图表区撑满卡片高度，与右侧「费用构成」等高对齐（实测 1600 宽：趋势图 336px，说明前间距 0，无空档）。
+- 利润分析「利润链路」点页签 / 选店铺不变的问题：
+  - `ozFinProfitEq(pf,ctx)` 增加页签上下文：标题「利润链路 · 店铺利润 / 商品利润 / 费用结构」，副文案标明当前范围（全部 N 家店 / 某店（商品利润店铺筛选））。
+  - 商品利润页签额外挂 商品数 / 销量（估）/ 亏损商品 三项；费用结构页签挂 费用项 / 费用率 / 退款率（`.ozFinEqExtra`）。
+  - `ozProfitPage` 按页签取数：商品利润页签且 `state.ozPfShop` 有值时 `pf` 按所选店铺重算（`ozFinProductProfit` 复用同一份 `pf`，链路、堆叠条与表格同源），选「蓝鲸旗舰」后链路变为 应计净额 ₽2,168,042.00 − 广告 ₽53,758.00 − 采购 ₽1,581,657.47 = 预估利润 ₽532,626.53，商品数 10 / 销量 2173 件 / 亏损 3 个。
+- 版本：`css/ozon.css` 20261224-37、`js/platforms/ozon/finance.js` 20261224-8。
+- 回归（/tmp 副本无头 Chrome）：财务概览两卡等高无留白；利润分析三页签 + 商品利润切「蓝鲸旗舰」后链路标题 / 范围 / 6 步数值 / extra 均正确联动，0 坏值；u1 / u3 财务五页 0 坏值；截图复核 1600 宽布局正常。
+
+## 第 121 轮（2026-12-24 · Ozon 广告总览：KPI 卡与区块标题视觉加强）
+
+- 背景：用户反馈广告总览 KPI「看着就是黑字」，希望加强设计感（Shopee 不动，仅 Ozon 广告总览）。
+- KPI 8 卡（`ozAdBoard` + `.ozAdOvStat*`）：每卡配专属强调色（`--c`）—— 左侧 3px 色条 + 右上角同色柔光渐变底 + 同色描边；头部改为「图标徽标（24px 圆角底 + Lucide 线性图标）+ 加粗标签」：Megaphone 紫 / CircleDollarSign 蓝 / TrendingUp 绿 / Percent 琥珀 / MousePointerClick 天蓝 / Layers 靛 / Wallet 紫 / TriangleAlert 红（无异常时为 ShieldCheck 绿）；「广告花费」头部加环比胶囊徽标（▲ 绿 / ▼ 红，与副文案同一数值口径）；「在投周预算」数值下加已用占比进度条；数值按强调色着色（花费 / 成交额主数值保留深色），需关注有异常时整卡淡红底（`.isHot`）并着色；hover 描边加深 + 微上浮。
+- 区块标题：6 张卡片的 h3 前统一加 24px 同色图标徽标 `.ozAdH`（趋势 ChartNoAxesCombined / 每日 ROAS TrendingUp / 花费结构 Layers / 最近策略执行 Zap / 按店铺 Store / 需关注 TriangleAlert）。
+- 版本：`css/ozon.css` 20261224-41（含并发轮次）、`js/platforms/ozon/ads.js` 20261224-11。
+- 回归（/tmp 副本无头 Chrome）：`node --check ads.js` 通过；14 天 / 7 天 / 单店（哈萨克斯坦 ₽21,029）下 8 卡无溢出、无换行；u1 / u2 / u3 × 156 路由 0 异常 0 坏值；看板广告花费 = 总览合计 ₽115,925 不变。
+
+## 第 120 轮（2026-12-24 · Ozon 仓储与供货：三页收口留白 + 多店铺筛选 / 分店风险小结）
+
+- 背景：用户对第 115 轮「仓库与配送」截图反馈 ① 设计不好、留白多；② 要考虑多店铺场景。原三页为「dxPills 状态胶囊独占一行 + ozOlBar 工具栏左侧整行空白（只有搜索在右）」两段式，标题副文案过长时「新建」主按钮被挤到下一行；表格固定列宽合计 1054–1092px，在 1280–1320 窗口下被横向裁切；页面只按 `ozScoped()` 聚合，页内无法按店铺看 / 筛（`js/platforms/ozon/supplies.js` + `ui.js` + `index.html`，Shopee 不动）。
+- 三页版式统一（对齐在线商品页 `ozOlBar(chips, tools, ph)` 单行工具栏）：
+  - 标题副文案收短（仓库与配送「6 个仓 · FBO 2 · FBS 2 · rFBS 1 · FBP 1 · 在仓 80 SKU / 3,648 件 · 截单仅 FBS / rFBS 生效」；供货单「草稿 → 货位 → 时间窗 → 通行证 → 交接 · 共 6 单 · 待处理 2 · 在途 820 件」），主按钮回到标题行右侧，不再独占一行。
+  - 状态 / 渠道筛选由 `dxPills` 胶囊改为 `ozChip`（工具栏左侧，`ozOlBar`），右侧为店铺筛选 + 排序 / 天数 + 搜索；1320 宽实测三页工具栏均为单行（barH 34px，原 76px）。
+  - 列宽重排并按 1280–1320 收敛：仓库与配送 6 列（类型列保留，状态「已归档」并入仓库名 meta，截单 / 交接并入「配送方式 / 截单」列）合计 844px；供货单 6 列（时间窗并入「状态 / 时间窗」列，货位数并入「数量 / SKU / 货位」列）合计 888px；补货计划 9 列固定合计 690px（商品列 auto 在 1320 宽下 162px，原 1200 宽下被压到 30px 不可读）。1320 / 1440 实测 `table.scrollWidth == wrap.clientWidth`，无横向裁切。
+  - 底部口径说明各压到 2–3 行（完整接口路径留在右下角 API 弹窗）。
+- 多店铺：
+  - 仓库与配送 / FBO 供货单：工具栏右侧新增店铺下拉（`ozSupShopSel()` / `ozWhShop` / `ozSupShop`，选项带计数「蓝鲸旗舰 · 4 仓」「木棉优选 · 5 单」，顶部范围只选 1 家店时自动隐藏）；筛选后头部统计、类型 / 状态胶囊计数全部按所选店铺联动（如选蓝鲸家居：仓库 1 个仓 · FBP 1 · 8 SKU / 369 件；供货单 共 1 单）。
+  - 新建卖家仓（`ozWhNew` → `ozWarehouseForm(null,{shop})`）按当前店铺筛选预选所属店铺（该店不支持 FBS / rFBS 时回落到可选店）；新建供货单草稿（`ozSupNewModal`）默认目的仓取所选店铺的 FBO / FBP 仓，目的仓下拉按店铺 `optgroup` 分组。
+  - 补货计划：新增「按店铺」胶囊行（`ozRplShop`，`按店铺 全部 37 · 蓝鲸旗舰 20 · 风险 12 · 木棉优选 11 · 风险 1 · 蓝鲸家居 6 · 风险 4`，风险 = 已断货 + 紧急），点店名即筛该店，头部断货风险 / 预警 / 有缺口 / 滞销与渠道计数同步联动；右侧为近 14 / 7 天日均与排序；搜索保留在状态 + 渠道胶囊行右侧（720 + 230 = 950px 单行）。
+- 二改（用户反馈 1280 窗口下「FBO 供货单」工具栏仍是「胶囊一行 + 店铺 / 排序 / 搜索另起一行且左侧整段空白」）：三页统一包一层 `.ozSupWrap`（`css/ozon.css` 末尾紧凑样式：`ozOlBar` 不换行、胶囊 padding 5/8 + 12px、下拉 32px、搜索框 164px，1120px 以下才允许换行），实测窗口 1200 / 1280 / 1440 三档工具栏均为 32px 单行、`scrollWidth ≤ clientWidth` 无溢出；供货单列宽再收 6 列合计 870px（1200 窗口内容宽 876 不再横向滚动）；三页搜索占位收短为「搜索仓库 / ID / 城市」「搜索单号 / 目的仓」「搜索商品 / offer_id」避免窄框被截字。
+- 回归（/tmp 副本无头 Chrome，收尾已清理）：`node --check` supplies.js / ui.js 通过；u1 / u2 / u3 × 156 路由 468 次渲染 0 异常 0 坏值 0 空页；三页 `[data-act]` 点击 16 项 0 异常；多店铺功能回归 9 项全过（按店筛选行数 / 统计联动、新建卖家仓按店预选与回落、新建供货单默认目的仓 = WH-FBP1 且 optgroup 分组、补货按店胶囊只出该店行、顶部范围单店时隐藏店铺筛选）；1280 窗口三页工具栏单行 32px、无溢出、表格不超宽（tw=0），1200 / 1440 同步量测通过；截图复核三页无裁切。
+- 版本：`js/platforms/ozon/supplies.js` 20261224-3、`js/platforms/ozon/ui.js` 20261224-27、`css/ozon.css` 20261224-45。
+
+### 第 110 轮补充（2026-12-24 · 营销总览：布局整改 + 全部店铺营销 BI 板 + 多店扩展）
+- 布局：原 6 张游离 KPI 卡（5 + 1 落单）改为 **3 组 × 4 格分组 KPI**（复用履约总览 `ozOvKpis / ozOvBlk / ozOvCell`）：促销结果（促销带动成交 ₽2,326,500 / 促销订单 1,067 / 参与买家 1,021 / 覆盖商品 19）· 进行中（进行中促销 14 / 进行中平台活动 9 / 已加入活动商品 38 / 生效中促销码 6）· 待处理与自动化（待处理折扣申请 7 / 3 天内结束的促销 0 / 已暂停的促销 5 / 运行中批量策略 7），任意宽度 2×2 不落单、无截断文案。
+- 新增「店铺营销表现」BI 表（`ozMvBoard` + `ozOrderGrid`）：全部授权店铺按促销成交降序，占比条 + 占比%、促销订单、客单价、进行中促销、进行中平台活动（已加入商品）、生效中促销码（核销）、待处理折扣申请、操作「看促销 →」；多店带「全部店铺合计」行，单店范围自动隐藏合计；跟随顶部「主体 / 市场 / 店铺」范围。
+- 店铺变多：超过 5 家先折叠显示前 5，`ozMvAll` 展开全部 / 收起；「看促销 →」`ozMvShop` 写 `state.shop` 切到单店并直达我的促销，单店范围表头出现「查看全部店铺」`ozMvShopAll`；切路由重置 `state.ozMvAll`。
+- 权限：`OZON_RO_ACTS` 增 `ozMvAll / ozMvShop / ozMvShopAll`（均为只读可用的筛选 / 跳转动作）。
+- 版式：两列面板改 `align-items:start`（较短一侧不再被拉出大块空白）；`README.md` / `AGENTS.md` / `api-docs.js` 营销概览条目同步。
+- 版本：`index.html` 中 `css/ozon.css` 20261224-41、`ozon/ui.js` -26、`ozon/marketing.js` -11。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 通过；营销四页 × 三角色 12 次渲染 0 异常 0 坏值（全量路由探针余 1 处坏值为并行会话 `ads.js` 的 `Percent` 图标不在 icons 表，与本轮无关）；总览 3 组 / 12 格 / 店铺表 3 店 + 合计 4 行；点「看促销」→ 我的促销 + 单店范围；单店回总览 1 行无合计且有「查看全部店铺」；点回全部 4 行；主体=蓝鲸跨境时 2 店 + 合计 3 行；只读角色「看促销」可用；总览页按钮点击 0 异常；1440 宽截图核对布局。
+
+
+## 第 122 轮（2026-12-24 · Ozon 广告总览：需关注活动加分页）
+
+- `ozAdBoard` 中「需关注活动」表由整表平铺改为每页 5 条（全量 9 个 → 2 页），页脚 `.ozAdPager` 显示「第 x / y 页 · 共 N 个」+ 上一页 / 下一页（新增动作 `ozAdRiskPg`，状态 `state.ozAdRiskPg`，超出页数自动收敛；切近 7 / 14 天与切 Tab 时重置到第 1 页）；仅 1 页时不显示分页条。表格列与数值口径不变。
+- 标题副文案保留「共 N 个」总数；`.ozAdPager` 右对齐、按钮复用 `.text`。
+- 版本：`css/ozon.css` 20261224-42、`js/platforms/ozon/ads.js` 20261224-12。
+- 回归（/tmp 副本无头 Chrome）：`node --check ads.js` 通过；全量 9 个分 5 + 4 展示，上一页 / 下一页切换正常、首末页按钮禁用；单店（哈萨克斯坦 2 个）不显示分页；u1 / u2 / u3 × 156 路由 0 异常 0 坏值；看板广告花费 = 总览合计 ₽115,925 不变。
+
+### 第 110 轮再补（2026-12-24 · 营销总览：左右对齐 + 店铺维度补齐 + 分页）
+- 左右对齐：两组两列面板改 `align-items:stretch` 等高；左栏（节奏柱图 / 成交 TOP5）撑高后，右栏「待办」每条 `flex:1`、「按机制分布」`justify-content:space-between` 均分铺满，左右卡片底部齐平，不再一侧留大块空白。
+- 店铺 BI 缺的维度补齐：新增 **促销买家** 列；「进行中促销」补 **待开始 / 共 N 个**；「进行中平台活动」补 **已加入 · 自动加入**；合计行同步全部新列（促销买家 1,021 人、进行中 14 / 待开始 4 / 共 30、平台活动 9 · 已加入 38 · 自动 30）。
+- 店铺多了改 **分页**：去掉「折叠前 5 + 展开全部」，改为每页 5 家（`state.ozMvPage` + `ozMvPage` 动作，底部「共 N 家店铺 · 每页 5 家 · 第 x / y 页 · 上一页 / 下一页」）；合计行始终为当前范围全部店铺汇总，不随分页变化；下钻单店 / 回全部店铺重置到第 1 页；`OZON_RO_ACTS` 把 `ozMvAll` 换成 `ozMvPage`。
+- 版本：`css/ozon.css` 20261224-43、`ozon/ui.js` -28、`ozon/marketing.js` -12、`ozon/api-docs.js` -22。
+- 回归（/tmp 副本无头 Chrome，内存中增至 11 家店）：每页 5 行 + 合计 = 6 行、共 11 家 / 3 页、翻页 / 上一页禁用态 / 回第 1 页正常；下钻单店 1 行无合计且有「查看全部店铺」、回全部重置第 1 页；只读角色可翻页（ozMvPage）；两行面板左右 bottom 实测齐平（1358/1358、1734/1734）；1440 宽截图核对布局；营销四页三角色渲染 0 坏值。
+
+
+## 第 123 轮（2026-12-24 · Ozon 广告总览：按店铺表加分页）
+
+- 「按店铺」表改为每页 2 家店（全量 3 家授权店 → 第 1 页 2 家 + 第 2 页 1 家），每页底部保留全范围「合计」行；页脚复用 `.ozAdPager`：显示「第 x / y 页 · 共 N 家店」+ 上一页 / 下一页（新增动作 `ozAdShopPg`，状态 `state.ozAdShopPg`，越界自动收敛；切近 7 / 14 天与切 Tab 重置到第 1 页）；只有 1 家店（如单店范围）时不显示分页条。
+- 版本：`js/platforms/ozon/ads.js` 20261224-13（CSS 复用已有 `.ozAdPager`，未改样式文件）。
+- 回归（/tmp 副本无头 Chrome）：`node --check ads.js` 通过；全量 3 家 → 2 + 1 条 + 合计行，翻页 / 回第 1 页 / 页码越界收敛正常；单店不显示分页；需关注活动分页（5 + 4）不受影响；u1 / u2 / u3 × 156 路由 0 异常 0 坏值；看板广告花费 = 总览合计 ₽115,925 不变。
+
+
+## 第 124 轮（2026-12-24 · Ozon 订单与履约：总览双卡等高对齐 + 扩池数据 + 发货交接分页）
+
+- 对齐：履约总览「近 7 天订单与履约趋势」与「订单履约漏斗」两张卡改等高（`.ozOv>.panels.duo{align-items:stretch}`，两卡纵向 flex；趋势卡底部新增 7 天合计条 `.ozOvSum`「7 天订单 31 单 · 取消 4 单 · 退货申请 11 单 · 成交金额 ₽58,180」贴底，漏斗卡 `.adFunnel{flex:1}` + 口径说明贴底）；≤1140px 自动上下堆叠。1440 实测 559×405 / 559×405，1280 实测 483×394 / 483×394。
+- 数据扩池：`ozPostingSeed` 追加 22 条货件（共 43：FBS-5510012-0008~0016、FBO-3301882-0006~0008、rFBS-7700211-0008~0013、FBP-6600431-0005~0008，覆盖 待审核 / 待组装 / 待交运 / 配送中 / 已送达 / 已取消 / 已退货）；`ozReturnSeed` 追加 9 条退货（共 16）。总览 KPI 随之变为 订单 43 / 成交 ₽82,170 / 客单价 ₽2,162 / 取消率 11.6% / 待处理 11 / 逾期 2 / 配送中 9 / 已送达 16 / 退货单 16 / 退货率 37.2% / 待决策 4 / 已退款 ₽7,660；漏斗 43 → 38 → 27 → 16。
+- 旧缓存：`ozLoad()` 的种子合并表原按 `id` 合并，货件主键是 `no` 导致旧缓存不会补新货件，改为货件按 `no` 合并（`merge(k, k==='products'?'offerId':k==='postings'?'no':'id')`）；实测旧缓存 21/7 重载后自动补齐为 43/16。
+- 分页：`orders.js` 新增 `ozFulPage(list,key,size)` / `ozFulPager(r)`（状态 `state.ozFpg_<key>` / `state.ozFpgN_<key>`，动作 `ozFulPg` 并入 `OZON_RO_ACTS` 只读可翻页，每页 10 / 20 / 50）。发货交接「交件队列」11 条 → 2 页（全选仅作用于当页），「交接与物流记录」口径由「待办中已有交接单 / 已交运」放宽为「已交运 / 配送中 / 已送达 / 已退货」全部货件（28 条 → 3 页，进度列按 制单中 / 待交运 / 已交运 / 配送中 / 已送达 / 已退货 展示）；货件列表 43 条 5 页、退货管理 16 条 2 页。
+- 顺手修：`ozon/ads.js` 广告总览 KPI「费用占比 ДРР」图标 `Percent` 不在 icons 表导致渲染 `undefined`，改用 `TicketPercent`。
+- 版本：`js/platforms/ozon/data.js` 20261224-22、`orders.js` -9、`ads.js` -14（`css/ozon.css`、`ui.js` 已在前次 bump）。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 通过；u1 / u2 / u3 × 156 路由 0 异常 0 坏值；总览 12 格 KPI 7 行待办 4 行模式 3 行店铺；点 KPI「待处理」直达货件列表并按 ozOrdF 过滤；勾选 2 件 → 批量执行弹窗确认后清空；全选当页 10 件；只读角色无勾选列 / 无批量条但可翻页；旧缓存自动补齐 43/16。
+
+
+## 第 125 轮（2026-12-24 · Ozon 财务概览：应计净额趋势卡去留白）
+
+- 问题：`.ozFinPanels` 两卡等高（stretch）+ 提示行 `margin-top:auto` 贴底，图表 SVG 高度只看宽度，导致 1200–1500 宽时趋势卡比费用构成卡矮 30–95px，空白全堆在「上期日均」与提示行之间；1920 宽时反过来费用构成卡底部留白约 100px。
+- 修复：趋势卡在「最高 / 最低 / 上期日均」下方新增 4 格统计条 `.ozFinTrendTiles`（本期合计 / 上期合计 / 日均环比 / 峰谷差，`flex:1 1 auto` 自适应吸收多余高度，≤640px 变 2 列）；费用构成各行 `.ozFinPanels .ozFinFee{flex:1 1 auto}` 均分多余高度；两卡仍保持等高对齐、提示行仍贴底。
+- 实测（/tmp 副本无头 Chrome）：900 / 1200 / 1280 / 1440 / 1600 / 1920 六个宽度趋势卡底部空隙与费用卡底部空隙均为 0，两卡等高（505 / 519 / 559 / 615）；1440 截图核对布局。
+- 版本：`css/ozon.css` 20261224-46、`js/platforms/ozon/finance.js` 20261224-9。
+- 回归：`node --check finance.js` 通过；u1 / u2 / u3 × 156 路由 0 异常 0 坏值；财务五页按钮点击 96 次 0 异常。
+
+## 第 126 轮（2026-12-24 · Ozon 经营概览：运营线重做为多店 / 多国 / 多主体 BI 主看板 + 新增经营分析）
+
+- 问题：旧「经营看板」只有 16 格 KPI + 单条趋势 + 简单排行，看不出「多店铺谁在拖后腿、哪个国家 / 类目贡献增量、利润在哪一层被吃掉」，也没有按国家维度组织的数据视图；且趋势图与 KPI 只能看合计，不能下钻到店铺 / 国家。
+- 菜单与路由：`ozon/经营概览` 四页 = **经营总览（默认）· 经营分析 · 商品分析 · 流量分析**；旧路由 `ozon/经营概览/经营看板` 经 `legacyRoutes` 映射到经营总览；Ozon 路由 28 → 29、全站 156 → 157；`api-docs.js` 条目 29 → 30（经营看板 → 经营总览，新增经营分析）。
+- 经营总览 `ozBizOverview`（dashboard.js）：结论条 `ozBizSignal`（本期成交额 / 环比 / 增量主因 / ДРР 最高店铺 / 整体 ROAS / 国家占比 / 履约异常，带经营分析与财务概览直达）→ 4 主 KPI（成交额 / 订单数 / 客单价 / 应计净额，强调色卡 + 环比胶囊 + 迷你趋势 + `data-metric` 切趋势大图）→ 4 组 16 小卡（流量与转化 / 广告投放 / 履约与售后 / 费用与盈利；2 列、≥1720 宽 4 列；比率类环比用 pp，逾期卡警示色）→ 趋势大图（本期柱 + 上期虚线 + 订单右轴）→ 店铺对比矩阵（占比条 + 环比 + ROAS / ДРР / 取消率 / 退货率 / 应计净额 / 错误指数条 + 健康状态灯，合计行与顶部范围一致，点店铺下钻）→ 各店铺成交额走势小倍数图 → 国家经营摘要（按店铺 `market` 聚合，RU / KZ，点国家下钻）→ 经营漏斗 → 费用构成环形（链利润分析 / 应计明细）→ 每日订单与取消 / 退货 → 商品成交额 TOP8 → 值得关注（7 类规则异常：逾期货件 / 退货待决策 / 零库存 / 价格指数不利 / 错误指数接近免罚线 / API Key 到期 / 低库存，每条带直达按钮）。
+- 经营分析 `ozBizAnalysis`：利润公式链（成交额 − 退款本金 − Ozon 费用 = 应计净额 − 广告花费 − 采购成本 = 预估利润，逐项本期 / 上期 / 环比 / 占成交额）→ 环比增量拆解 `ozBizContrib`（按店铺 / 国家 / 一级类目三列条，Σ 类目增量 = Σ 店铺增量 = 整体增量）→ 多店对比（9 指标切换，排名 / 占比 / 环比 / 14 天折线 + 合计行）→ 国家对比（含 `只看该国`）→ 类目结构 → 周度对比（近 4 周，每 7 天一段）。
+- 动作与角色：`ozonAct` 新增 `ozBizScope`（`all` / `shop:i` / `market:名称` 写回 `state.ozShop` / `state.market` 后 render），并入 `OZON_RO_ACTS`，只读角色也可下钻；KPI 切指标走通用 `data-metric`、指标切换走只读 `ozSort`。
+- 样式（`css/ozon.css` 末尾 `.ozBiz*`）：KPI 卡强调色左条 + 渐变底 + 迷你趋势；分组小卡 2 × 2；店铺矩阵 `.ozBizTbl` 数值右对齐等宽数字；国家卡 / 小倍数图 / 异常清单；`.ozBizGroups` 1440 宽默认 2 列（避免 4 列时小卡标签被截断），≥1720 才 4 列；`.ozBizTrend>*`、`.ozBizBars` 撑满宽度（覆盖全局 `button` 居中收缩）；`.ozBizLinks` 不换行。
+- 联动下钻：主 KPI 点击切趋势指标；店铺行点店铺 → 顶部范围收窄为该店；国家卡 / 国家对比「只看该国」→ 顶部 `state.market` 切到该国；结论条与告警直达经营分析 / 财务概览 / 履约总览 / 商品分析 / 广告。
+- 口径与等式：国家聚合 = 店铺 `market`；Σ 国家 = Σ 商品 = 汇总成交额（14 天 5,019,307）；Σ 近 4 周 = 28 天成交额；广告花费 115,925 = 广告投放 campaign 合计；应计净额 3,782,361、预估利润 1,416,257 与财务对账同源。待授权店（澄海家居）不进任何统计。
+- 版本：`css/ozon.css` 20261224-48、`js/core/navigation.js` 20261224-5、`js/platforms/ozon/ui.js` 20261224-30、`js/platforms/ozon/dashboard.js` 20261224-7、`js/platforms/ozon/api-docs.js` 20261224-23。
+- 回归（/tmp 副本无头 Chrome，端口 9333）：`node --check` 4 个 JS 通过；4 路由 × 4 范围（全部 / 单店 ×3 / 单国 ×2）× 7 / 14 天渲染无 NaN / undefined / Infinity；总览 4 主 KPI / 16 小卡 / 2 国家卡 / 3 店铺小图 / 6 条告警 / 3 行店铺矩阵 + 合计行；切指标、店铺下钻、国家下钻、恢复全部、告警直达、经营分析 9 指标切换、3 角色（u1 / u2 / u3）渲染、只读可下钻、旧路由兼容、1440 / 1280 无横向溢出 —— 0 异常 0 失败。
+- 未做（P2，留待后续）：30 天 / 月粒度（需把 `OZ_HIST` 从 28 天扩到 90 天）；KZ 站卢布折算（当前全站按店铺结算币 RUB 统一展示）；目标达成率与同比（需引入年度历史与 KPI 目标配置）。
+
+## 第 127 轮（2026-12-24 · 平台业务修复、共享入口与公共档案）
+
+- Ozon 广告浏览与执行分离，历史 GMV、现货覆盖和渠道补货拆分。补充草稿和核销失败回滚。两平台撤销前检查写入目标与授权范围。
+- Shopee 包裹数量与整单数量分列，近三天订单与收入明细共用单号、金额和成交规格，补充分摊与取消待同步说明。
+- 统一工作台入口、范围校验和发布任务选择，保留站点发布与 SKU 导入各自的判断。公共档案纳入 Ozon 4 店，Shopee 新连接与经营同步分列。
+- 详细方案、验证边界和后续验收见 README 第 127 轮。沿用原缓存，无新运行依赖。
+
+## 第 128 轮（2026-12-24 · Ozon AI 自动化补齐：每日巡检 + 提醒中心 + 10 类触发源 + 多店铺范围 + 广告策略互斥）
+
+- 背景：Ozon 各业务模块已基本齐备，但 AI 自动化只有 9 类触发源、只有按钮触发、`notify` 无落点、近 7 天趋势计数恒为 0，且与「广告策略自动运行」（AS-900x）职责重叠。
+- 修复 3 个缺陷：① 概览「近 7 天执行趋势」计数由 `tot[d]`（日期字符串索引数组，恒 0）改为 `tot[di]`；② `notify` 成功执行后由 `ozAutoSyncNotices(run)` 写入 `ozDb.automation.notices`（按 执行 ID + 对象 去重），不再「只有成功结果没有落点」；③ 新增 `ozAutoTick()` 每日自动巡检，在 `ozonPage()` 入口调用，每个演示日（`OZ_AUTO_DAY='2026-12-16'`）首次进入任意 Ozon 页时对「运行中且 `lastAuto !== 今日`」的规则各跑一轮（`by='系统调度'`、`trigger='自动巡检（每日一次）'`），写 `lastAuto` 幂等，只读角色不触发；概览顶部条可「立即巡检」。
+- 触发源 9 → 19 类（`OZ_AUTO_TRIG`）：新增 `fulfil` 履约超时（待组装 / 待审核 / 待交运，已逾期或剩余 ≤ 阈值小时）、`retdec` 退货待决策（≥ 阈值天）、`erridx` 错误指数（≥ 下限，默认 0.035）、`disc` 折扣申请待处理（≥ 阈值小时）、`campaign` 平台活动报名（「即将开始」且距开始 ≤ 阈值天，候选按成交占比，活动价 = 现价 ×（1 − 折扣）≥ 促销限制，与平台报名弹窗同口径）、`fin` 对账与结算（结算单有差异 / 待核对 + 应计差异待核查）、`key` 凭证到期（API Key ≤ 提前量 或 未接入 Performance API）、`reject` 审核被拒（附拒因）、`ctr` 低点击率（近 14 天曝光 ≥ 1,000 且 CTR < 下限）、`digest` 每日经营摘要（全自动只读汇总）。
+- 种子规则 9 → 19 条：`AR-1001 ~ AR-1019`（全自动 1 / 需确认 8 / 仅提醒 10）；新增 `AR-1010 ~ AR-1019`，`seq.rule` 抬到 1020、`seq.notice` 100。
+- 规则范围：`shops` 由 `'all'` 扩展为 `'all'` 或店铺索引数组（旧数据 `'all'` 直接兼容）；新建 / 编辑向导第 2 步「执行范围（多选店铺）」+「全选已授权店铺」(`ozAWizAllShops`)，至少选一家；列表 / 详情范围文案支持数组店铺。
+- 动作与动作库：新增 `campaign_enroll` 报名平台活动（审批后写入 `action.members`，重复报名 / 活动结束 / 不在售 / 低于促销限制 / 无库存 均幂等跳过或说明原因）；`notify` API 口径改为「写入提醒中心，可标记已读」；动作库 44 → 49 行（新增折扣申请待处理提醒 / 退货待决策超时提醒 / 店铺错误指数预警 / 审核被拒商品提醒 / 低点击率商品提醒，原未启用行接线到 AR-1010 ~ AR-1019）；护栏新增「广告策略互斥」。
+- 提醒中心：AI 自动化页签 5 → 6 个（概览 / 规则 / 执行中心 / 待人工确认 / **提醒中心** / 动作库与边界）；提醒中心统计 4 格 + 未读 / 已读筛选（`state.ozANticeSt`）+ 列表（规则 / 时间 · 店铺 · 对象 · 内容 · 状态 · 标为已读）+ 全部标为已读；概览 KPI 增加「未读提醒」、新增「最新提醒」卡片（最近 5 条，点击标为已读）；`ozANoticeRead` / `ozANoticeReadAll` 只读角色被拦。
+- 广告策略互斥：AI 自动化广告分支先查 `ozAutoAsHandled(campaignId)`（当日 `adStrategies.lastAuto` 且自动运行记录 `changes` 含该活动）→ 护栏跳过并注明 AS 编号；反向 `ozAsAuto()` 改为 `ozAsApply(s, autoHandled)`，跳过当日已被 AI 自动化成功暂停 / 调预算的活动（`stats.skipped` 注明「互斥跳过」，手动运行不受影响）。
+- 旧缓存兼容：`ozAutoDb()` 补 `notices[]`、`seq.notice ≥ 100`、`seq.rule ≥ 1020`、按 id 补齐 AR-1010 ~ AR-1019；旧规则无 `lastAuto` 时首次进入 Ozon 由每日巡检补跑一轮（实测删掉 AR-1010+ 与 notices 重载后自动补齐 19 条规则、写 51 条提醒，序号无撞号）。
+- 文档：`api-docs.js`「AI 自动化」条目重写（19 类触发源 / AR-1001 ~ AR-1019 / 49 个原子动作 / 提醒中心 / 每日巡检 / 互斥 / 数据模型含 notices）；README 新增 §3.9b 并更新 §2.1 文件表与 Ozon 模块表；AGENTS 快照与目录表同步。
+- 版本：`css/style.css` 20261224-7、`js/platforms/ozon/ui.js` 20261224-31、`js/platforms/ozon/automation.js` 20261224-10、`js/platforms/ozon/ads.js` 20261224-16、`js/platforms/ozon/api-docs.js` 20261224-25。
+- 回归（/tmp 副本无头 Chrome）：`node --check` 5 个 JS 通过；u1 / u2 / u3 × 29 条 Ozon 路由 0 异常 0 坏值；AI 自动化 6 个页签与页面按钮点击 0 异常；每日巡检首进即跑 10 条新规则（执行记录 39 → 49、提醒 31 条未读、待确认 41）；AR-1014 同意执行成功写入 ACT-6902 members（+3，活动价 ≥ 促销限制）；互斥实测 AR-1001 对 AS-9001 已处理活动输出护栏跳过；旧缓存重载自动补齐；近 7 天趋势柱计数 28 / 32 / 36 / 35 / 31 / 26 / 453 非 0。
+- 未做（留待后续批次）：经营概览「经营分析」单列页合并决策、订单两套口径标注、交运扣库存 / 退货退款回流财务（数据回流批次，本轮未动）。
+
+## 第 129 轮（2026-12-24 · Ozon 经营概览四页细化：多店铺场景 + 柱线图 + 图表补齐 + 可执行洞察）
+
+- 背景：第 126 轮交付经营总览 / 经营分析后，用户反馈 5 条：① 要突出多店铺场景；② 经营总览带柱的图要加折线，图表位置 / 排版对齐 / 留白要优化；③ 经营分析维度太粗、缺看板图表；④ 商品分析卡片间距有问题、数据看不出东西；⑤ 流量分析同口径优化。本轮只改 `js/platforms/ozon/dashboard.js` 与 `css/ozon.css`（`index.html` 同步 bump），数据层 / 动作层 / 路由 / 接口条目数不变。
+- 经营总览：布局重排为三组同行等高 `.ozBizRow`（国家摘要 + 经营漏斗 1.55:1 · 费用构成 + 每日订单 · 商品排行 + 值得关注），行末 `hintTxt` 贴底；「各店铺成交额走势」改自绘 `ozBizMiniChart` = 柱（当日成交额）+ 折线（7 日移动均线），各店共享 Y 轴，点击小图只看该店；店铺对比「取消率 / 退货率」合并为一列（小字退货率），表格加窄屏内边距收敛；值得关注告警单列展示。
+- 经营分析：新增利润瀑布 `ozBizWaterfall`（成交额 → 退款 → Ozon 费用 → 应计净额 → 广告花费 → 采购成本 → 预估利润，左图右表）；增量拆解细化到二级类目（超 7 项归「其他」）；新增多店成交额走势多折线（`adChart` 多条 line）；新增一级类目占比环形 + 周度成交额与订单（柱 + 订单线）同行；新增二级类目 × 店铺成交额矩阵 `ozBizCatMatrix`（含合计行）；多店对比加排名变化箭头。
+- 商品分析：4 张静态 KPI + 洞察条（动销率、TOP10 / TOP3 集中度、有利 vs 不利指数件均产出对比、待处理）；类目环形 + 价格指数分布（商品数占比 vs 成交额占比双条 + 件均）同行等高；新增商品成交额帕累托 `ozBizPareto`（TOP10 柱 + 累计占比线）；新增店铺 × 一级类目矩阵（含合计 / 主力类目）；新增商品体检 TOP5 双列；明细表收敛为 9 列（审核 badge 并入商品卡，搜索曝光 / 点击、CTR / 下单合并列，建议列可换行）。
+- 流量分析：4 张静态 KPI + 洞察条（店铺间 CTR 最高 / 最低、TOP1 / TOP3 商品卡曝光集中度、待优化词与浪费曝光）；新增各店铺搜索流量表现表（1:1.6 与漏斗同行：曝光 + 占比条 / CTR / 下单 + 点击→下单 / 搜索成交额 + 占该店，含合计行）；漏斗卡补三段脚注（搜索成交额 / 搜索客单价 / 占店铺成交额）；曝光排行扩至 TOP10；新增搜索词诊断（高曝光低点击 曝光 ≥ 8,000 且 CTR < 2.5%；高点击低转化 点击 ≥ 300 且点击→下单 < 3%）。
+- 修复：商品分析取数误用 `ozP()` 反查（`ozProductGmv` 返回的 `p` 已是商品卡）导致在售商品卡 0、全部标「归档」；经营分析 `prodEnriched` 同问题一并去掉。
+- 样式（`css/ozon.css` 末尾）：重写 `.ozBiz*` 块并追加 `.ozBizRow--wide` / `.ozBizDx--2` / `.ozBizFnFoot` / `.ozBizAdvice` / `.ozIdxDist*` / `.ozBizSplit` / `.ozWf*` / `.ozBizPareto`；`.ozBiz .ozBizTbl` 覆盖全局 `.ozDash td:first-child/last-child` 的 180 / 190px 最小宽，≤1320 窄屏压缩内边距并允许首列 / 详情列小字换行。
+- 等式复核（14 天）：Σ 店铺 GMV = 汇总 5,019,307；Σ 周度 4 段 = 28 天成交额；应计净额 3,782,361、广告花费 115,925 不变；商品明细 27 张卡成交额 Σ = 5,019,307；在售 27 / 有成交 26（动销率 96.3%）、价格指数有利 14 / 中等 8 / 不利 2 / 暂无 3。
+- 版本：`css/ozon.css` 20261224-58、`js/platforms/ozon/dashboard.js` 20261224-14。
+- 回归（/tmp/tengo-review 副本，无头 Chrome CDP）：`node --check` 通过；u1 / u2 / u3 × 4 路由 × 4 范围（全部 / 单店 / 单国 / 无范围）× 7 / 14 天 0 异常、无 NaN / undefined / Infinity；下钻（店铺 / 国家 / 恢复全部）写回顶部范围正常；35 次筛选 / 排序 / 分页 / 下钻点击 0 异常；1440 与 1280 两档下 4 页 0 横向溢出（`.wrap` scrollWidth ≤ clientWidth，页面 scrollWidth 无溢出）、同行卡片高度全部相等（总览 373 / 398 / 454，分析 398，商品 355，流量 438 / 593）。
+- 未做（P2）：30 天 / 月粒度、KZ 卢布折算、目标达成率与同比（同第 126 轮）。
+
+## 第 130 轮（2026-12-24 · Ozon AI 自动化按 Shopee 精细度重做：任意原子动作编排 + 4 步向导 + 卡片式 6 页签）
+
+- 背景：第 128 轮补齐 AI 自动化后用户验收意见 3 条：① 太粗糙，要对齐 Shopee 的精细程度（表单、卡片）；② 自动化要支持所有原子功能的任意排列组合（原实现每个触发源只挂固定动作集）；③ 新建规则弹窗表单要精致优化。本轮重写 `js/platforms/ozon/automation.js`，`css/ozon.css` 追加 `.ozAuto*` / `.ozAw*` 样式，`js/platforms/ozon/ui.js` 路由重置字段与只读白名单补齐，`index.html` bump。
+- 引擎重构（命中对象 → 通用编排）：`ozAutoEval(rule)` 19 个触发分支只负责扫描并产出 `hits=[{shop,target,tid,reason,ctx?,guard?}]`（ctx 携带广告活动 camp / 商品卡 prod / 活动 activity / 任务 task 与 adjustWh·adjustTo·from、supplyWh·supplyUnits·kind·Dup、notice 文案等）；`ozAutoCompose(rule,hits,cap,out)` 对每个命中对象按 `rule.actions` 顺序逐个调用 `ozAutoActPlan(k,hit,rule)`：返回 `{guard}` 记跳过并写明原因，返回 `{act,api,plan,detail}` 写入一步；全部动作都不适用记一条跳过；超出 `maxPerRun` 记「超出本轮执行上限」；`notify` 总是适用（取 `ctx.notice`）。
+- 原子动作 9 → 11 个（`OZ_AUTO_ACT`，向导展示顺序）：`pause_ad` / `resume_ad`（新，已暂停且 ROAS 达标可恢复）/ `edit_budget` / `reprice` / `adjust_stock` / `supply_draft` / `archive_product`（新，被拒 / 低点击率命中可归档）/ `campaign_enroll` / `retry_publish` / `requery_publish` / `notify`。**不限触发源**：`OZ_AUTO_ACT_TRIGS` 降为向导里的「常见于」提示（少见组合橙色小字），`ozAutoActPlan` 去掉触发源拦截、按对象类型给护栏文案（如对非广告对象暂停活动 →「该对象不是广告活动，无法暂停」）。`ad_scale` 扫描范围扩为「运行中 + 已暂停」，已暂停且达标可用 `resume_ad` 恢复。
+- 落库与撤销：`ozAutoApply` 新增 `resume_ad`（已暂停 → 运行中，snap.prev 原状态）与 `archive`（已上架 / 被拒 / 草稿 → 归档，写 updatedAt，snap.prev 原审核状态）；`ozAutoCanUndo` / `ozAutoUndoRun` 支持二者撤销（archive 冲突判定 `pd.audit==='归档'`，撤销恢复 snap.prev）；发布重试 / 供货单草稿 / 活动报名 / 提醒仍不可撤销。
+- 模式口径收紧：`rule.mode==='notify'` 且动作为写动作 → 结果记「仅判定」，说明追加「仅提醒模式只执行提醒动作，写动作不落库」；`ozAutoMakeRun` 的 `matched` 改为按 `shop|tid` 去重（对象数，不再按步骤数）；`ozAutoRecalc` 同步。
+- 种子与旧缓存：新增 `AR-1020` 审核被拒清理（`reject` → `archive_product` → `notify`，需确认），种子 20 条（全自动 1 / 需确认 9 / 仅提醒 10），`seq.rule` 基线 1021；`ozAutoNormRule()` 清洗旧规则（过滤无效动作 key、空则回退触发源默认动作、补 mode / maxPerRun / shops）；`ozAutoSyncNotices` 去重 key 改为 `run.id|actKey|tid`。
+- 修复：`ozAutoDayList` / 趋势图按日期分桶改为 `ozAutoDayOf(at)`（兼容 `2026/12/24` 与 `2026-12-16`，非法日期回退 `OZ_AUTO_DAY`），新增 `ozAutoNow()` 让执行记录 / 新建规则时间统一落演示日 `2026-12-16`（原 `nowStr()` 为系统时钟 12-24，导致趋势柱 `NaN-NaN-NaN`）；向导「清空」店铺原被 `!w.shops.length` 误渲染成全选，改为仅 `'all'` / `null` 才全选，清空后下一步被拦；新建规则默认名预填触发源 `defName`（原为空需手填）；店铺胶囊去除空 type 的多余「·」；执行中心已撤销卡片不再重复显示「已撤销」徽标（状态徽标已是已撤销）。
+- 视图重做（对齐 Shopee 与 Ozon 营销 2.0 语法）：`ozHead` + `dxPills` 6 页签（自动化概览 / 自动化规则 / 执行中心 / 待人工确认 / 提醒中心 / 动作库与边界，带数量、待确认与未读红字）；概览 = `ozM2Info('AUTOMATION',…)` 说明条 + `ozAutoStat` 6 KPI（无占比、两行说明）+ 每日巡检条 + `ozAutoBiBoard`（SVG 趋势 `ozAutoTrendSVG` + 环形 `ozAutoDonutSVG` + 规则效能 + 护栏拦截 TOP，配色 success #12a05c / pending #e0992c / skipped #b6bdcc / only #3b7be0 / failed #d24343）+ 规则运行态卡（compact）+ 最近执行 + 最新提醒 + 护栏与能力边界；规则 / 执行 / 待确认 / 提醒 / 动作库统一 `ozM2Toolbar` 筛选条（chips + `ozM2Sel` + `data-ozq` 搜索 + 清空 `ozAClear` + 范围 / 显示条数）+ 卡片列表 + `ozPage` / `ozPager`；规则卡含「立即执行」主按钮 + 详情 / 编辑 / 试运行 / 暂停 / 删除；动作链用带序号圆徽的 `autoChip`。
+- 向导 4 步（`OZ_AUTO_WIZ_STEPS`）：① 触发源（3 列 19 卡，选中显 `ozAwPickTick`，切换触发源重置阈值 / 上限 / 默认动作链 / 模式，旧默认名随之更新）② 条件与护栏（`ozAwForm`：名称 / 阈值带单位后缀 `.ozAwInputUnit` / 每轮最多 1–50 / 多选店铺 `.ozAwShopPick` 含「全选已授权店铺」「清空」；步 2 校验名称、阈值 > 0、至少一家店铺）③ 动作编排（双栏 `.ozAwActWrap`：左 `ozAwActLib` 11 个动作卡「已加入 / 可加入」+「常见于 / 少见组合」提示，右 `ozAwActChain` 有序动作链 ↑ ↓ ✕ 与空态；步 3 校验至少 1 个动作）④ 模式与确认（模式卡：含写动作时「全自动」禁用并给 `.ozAwModeTip` 解释；`autoSummary` 规则预览；「仅保存规则」/「保存并试运行」；保存前校验写动作不可全自动）。分发新增 `ozAClear` / `ozAWizNoShops` / `ozAWizActAdd` / `ActDel` / `ActUp` / `ActDown`。
+- 样式：`css/ozon.css` 末尾追加 AI 自动化块（`.ozAutoStat` / `.ozAutoRuleCard` / `.ozAutoChain` / `.ozAutoRuleFoot` / `.ozM2OpPri` / `.ozAutoRunCard` / `.ozAutoNoticeCard` / `.ozAwSecT` / `.ozAwChainView` / `.ozAwTrigGrid` / `.ozAwForm` / `.ozAwField` / `.ozAwInputUnit` / `.ozAwShopPick` / `.ozAwActWrap` / `.ozAwActLib` / `.ozAwActChain` / `.ozAwActCard` / `.ozAwTag` / `.ozAwChainItem` / `.ozAwStepNo` / `.ozAwOrd` / `.ozAwChainEmpty` / `.autoModeCard.off` / `.ozAwModeTip` / `.ozAwActCard>em.rare`）；复用 `style.css` 的 `.autoChip` / `.autoWizardSteps` / `.autoTrigCard` / `.autoSummary` / `.autoNotice` / `.autoBi*` / `.autoChartSvg`。
+- 权限：`OZON_RO_ACTS` 补 `ozAClear`（只读可用页签 / 筛选 / 清空 / 详情）；新建 / 编辑 / 执行 / 审批 / 撤销 / 提醒已读 / 删除拦截只读；删除（`ozADelete`）与审批（同意 / 驳回）按全局规则同时拦截运营。
+- 文档：`api-docs.js`「AI 自动化」条目重写（20 规则 AR-1001~AR-1020、11 个引擎动作任意组合、4 步向导、恢复广告活动 / 归档商品卡、执行时间落演示日）；README §3.9b 与 §2.1 文件表 33a 行重写；AGENTS 快照与目录结构 61 行同步。
+- 版本：`css/ozon.css` 20261224-59、`js/platforms/ozon/ui.js` 20261224-33、`js/platforms/ozon/automation.js` 20261224-16、`js/platforms/ozon/api-docs.js` 20261224-26。
+- 回归（/tmp/tengo-auto2 副本，无头 Chrome CDP）：`node --check` 4 个 JS 通过；u1 / u2 / u3 × 29 条 Ozon 路由 0 异常 0 坏值；6 页签 × 单店 / 单主体 / 单国范围 0 坏值；向导实测（清空店铺被拦 → 全选、阈值 0 被拦、全部删除动作被拦、加 4 动作上移 / 下移 / 删除、跨 5 个动作（含少见组合）保存为 AR-1022、含写动作时全自动禁用）；仅提醒模式执行写动作记「仅判定」且业务数据未变；AR-1020 立即执行 → 待确认 6 步 → 同意全部 → 被拒 3 → 0、归档 1 → 4、提醒 +32 → 撤销 → 恢复被拒 3 / 归档 1；旧缓存（删 automation / 仅 3 条规则 + 无效动作 + 缺字段）重载自动补齐 20 条规则、清洗动作、`seq.rule ≥ 1021`；u3 新建 / 立即执行 / 提醒已读均被拦，u2 新建可开、删除被拦；95 次非破坏按钮点击 0 异常；新种子巡检幂等（runs 56 / notices 31 两次重载不变）；看板广告花费 = 广告投放合计 ₽115,925；概览与向导 4 步 / 规则列表截图核对。
+- 未做（留待用户确认）：动作参数（预算幅度、改价幅度、目标库存、活动报名上限等）仍为引擎默认值，向导未做逐动作参数表单；49 行动作库里未接入引擎的 38 行仅目录 / 仅提醒 / 不开放标注，不参与编排。
+
+## 第 131 轮（2026-12-24 · Ozon AI 自动化「补齐呀」：动作参数逐动作可调 + 新接入同意折扣申请 / 接受退货）
+
+- 背景：第 130 轮交付后用户回复「补齐呀」，对应上轮结尾列出的两项边界：① 动作参数（预算幅度 / 改价幅度 / 补货目标 / 活动报名上限）此前写死为引擎默认值，向导无逐动作参数表单；② 49 行动作库中 38 行标「未启用」。本轮补 ① 全部 4 类带参动作参数化；② 在现有 19 类触发源 ctx 上可安全落地的 2 个动作接入引擎（`approve_discount` 同意折扣申请、`accept_return` 接受退货），其余未启用的「驳回 / 拒绝需填原因」「仅提醒类」「不开放仅人工（FBO 仓库存 / 财务调账 / 授权 / 删除商品 / 新建广告活动等）」按口径仍不进入引擎编排。改 `js/platforms/ozon/automation.js`、`css/ozon.css`、`js/platforms/ozon/api-docs.js`、`index.html`、README、AGENTS。
+- 动作参数（`OZ_AUTO_PARAM` + `ozAutoParam` / `ozAutoParamClamp` / `ozAutoActLabel`）：`edit_budget.pct` 调整幅度（默认 20%，5–50%，止损触发源下调、其余上调，不低于最低周预算）/ `reprice.pct` 降价幅度（默认 8%，3–30%，取整 10₽ 且不低于 minPrice）/ `adjust_stock.factor` 补货目标（默认 2 倍安全线，1–5，仅库存阈值触发源，`adjustTo = round(安全线 × factor)`；可售天数触发源仍按备货 + 安全天计算，标签显示「按销速」）/ `campaign_enroll.maxStock` 活动库存上限（默认 30 件，5–200，`min(上限, 可售)`）。规则存 `rule.params[动作键] = {参数: 数值}`，只保存与默认不同的值；`ozAutoNormRule` 清洗（只留已选动作、夹回范围、同默认则删）；`OZ_AUTO_ACT` 去掉写死数字的 label / desc（「调整周预算」等），展示统一走 `ozAutoActLabel(k, rule)` → 规则卡动作链 / 向导 / 规则预览 / 规则详情 / 执行卡 / 搜索均带参数（如「调整周预算 −15%」「按守护价改价 −20%」「补货改库存（3× 安全线）」「报名平台活动（库存 ≤ 50 件）」）。
+- 向导：第 3 步动作链对带参动作内联渲染 `.ozAwParam`（`[data-ozap=动作键]` 数字输入 + 单位 + 「默认 x · 范围 a–b」，`title` 给出参数说明）；`ozAutoWizRead` 读入并 `ozAutoParamClamp` 夹回（留空 / 越界回默认或边界）；上移 / 下移 / 增删动作时参数保留；`ozAutoWizOpen` 编辑时深拷贝 `rule.params`；保存写入 `params`；第 4 步预览 `ozAutoActChips(w)` 带参数展示（修复原传 `{actions:w.actions}` 导致方向 / 参数丢失）。
+- 新动作 2 个（`OZ_AUTO_ACT` 11 → 13，`OZ_AUTO_ACT_TRIGS` 给「常见于」提示）：`approve_discount` 同意折扣申请（`disc` 触发源 ctx 补 `task`；护栏：非折扣申请 / 状态非待处理 / 商品卡不存在 / 建议价无效；落库：商品卡改价到 `reqPrice` + `ozPriceLogAdd` + 折扣单 `已同意` 与备注，同营销页 `dtApprove` 口径，可撤销回待处理与原价）/ `accept_return` 接受退货（`retdec` ctx 补 `task`；护栏：非 rFBS 或非待决策 / 不在范围；落库：`待决策 → 等待寄回` + 备注，同退货管理批量接受口径，不改退款 / 库存，可撤销回待决策）。`ozAutoCanUndo` / `ozAutoUndoRun` 支持二者撤销（含冲突判定：折扣单仍已同意且售价等于目标价 / 退货单仍等待寄回）；`ozAutoImpact` 增加两种 plan 文案；`OZ_AUTO_LIB` 对应两行 used 列改为「已接入…（驳回 / 拒绝需填原因，仍人工）」；写死「11 个」的说明条 / 护栏 / 空态改 13 个，概览说明条列出 13 个动作与 4 类参数。
+- 样式：`css/ozon.css` 追加 `.ozAwChainItem.hasParam` / `.ozAwParam` / `.ozAwParamIn`（24px 高数字输入 + 单位后缀 + 范围小字）。
+- 文档：`api-docs.js`「AI 自动化」条目同步（13 动作 + 4 参数、向导第 3 步内联参数、同意折扣申请 / 接受退货口径、撤销清单、local 字段补 `OZ_AUTO_PARAM`）；README §3.9b 与 §2.1 表 33a 行、AGENTS 目录 61 行同步。
+- 版本：`css/ozon.css` 20261224-60、`js/platforms/ozon/automation.js` 20261224-17、`js/platforms/ozon/api-docs.js` 20261224-27（`ui.js` 未动）。
+- 回归（/tmp/tengo-auto3 副本，无头 Chrome CDP）：`node --check` 3 个 JS 通过；清空缓存首进 Ozon：规则 20 / 动作 13 / 动作库 49，6 页签 × 全范围 / 单店 / 单国 0 坏值；u1 / u2 / u3 × 29 条 Ozon 路由 0 异常 0 坏值（`NaN|undefined|Infinity`）；管理员自动化按钮点击 0 异常；向导实测：新建 ad 规则第 3 步把调整幅度改 15 → 加入 reprice 后 15 保留、reprice 默认 8 → 改 20 → 第 4 步预览「调整周预算 −15%」→ 保存 `params={edit_budget:{pct:15},reprice:{pct:20}}` → 试运行步骤「下调周预算 ₽3,500 → ₽2,975（−15%）」「₽4,200 → ₽4,000（−15%，触最低周预算）」；改价 20% 参数 `₽390 → ₽330（−20%）`（默认 8% 为 `₽390 → ₽360`）；库存 3 倍 `18 → 60`（默认 40）；同意折扣申请 DT-8001：待确认 → 同意 → `已同意`、售价 2,490 → 2,100、备注写入 → 撤销 → 回待处理 / 2,490 / 已撤销；接受退货 RET-900112：待决策 → 等待寄回 → 撤销 → 待决策；参数清洗 `{pct:999}`→50、`{pct:'abc'}`→默认 8、补货超界 → 夹回；旧缓存删 `automation` 重载补齐 20 条、`seq.rule=1021`。
+- 未接入引擎（按口径保留，不补）：驳回折扣申请 / 拒绝退货（需填原因，仍人工）；修改商品资料 / 修复草稿 / 新建发布任务 / 新建或复制广告活动 / 预约时间窗 / 编辑或取消供货单 / 维护自动加入清单 / 创建与暂停促销 / 促销码 / 批量策略运行轮次 / 批量打包交运 / 接受拒绝货件 / 回复评价 / 回答提问 / 发送买家消息（未纳入编排，动作库保持「未启用」）；仅提醒类能力由通用动作「生成提醒 / 待办」覆盖；不开放仅人工项（FBO 仓库存 / 财务调账划转提现 / 授权 / 删除商品等）保持不开放。
+
+## 第 132 轮（2026-12-24 · Ozon 经营概览留白巡检：单店走势卡 / 告警卡巡检通过行 / 排行集中度脚注 / 诊断每组前 2）
+
+- 背景：第 129 轮四页细化交付后用户提出「再看下这个板块还有哪些不足，有的地方有留白，再检查下」。本轮只改 `js/platforms/ozon/dashboard.js`（CSS 未动），用无头 Chrome CDP 按「全部 / 单店 / 单市场 × 4 页 × 1440 / 1280」逐张 `article.card` 量最底内容到卡片 padding 底的空白，修四处留白：
+- ① 单店「各店铺成交额走势」：`ozBizShopTrends` 开头 `if(shops.length<2)return ''`，单店时不再出现一根柱拉通整行的巨宽走势卡；多店保持不变。
+- ② 「值得关注」卡：`ozBizAlerts` 改为返回 `{list,passed}`（新增 `passed[]`：退货待决策 0 / 零库存 0 / 价格指数无不利 / 各店错误指数最高值 <3% / 各店 ДРР 最高值 ≤12% / API Key 最早到期 ≥2027-01-15 的检查结果）；经营总览渲染为 `alerts` 红行 + 补足到 4 行的绿色 `.ozBizAlert.ok`（`CircleCheck` 图标）「巡检通过」行，hint 改为「绿色行 = 已通过的检查项；每类异常只列前 6 项，阈值均为演示口径」，与左侧商品排行卡等高（原单店仅 2 条告警，卡片底部空 187px）。
+- ③ 商品成交额排行：TOP8 后补 3 格 `.ozBizFnFoot`（TOP8 占成交额 / 其余 N 个有成交商品占 / 有成交商品卡数）+ 口径 hint（share 归一 + TOP8 占比），补平原 61px 空白。
+- ④ 流量分析：搜索词诊断每组 `slice(0,3)` → `slice(0,2)`（hint 改「只列命中规则的前 2 个词」），与左侧曝光排行（TOP10）卡等高；单店范围曝光排行追加说明「当前仅 1 家店铺；曝光来自该店在售商品卡的搜索词归因（共 N 个商品卡有曝光）」。
+- 复测：1440 全范围全部卡片底部空白 ≤17px（仅 2 张分组 KPI 卡 17px）；1280 下最大 19px（全部 流量漏斗 18 / 排行 19、单市场 流量排行 19），无 >19px 空白。
+- 版本：`js/platforms/ozon/dashboard.js` 20261224-15（`css/ozon.css` 20261224-60 未动；第 131 轮已 bump）。
+- 回归（/tmp/tengo-review 副本，无头 Chrome CDP 9338 / 9339）：`node --check` 通过；u1 / u2 / u3 × 4 页 × 7 / 14 天 0 异常 0 坏值 0 横向溢出；管理员点击 ozSort / ozFilter / ozBizScope / ozPg 34 次 0 异常；1280 宽 4 页无溢出。
+- 文档：README §3.1b 标题与新增「留白巡检」条、§2.1 表 28 行；AGENTS 目录 54 行同步。
+- 已知未做（功能缺口，未在本轮改）：30 天 / 月粒度（`OZ_HIST=28` 仅 28 天）；KZ 站结算按 RUB 统一口径未做汇率折算；目标达成率 / 同比缺年度历史与目标配置；单店范围下国家摘要仅 1 张卡占满整行、店铺对比省略合计行；商品分析只有顶部范围无页内店铺下拉；搜索词无环比 / 上期对比；图表无数据标签（仅悬停浮层）；告警阈值为演示口径。
+
+
+## 第 133 轮（2026-12-24 · Ozon 在线商品 · 商品资料视图行内补「改库存」入口 + 更多操作里改库存常显并解释只读仓）
+
+- 背景：用户截图反馈「在线商品的商品资料视图没有改库存按钮」——打开的是只有 FBP 仓的商品（千花陶瓶摆件三件套），按口径 FBP 只读不可改，且原实现仅当含 FBS / rFBS 仓时才在「⋯ 更多」里出现「改库存」，行内只有 编辑 / 改价 / ⋯，入口不可见。参照 Shopee 在线商品行内「编辑 + 改库存 + ⋯」补齐。
+- `js/platforms/ozon/products.js`（`ozOnlineProfileView`）：`stkBtn = 含可写卖家仓（ozStockWritable）时的「改库存」次按钮`；已上架行 = 编辑 / 改价 / 改库存 / ⋯，审核中行 = 编辑 / 查询 / 改库存 / ⋯（被拒 / 草稿 / 归档 / 只读角色不变）；资料视图列宽 `[auto,122,172,96,136,180]` → `[auto,118,156,86,122,238]`（1280 / 1440 无横向溢出，`.wrap` scrollWidth = clientWidth）。
+- `ozProductMoreModal`：「商品维护」组的「改库存」对已上架 / 审核中商品常显——含卖家仓时为可点项（说明各仓库存 + 卖家仓可改，FBO / FBP 只读）；只有 FBO / FBP 仓时为置灰项（`disabled`，说明「只读：FBO / FBP 仓由平台管理，无卖家仓可改」），价格视图与库存视图的「⋯」同步生效。
+- `css/ozon.css`：`.ozMoreIt[disabled]` 置灰禁用态；版本 20261224-61（`products.js` 20261224-50）。
+- 文档：README 在线商品操作口径、AGENTS products.js 行描述同步；本文件第 133 轮。
+- 回归（/tmp/tengo-stk 副本，无头 Chrome CDP）：资料视图已上架行操作为 编辑 / 改价 / 改库存 / ⋯，审核中含卖家仓行为 编辑 / 查询 / 改库存 / ⋯，被拒 / 草稿行无 改库存；点「改库存」→ 弹窗含仓位下拉与数量输入 → 改 36 → 123 → 实时预览「FBS 仓位 36 → 123 件 · 合计 243 件 · 正常」→ 提交落库 `stocks.FBS=123`、notify `/v2/products/stocks`；FBP-only 商品（LED 化妆镜带灯等 15 个）「⋯」里改库存为 disabled 并写明只读原因；1280 / 1440 三视图表格不溢出；u1 / u2 / u3 × 29 条 Ozon 路由 0 异常 0 坏值；只读角色资料视图无 改库存 按钮（仅 查看详情）。
+
+## 第 134 轮（2026-12-24 · Ozon AI 自动化界面按经营概览 BI 视觉重做：Ozon 蓝主色 / hero KPI / 表格化执行中心与待人工确认）
+
+- 背景：用户反馈「AI 自动化的界面太差劲了，没有经营概览做的好，优化下」。逐页截图复核后的问题：主色仍沿用营销 2.0 的紫 `#4b3fd6` 与经营概览 Ozon 蓝不一致；统计卡为细白条卡片（无图标、数值全黑）；规则卡每张一个实心紫按钮、动作 chip 紫；执行中心 / 提醒中心为松散的卡片流；**待人工确认表格实际溢宽**（表 1839px > 卡片 1134px，列被挤出屏幕且每行被撑到 200px，大片留白）；概览 BI 面板卡片仍是旧自动样式，护栏卡仅 2 行留白 119px。
+- 本轮仅改 `js/platforms/ozon/automation.js`（视图层重写）与 `css/ozon.css`（末尾追加第 133 轮块，全部限定 `.ozAutoPage` / `.ozAuto*` 作用域，不动营销 2.0）；所有 `data-act` / 状态 / 权限 / 数据口径不变。
+- 主色统一：页签容器改白卡 + 选中蓝底白字；工具条下拉 / 搜索 / 清空 / 分页 / 文本按钮 hover 全改 Ozon 蓝；动作链 chip 改蓝底蓝字（序号 `#005bff`）；提示条 `.ozAutoNoticeBar`、巡检条 `.ozAutoTick` 均蓝调。
+- 统计卡 `ozAutoStat`：改用经营概览 hero KPI 结构（`.ozBizKpis + .ozBizKpi static` + 图标徽标 + 着色数值 + 2 行副标题），按标签自动配图标，6 页签统一；`OZ_AUTO_TONE` 增 `vio`（`#7a5af8`）。
+- 自动化概览：4 张 hero KPI（运行中规则 / 已落动作 + 7 日 sparkline / 待人工确认（可点进页签）/ 未读提醒（可点进页签））+ `.ozBizSignal` 结论条 + 白卡「每日自动巡检」条 + 2×2 `.ozAutoPanel` BI 板（`ozAutoPanelH` 图标标题 + 右侧图例；趋势图重绘 y 轴 5 档虚线网格 + 柱顶合计 + 圆角堆叠柱；环形图 150px + 图例带占比；规则效能补说明；护栏卡补 `.ozBizFnFoot` 3 格（拦截合计 238 次 / 占全部动作步骤 56% / 最大单一原因 超出本轮执行上限 68%）+ 2 行说明，补平原 119px 留白）+ 规则运行态 + 双栏「最近执行 / 最新提醒」（行分隔列表）+ 编号小卡「护栏与能力边界」。
+- 规则卡重做：白底细边圆角卡 = 标题行（触发源蓝标签 + 名称 + ID + 运行状态 / 模式徽标 + 右侧单一蓝色「立即执行」与文本操作）+ 条件行（触发 / 阈值 / 每轮上限）+ 蓝色编号动作链 + 脚注（范围 / 最近执行），去掉原 `ozM2Card` 紫系样式。
+- 执行中心：卡片流 → 定宽表格 `.ozAutoTbl`（7 列：执行 ID / 规则、状态、触发·时间、扫描 / 命中、动作链、动作结果、操作），一行一轮，行内 明细 / 去确认 / 重试 / 撤销；分页保留在卡片内。
+- 待人工确认：修溢宽（`.ozAutoPendTbl` 加 `table-layout:fixed` + colgroup + `white-space:normal`，4 列 15 / 37 / 24 / 24%），判定依据 2 行截断（`.ozAutoClamp`），行高 200px → 约 50px；KPI 增第 4 张「将改业务数据 26」（写动作数，同意后落库）。原因：全局 `table{white-space:nowrap}` 使旧 `table()` HELPER 无固定布局时列宽按 min-content 爆炸。
+- 提醒中心 / 动作库：KPI 统一 hero；提醒行改未读蓝点 + 2 行截断 + 标签 / 标为已读右对齐；动作库保留原 5 列表格与筛选，仅换统计卡与提示条。
+- 留白复测（/tmp/tengo-auto-ui 副本，无头 Chrome CDP，1440 与 1280 × 6 页签）：所有卡片 / 规则卡 / 待确认卡底部空白 ≤16px（0 命中）；6 页签 0 横向溢出、0 坏值。
+- 回归：`node --check` 通过；u1 / u2 / u3 × 6 页签 0 异常 0 坏值 0 溢出；管理员点击筛选 / 清空 / 页签 53 次 0 异常；规则详情 / 新建向导 / 执行明细 3 个弹窗正常打开；29 条 Ozon 路由冒烟 0 异常 0 坏值 0 溢出。
+- 版本：`css/ozon.css` 20261224-62、`js/platforms/ozon/automation.js` 20261224-18。
+- 文档：README §3.9b 标题与新增「界面重做（第 134 轮）」条、§2.1 表 33a 行；AGENTS automation.js 行同步。
+

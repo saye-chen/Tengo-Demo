@@ -41,10 +41,11 @@ Object.assign(API_DOCS, {
   '公共/平台店铺': {
     title: '平台店铺（跨平台店铺档案 + 授权管理）',
     auth: 'Shopee OAuth 授权（模拟）· Temu / TikTok 店铺档案',
-    note: '平台店铺档案 236 家（Temu 200 / TikTok Shop 25 / Shopee 11）；新增与授权只写本机 db.shopReg / db.disabled，不进入 scoped() 统计。',
+    note: '初始档案 240 家（Temu 200 / TikTok Shop 25 / Shopee 11 / Ozon 4）。新增 Shopee 店铺仅建档，未同步经营数据。',
     items: [
       { f: '跨平台店铺档案 / 筛选 / 分页 / 导出', apis: [], d: 'platformShops() 实时派生；Shopee 11 家由 stores 派生。' },
       { f: 'Shopee 授权（3 步 OAuth 向导）', apis: ['openplatform.shopee.cn/auth', 'POST /api/v2/auth/token/get'], d: '授权链接带 partner_id / auth_type=seller / redirect_uri / response_type=code / state → 卖家确认回跳 code（一次性 10 分钟）→ 换 access_token（4h）+ refresh_token（30 天一次性，merchant 与 shop 令牌分开刷新）。' },
+      { f: 'Ozon 连接', apis: [], d: '按 Client-Id 展示 Seller 与 Performance 两个状态，管理员可断开或恢复已有 Seller 样本，写入 ozDb.disabled。仅本地模拟。' },
       { f: 'Temu / TikTok 授权管理', apis: [], d: '店铺级授权行表：令牌到期、TikTok 授权范围、Temu 经营模式（全托管 / 半托管）；单店授权 / 撤销互不影响（本地模拟）。' },
       { f: '新增店铺 / 授权 / 断开', apis: [], d: 'db.shopReg 写本机演示态；Shopee 模拟授权 / 断开联动 db.disabled → scoped() 实时变化。' }
     ]

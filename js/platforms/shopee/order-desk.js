@@ -75,13 +75,14 @@ function ordNavigate(act,n){
 }
 // 模拟规格行、数量和结余估算仅用于原型，不作为平台结算或退款依据。
 const odRoot=o=>o.parent?orders.find(r=>r.number===o.parent):o
-const odOriginal=o=>o.status!=='待发货'?1:ordIndex(odRoot(o))===5?2:ordIndex(odRoot(o))%4===1?3:1
+const odOriginal=o=>o.qty??(o.status!=='待发货'?1:ordIndex(odRoot(o))===5?2:ordIndex(odRoot(o))%4===1?3:1)
 const odQty=o=>odOriginal(o)-(db.sellerCancel?.[ordSN(o)]?.qty||0)
 const odValue=o=>o.amount*odQty(o)/odOriginal(o)
 // v2.order.cancel_order 仅可在安排出货（ship_order / READY_TO_SHIP）之前调用：待付款、待发货订单且全部包裹仍在「待安排出货」才允许取消。
 const odCanCancel=o=>['待发货','待付款'].includes(ordStatus(o))&&ordPackages(o).every(x=>shipping.indexOf(stage(x))===0)
 const odError=msg=>{$('#ordError').textContent=msg;$('#ordError').scrollIntoView({block:'nearest'});return false}
-const odSummary=o=>`<div class="odSummary"><i>${icon(products.find(p=>p.name===o.product).icon,22)}</i><div><b>${esc(o.product)} × ${odQty(o)||odOriginal(o)}</b><small>${esc(o.shop.name)} · ${ordSN(o)}</small></div><strong>${money(odQty(o)?odValue(o):o.amount)}</strong></div>`
+const odPackQty=o=>ordPackages(odRoot(o)).length>1?1:odQty(o)
+const odSummary=(o,dispatch)=>dispatch?`<div class="odSummary"><div><b>本次 1 包 · ${esc(o.product)} × ${odPackQty(o)} 件</b><small>${esc(ordCode(o))} · ${esc(odLine(o).sku)} · 整单 ${ordPackages(odRoot(o)).length} 包 / ${odQty(o)} 件</small></div></div>`:`<div class="odSummary"><i>${icon(products.find(p=>p.name===o.product).icon,22)}</i><div><b>${esc(o.product)} × ${odQty(o)||odOriginal(o)}</b><small>${esc(o.shop.name)} · ${ordSN(o)}</small></div><strong>${money(odQty(o)?odValue(o):o.amount)}</strong></div>`
 function odForm(label,list,html,submit,method=label,destructive=false,api=''){
  const blocked=list.some(ordDisabled)
  commit=()=>{
@@ -90,7 +91,7 @@ function odForm(label,list,html,submit,method=label,destructive=false,api=''){
   if(invalid){invalid.focus();return odError(invalid.dataset.error||'请填写必填项并检查格式。')}
   return submit()
  }
- modal(label,`<div class="odFormBody">${list.length===1?odSummary(list[0]):'<div class="odSummary">'+new Set(list.map(x=>x.shop)).size+' 家店铺 · '+list.length+' 个包裹</div>'}
+ modal(label,`<div class="odFormBody">${list.length===1?odSummary(list[0],html.includes('odDispatch')):'<div class="odSummary">'+new Set(list.map(x=>x.shop)).size+' 家店铺 · '+list.length+' 个包裹</div>'}
  ${blocked?'<p>包含未授权店铺，请先恢复授权。</p>'+link('公共/平台店铺','查看授权'):html}
  <p id="ordError" role="alert"></p></div><div class="odFooter"><small>仅本机模拟${api?' · '+api:''}</small><button data-action="close">取消</button>${blocked?'':btn(method,'apply','',destructive?'odDanger':'primary')}</div>`,false,'odDialog')
  dialog.scrollTop=0
@@ -141,7 +142,7 @@ function odDispatch(list){
  const groups=[...new Set(list.map(x=>x.shop))]
  const listHtml=groups.map(s=>{
   const items=list.filter(x=>x.shop===s)
-  return `<section class="odDispatch"><b>${esc(s.name)} · ${items.length} 件</b><details ${list.length<=3?'open':''}><summary>包裹清单</summary>${items.map(x=>`<small>${ordCode(x)} · ${esc(x.product)} × ${ordPackages(odRoot(x)).length>1?1:odQty(x)}</small>`).join('')}</details>
+  return `<section class="odDispatch"><b>${esc(s.name)} · ${items.length} 包</b><details ${list.length<=3?'open':''}><summary>包裹清单</summary>${items.map(x=>`<small>${ordCode(x)} · ${esc(x.product)} × ${odPackQty(x)} 件 · ${esc(odLine(x).sku)}</small>`).join('')}</details>
   ${i===0?`<label>寄件方式<select id="odMode${s.i}"><option value="dropoff">网点自寄（Dropoff）</option>${s.i%2===0?'<option value="pickup">上门揽收（Pickup）</option>':''}${s.i===1||s.i===5?'<option value="non_integrated">非集成物流（Non-integrated）</option>':''}</select></label><div id="odParam${s.i}"></div>`:''}</section>`
  }).join('')
  const extra=[ i===0?'<div class="odFlowTip">Shopee 发货流程：<b>get_shipping_parameter</b> 读取可用寄件方式 → <b>ship_order</b> 安排出货（订单转 PROCESSED，进入「待打印面单」；非集成物流直接进入「待交接」）→ 生成并打印面单 → 交接 / 交寄 → 承运商揽收（SHIPPED）。</div>':'',
@@ -182,7 +183,7 @@ function odDispatch(list){
   if(i===3&&v.name==='我的订单'&&v.tab==='待发货'&&ordStatus(first)==='运输中')state.tab='运输中'
   if(i>=2||retry)v.filter=''
   if(v.name==='批量发货'&&list.length===1&&v.q)v.q=ordCode(first)
- },i===0?'确认安排 '+list.length+' 件':ordAction(first),false,i===0?'v2.logistics.ship_order':retry?'v2.logistics.get_shipping_document_result':i===1?'v2.logistics.create_shipping_document':i===2?'仓库交接（仓库动作，不调用平台接口）':'v2.logistics.get_tracking_info（模拟回传）')
+ },i===0?'确认安排 '+list.length+' 包':ordAction(first),false,i===0?'v2.logistics.ship_order':retry?'v2.logistics.get_shipping_document_result':i===1?'v2.logistics.create_shipping_document':i===2?'仓库交接（仓库动作，不调用平台接口）':'v2.logistics.get_tracking_info（模拟回传）')
  if(i||list.some(ordDisabled))return
  for(const s of groups){
   const input=$('#odMode'+s.i)

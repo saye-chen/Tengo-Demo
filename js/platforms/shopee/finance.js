@@ -65,8 +65,7 @@ function finLedger(){
   for(let o=-FIN_SPAN;o<=0;o++){
    const t=60+o,d=dayData(s,t),n=d.paid
    if(!(n>0))continue
-   const seed=s.i*131+t*17
-   const w=Array.from({length:n},(_,k)=>1+((k*37+seed*13)%23)/10)
+   const w=orderWeights(s,t,n)
    const sales=split(d.sales,w),ship=split(d.shipping,w),comm=split(d.commission,w),txn=split(d.txnFee,w),svc=split(d.serviceFee,w),ads=split(d.ads,w),goods=split(d.goods,w)
    const r=Math.min(n,Math.max(d.refundCost>0?1:0,d.refunds))
    const refunds=r?split(d.refundCost,w.slice(0,r)):[]
@@ -79,7 +78,7 @@ function finLedger(){
     const st=age<=2?'pending':age<=6?'release':'released'
     const code=(((s.i*7919+k*104729+((t*2654435761)>>>0)%1000003)>>>0)%4294967296).toString(36).toUpperCase().padStart(8,'0').slice(-8)
     orders.push({
-     sn:'26'+mmdd+code,shop:s.i,off:o,date:finISO(o),age,status:st,
+     sn:age<=2?orderSNFor(s,mmdd,k):'26'+mmdd+code,shop:s.i,off:o,date:finISO(o),age,status:st,
      product:products[carriedProduct(s.i,k)].name,
      method:FIN_PM[(k*3+s.i+t)%FIN_PM.length],
      original:sales[k]+sd+pd,sellerDisc:sd,shopeeDisc:pd,
@@ -291,7 +290,7 @@ function finOverviewPage(){
   ${finStat('平台费用',money(a.fees),'<small>占成交额 '+pct(a.sales?a.fees/a.sales:0)+' · 佣金 '+money(a.commission)+'</small>'+finCmp(a.fees,b.fees,false))}
   ${finStat('物流费',money(a.shipping),'<small>占成交额 '+pct(a.sales?a.shipping/a.sales:0)+'</small>'+finCmp(a.shipping,b.shipping,false))}
   ${finStat('广告花费',money(a.ads),'<small>来自 Ads API 口径</small>'+finCmp(a.ads,b.ads,false))}
-  ${finStat('采购成本',money(a.goods),'<small>按商品成本价加权（本地维护）</small>')}
+  ${finStat('采购成本',money(a.goods),'<small>按商品成本系数估算，订单按权重分摊</small>')}
   ${finStat('预估利润',money(a.profit),'<small>利润率 '+pct(a.margin)+'</small>'+finCmp(a.profit,b.profit))}
  </div>`
  // 待处理事项
@@ -615,13 +614,14 @@ function finApiModal(tab){
 function finOrderModal(sn){
  const o=finLedger().bySn[sn]
  if(!o)return notify('未找到该订单收入记录')
+ const source=orders.find(x=>x.number===sn)
  const s=stores[o.shop],st=FIN_ST[o.status]
  const payDay=o.status==='released'?finPayoutDay(o.releasedOff):finPayoutDay(o.off+7)
  const batchId=finIsCB(s)&&o.status==='released'?finPayoutId(s,payDay):null
  const line=(sign,label,field,v)=>v?`<div class="finRRow"><span><i class="finSign">${sign}</i>${label}<code>${field}</code></span><b>${sign==='−'?'−':''}${money(Math.abs(v))}</b></div>`:''
  const html=`<div class="finRcpt">
   <div class="finRcptTop">
-   <div><small>订单号 order_sn</small><b class="finSn">${o.sn}</b></div>
+   <div><small>订单号 order_sn</small><b class="finSn">${esc(o.sn)}</b>${source?'<small>'+esc(odLine(source).sku)+' · 成交 '+source.qty+' 件 · '+(odQty(source)===source.qty?'原始支付快照':'取消变更待平台入账')+'</small>':''}</div>
    <div><small>店铺</small>${storeLabel(s)}</div>
    <div><small>商品</small><b>${esc(o.product)}</b></div>
    <div><small>支付方式</small><i class="finTag">${esc(o.method)}</i></div>

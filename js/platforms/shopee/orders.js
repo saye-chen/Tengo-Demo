@@ -86,7 +86,7 @@ function ordBadge(mark,warn){
 // 订单商品行：SKU / 规格取自在售店铺商品（model_sku / model_name），取不到时回退为通用 SKU。
 function odLine(o){
  const pi=Math.max(0,products.findIndex(p=>p.name===o.product)),p=products[pi]||products[0]
- const items=(db.shopItems||[]).filter(x=>x.shopIdx===o.shop.i)
+ const items=orderSeedItems.filter(x=>x.shopIdx===o.shop.i)
  const si=items.find(x=>x.name===o.product&&x.status!=='下架')||items.find(x=>x.sourceProduct===pi)||items.find(x=>x.name===o.product)
  const models=(si&&si.models)||[],m=models[ordIndex(o)%(models.length||1)]||{}
  return {p:pi,product:p,sku:m.sku||ordSku(o),label:m.label&&m.label!=='默认'?m.label:'',itemId:si?si.itemId:null,modelId:m.modelId??null}
@@ -100,11 +100,14 @@ function odBill(o){
  return {orig,qty,disc,ship,goods,unit,cancel,paid:o.amount-cancel}
 }
 function odFees(o){
+ const row=finLedger().bySn[ordSN(o)]
+ if(row&&odQty(o)===odOriginal(o))return {refund:row.refund,settle:row.escrow,comm:row.comm,txn:row.txn,svc:row.svc,fees:row.fees,cost:row.goods,shipCost:row.ship,ads:row.ads,profit:row.escrow-row.goods-row.ads}
  const b=odBill(o),li=odLine(o),meta=siteMeta[o.shop.code]||{comm:.1,ship:8}
  const refund=ordCase(o)==='售后记录'?Math.min(ordAmount(o),b.paid):0
- const settle=b.paid-refund,comm=settle*meta.comm,txn=settle*platformRates.txn,svc=settle*platformRates.service
- const cost=(products[li.p]?.cost||0)*b.qty
- return {refund,settle,comm,txn,svc,fees:comm+txn+svc,cost,shipCost:meta.ship,profit:settle-comm-txn-svc-cost-meta.ship}
+ const net=b.paid-refund,comm=net*meta.comm,txn=net*platformRates.txn,svc=net*platformRates.service
+ const cost=(products[li.p]?.cost||0)*odQty(o),shipCost=odQty(o)?meta.ship:0
+ const settle=net-comm-txn-svc-shipCost
+ return {refund,settle,comm,txn,svc,fees:comm+txn+svc,cost,shipCost,profit:settle-cost}
 }
 function odBuyerInfo(o){
  const k=o.shop.code,d=ordIndex(o)
@@ -323,10 +326,10 @@ function orderDetail(o){
   money(b.unit*b.qty)+`<small>${fmtCur(cnyToLocal(b.unit*b.qty,o.shop.code),cur)}</small>`
  ]])
  const bill=[['商品原价合计',money(b.goods)],...(b.disc?[['卖家优惠券','−'+money(b.disc)]]:[]),['买家支付运费','+'+money(b.ship)],['<b>订单总额（买家实付）</b>','<b>'+money(o.amount)+'</b>'],
-  ...(b.cancel?[['取消 / 退款金额','−'+money(b.cancel)]]:[]),...(fee.refund?[['售后退款（已确认）','−'+money(fee.refund)]]:[]),
+  ...(b.cancel?[['取消 / 退款金额','−'+money(b.cancel)]]:[]),...(fee.refund?[['退款扣减（账面）','−'+money(fee.refund)]]:[]),
   ['订单结算金额（含待结算）',money(fee.settle)],['平台佣金（'+pct(meta.comm)+'）','−'+money(fee.comm)],['交易手续费（'+pct(platformRates.txn)+'）','−'+money(fee.txn)],['服务费（'+pct(platformRates.service)+'）','−'+money(fee.svc)],
-  ['采购成本（'+b.qty+' 件 · CNY）','−'+money(fee.cost)],['物流履约费（站点均值估算）','−'+money(fee.shipCost)],['<b>预估利润</b>','<b class="'+(fee.profit<0?'ordRisk':'')+'">'+money(fee.profit)+'</b>']]
- const billHtml=`<section class="odSection"><div class="between"><h4>金额明细</h4><small>汇总按 ${state.currency} 展示，单价与小计附 ${cur} 站点币种折算 · 费用按站点费率与采购成本估算，非平台结算单</small></div><div class="odBill">${bill.map(([k,val])=>`<div><span>${k}</span><b>${val}</b></div>`).join('')}</div></section>`
+  ['采购成本（分摊估算）','−'+money(fee.cost)],['物流履约费（估算）','−'+money(fee.shipCost)],...(fee.ads!=null?[['广告分摊','−'+money(fee.ads)]]:[]),['<b>预估利润</b>','<b class="'+(fee.profit<0?'ordRisk':'')+'">'+money(fee.profit)+'</b>']]
+ const billHtml=`<section class="odSection"><div class="between"><h4>金额明细</h4>${finLedger().bySn[ordSN(o)]?btn(b.cancel?'查看原始入账 · 取消待同步':'查看收入明细','finOrderDetail',ordSN(o)):''}<small>汇总按 ${state.currency} 展示，单价与小计附 ${cur} 站点币种折算 · 费用按站点费率与采购成本估算，非平台结算单</small></div><div class="odBill">${bill.map(([k,val])=>`<div><span>${k}</span><b>${val}</b></div>`).join('')}</div></section>`
  const lines=parcels.map(x=>{
   const t=ordTransit(x),m=ordMeta(x),steps=[],buttons=[]
   if(t)steps.push(ordDate(x)+' · 已安排出货 · '+(m.method||'SPX 自寄'))
@@ -348,13 +351,13 @@ function orderDetail(o){
  const infoHtml=`<section class="odSection"><h4>买家与收货信息</h4><div class="odInfo">${info.map(([k,val])=>`<div><small>${k}</small><b>${val}</b></div>`).join('')}</div></section>`
  const logs=db.log.filter(t=>String(t.name).includes(ordSN(o))).slice(0,6)
  const logHtml=logs.length?`<section class="odSection"><h4>操作记录</h4><div class="odLogs">${logs.map(t=>`<p><small>${t.time}</small>${esc(t.name)}</p>`).join('')}</div></section>`:''
- return modal((v.name==='售后管理'?'售后详情':v.name==='物流追踪'?'包裹轨迹':'订单详情')+' · '+ordSN(o),`${odSummary(o)}
+ return modal((v.name==='售后管理'?'售后详情':v.name==='物流追踪'?'包裹轨迹':'订单详情')+' · '+ordSN(o),`${odSummary(o,v.pack)}
  <div class="odMeta odStatusMeta">${ordBadge(st,['物流异常','待处理','待交接','待发货','争议处理','取消申请','面单失败'].includes(st))}<code class="odCode">${en}</code><span>${esc(li.sku)}${li.label?' · '+esc(li.label):''} · ${buyer.created} 下单 · ${buyer.pay} · ${esc(o.shop.name)}</span></div>
  ${db.sellerCancel?.[ordSN(o)]?`<div class="odWarning">卖家已取消 ${db.sellerCancel[ordSN(o)].qty} 件 · ${odReasons[db.sellerCancel[ordSN(o)].reason]} · 原金额 ${money(o.amount)}<br>${esc(db.sellerCancel[ordSN(o)].note)}</div>`:''}
  ${st==='取消申请'?'<p class="odHintTxt">买家申请取消 · 重复下单。处理前已暂停出货。</p>':st==='已取消'&&!db.sellerCancel?.[ordSN(o)]?'<p class="odHintTxt">订单已取消 · '+(db.cancelDecision?.[n]?'已同意买家申请':'超时未付款')+'</p>':st==='待付款'?'<p class="odHintTxt">等待买家完成付款，暂不可出货'+(db.orderRemind?.[ordSN(o)]?' · 已于 '+esc(db.orderRemind[ordSN(o)])+' 提醒付款':'')+'。</p>':''}
  <div class="actions odDetailActions">${actions.join('')}</div>
  ${progress}
- <section class="odSection"><h4>商品明细</h4>${itemRows}</section>
+ <section class="odSection"><h4>${v.pack?'整单商品明细':'商品明细'}</h4>${itemRows}</section>
  ${billHtml}
  ${['待发货','运输中','已完成','取消申请'].includes(st)||parcels.some(x=>ordTransit(x))?`<section class="odSection"><h4>物流与包裹</h4>${lines}</section>`:''}
  ${cs?`<section class="odSection"><h4>售后信息</h4><section class="ordParcel"><div class="between"><b>${ordReturn(o)} · ${cs}</b><span class="ordRisk">${ordIndex(o)%2?'仅退款':'退货退款'}</span></div><p>${ordReason(o)} · ${ordIndex(o)%2?'仅退款':'退货退款 · 退件已入库'} · 申请 ${money(ordAmount(o))}</p>${cs==='待处理'?'响应截止 '+(ordIndex(o)%2?'12/16':'12/17')+' 18:00':cs==='争议处理'?'等待平台裁决':'已确认退款'}${record?'<small>'+esc(record.reason)+' · '+esc(record.proof)+(record.explain?'<br>'+esc(record.explain):'')+'</small>':''}</section></section>`:''}

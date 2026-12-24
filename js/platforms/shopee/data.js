@@ -91,7 +91,7 @@ function platformShops(){
  const reg=db.shopReg&&typeof db.shopReg==='object'?db.shopReg:{},off=db.disabled||[]
  const live=stores.map(s=>{const m=SHOP_REG_META[s.i]||['陈晨','2026-11-18','王宁'];return {id:'S'+s.i,platform:'Shopee',name:s.name,code:s.code,market:s.market,owner:SHOP_OWNER_ALIAS[s.owner]||s.owner,merchant:s.merchantId||'店铺级授权',status:'启用',auth:off.includes(s.i)?'待授权':'已连接',by:m[0],at:m[1],mgr:m[2],shopee:s.i}})
  const demo=seedPlatformShops().concat(Array.isArray(reg.custom)?reg.custom:[]).map(r=>{const o={...r,...((reg.edit||{})[r.id]||{})};return {...o,auth:((reg.auth||{})[r.id])||o.auth,shopee:null}})
- return live.concat(demo).sort((a,b)=>String(b.at).localeCompare(String(a.at))||String(a.id).localeCompare(String(b.id)))
+ return live.concat(demo,pkWorkspace('ozon')?.archives?.()||[]).sort((a,b)=>String(b.at).localeCompare(String(a.at))||String(a.id).localeCompare(String(b.id)))
 }
 // 选品货源池（36 款 · 9 类目各 4 款）：公共工作台「选品市场 / 选品商城 / 素材库 / 素材创作 / 认领」共用同一份货源。
 // 第 9 个元素是选品商城货源字段：供应商 / 发货地 / 起订量 / 发货时效(h) / 评分 / 月销 / 认证 / 规格 / 阶梯价(首档=采购价) / 上架日 / 角标；
@@ -563,20 +563,24 @@ function dayData(shop,t){
   sku,units,traffic,orders,pv,pclicks,pimp,pcarts,cclicks,cimp}
 }
 // 订单中心与经营看板同源：取近 3 天（12/16 待发货、12/15 运输中、12/14 已完成）的支付订单样本。
+// 最近三天运营订单和收入台账共用原始支付金额、订单号和成交规格。
+const orderSeedItems=seedShopItems()
+const orderSNFor=(s,dayLabel,k)=>'SP26'+dayLabel+String(s.i+1).padStart(2,'0')+String(k+1).padStart(4,'0')
+const orderWeights=(s,t,n)=>Array.from({length:n},(_,k)=>1+((k*37+(s.i*131+t*17)*13)%23)/10)
 const orders=stores.flatMap(s=>[60,59,58].flatMap(t=>{
- const d=dayData(s,t),aov=97+s.i*9,dayLabel='12'+String(16-(60-t)).padStart(2,'0'),statusByAge={60:'待发货',59:'运输中',58:'已完成'}[t]
+ const d=dayData(s,t),dayLabel='12'+String(16-(60-t)).padStart(2,'0'),statusByAge={60:'待发货',59:'运输中',58:'已完成'}[t]
+ const amounts=split(d.sales,orderWeights(s,t,d.paid))
  return Array.from({length:d.paid},(_,k)=>{
-  // 多件订单与 odOriginal 同口径（订单序号 5 为 2 件，序号 %4=1 为 3 件），订单金额按件数放大，保证单价 / 成本 / 利润口径自洽
   const seq=k+1,qty=seq===5?2:seq%4===1?3:1
   return {
-   shop:s,number:'SP26'+dayLabel+String(s.i+1).padStart(2,'0')+String(seq).padStart(4,'0'),
-   product:products[carriedProduct(s.i,k)].name,status:statusByAge,amount:(aov+((k*13+s.i*5)%7-3)*3)*qty,
+   shop:s,number:orderSNFor(s,dayLabel,k),qty,
+   product:products[carriedProduct(s.i,k)].name,status:statusByAge,amount:amounts[k],
    after:statusByAge==='已完成'&&k<d.refunds
   }
  })
 }))
 // —— 商品域种子数据（对齐官方实体：global_item / publish_task / shop item）——
-function seedDrafts(){
+function seedDraftsBase(){
  return [
   {id:'D1006',claimedBy:'u1',claimedAt:'2026-12-16 09:30',assignee:'u1',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:6,globalItemId:null,name:'POD 定制保温杯 450ml',categoryId:100021,categoryName:'家居生活 / 厨房餐具 / 保温杯',brand:'Tengo',description:'316 不锈钢内胆，12 小时长效保温，支持 POD 定制图案，400ml 轻量随行。',
    attributes:{1028:'12',1029:'450'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001007.html',productId:6,cost:22,collectedAt:'2026-12-16 09:20'},
@@ -684,7 +688,186 @@ function seedDrafts(){
    attributes:{1017:'5.3',1018:'IPX5'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001008.html',productId:7,cost:18,collectedAt:'2026-12-15 12:15'},
    images:['img_speaker_1'],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'TH-SPK-BLK',price:45,stock:52,locStocks:{CNZ:40},shopeeStock:12,cost:18}],
    weight:.34,dim:{l:15,w:10,h:8},daysToShip:3,condition:'NEW',warranty:6,origin:'中国',remark:'TH-SPK-BLK',
-   targets:[{shopIdx:7,shopRegion:'TH',taskId:'PT1021',status:'成功',itemId:8808001,failReason:''}],createdAt:'2026-12-15 12:20',updatedAt:'2026-12-15 12:30'}
+   targets:[{shopIdx:7,shopRegion:'TH',taskId:'PT1021',status:'成功',itemId:8808001,failReason:''}],createdAt:'2026-12-15 12:20',updatedAt:'2026-12-15 12:30'},
+  // 2026-12-24 演示数据补充（第 104 轮）：每个状态页签都能翻页看到完整形态 —— 发布中 / 发布失败（含待核实）/ 部分失败 / 编辑中（缺品牌 / 缺主图 / 缺重量）/ 待发布
+  // —— 发布中 ——
+  {id:'D1019',claimedBy:'u2',claimedAt:'2026-12-16 10:40',assignee:'u2',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:11,globalItemId:'G1010',name:'磁吸无线充电宝 10000mAh',categoryId:100008,categoryName:'手机与数码 / 手机配件 / 移动电源',brand:'Tengo',description:'10000mAh 磁吸无线充电宝，支持 MagSafe 与 20W 快充。',
+   attributes:{1011:'10000',1012:'20'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001012.html',productId:11,cost:42,collectedAt:'2026-12-16 10:35'},
+   images:['img_power_1'],tier:[],models:[{globalModelId:'GM1010-1',label:'默认',tiers:[],sku:'BK-PWR-10K-PH',price:68,stock:100,loc:{CNZ:100},cost:42,siteCost:{PH:42,MY:42}}],
+   weight:.26,dim:{l:12,w:8,h:3},daysToShip:2,condition:'NEW',warranty:12,origin:'中国',remark:'BK-PWR-10K-PH',
+   targets:[{shopIdx:1,shopRegion:'PH',taskId:'PT1024',status:'发布中',itemId:null,failReason:''}],createdAt:'2026-12-16 10:40',updatedAt:'2026-12-16 11:05'},
+  {id:'D1020',claimedBy:'u1',claimedAt:'2026-12-16 10:50',assignee:'u1',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:4,globalItemId:'G1011',name:'柔光阅读台灯',categoryId:100006,categoryName:'家居生活 / 灯具照明 / 阅读台灯',brand:'Tengo',description:'三档色温，无频闪阅读台灯。',
+   attributes:{1008:'LED',1027:'触控'},source:{type:'公共采集',platform:'淘宝',url:'https://item.taobao.com/item.htm?id=7001005',productId:4,cost:24,collectedAt:'2026-12-16 10:45'},
+   images:['img_lamp_1','img_lamp_2'],tier:[],models:[{globalModelId:'GM1011-1',label:'默认',tiers:[],sku:'BM-LAMP-TH2',price:53,stock:180,loc:{CNZ:100,TH000001Z:80},cost:24,siteCost:{TH:24,MY:24}}],
+   weight:.6,dim:{l:22,w:16,h:12},daysToShip:3,condition:'NEW',warranty:0,origin:'中国',remark:'BM-LAMP-TH2',
+   targets:[{shopIdx:2,shopRegion:'TH',taskId:'PT1025',status:'发布中',itemId:null,failReason:''},{shopIdx:9,shopRegion:'MY',taskId:'PT1026',status:'发布中',itemId:null,failReason:''}],createdAt:'2026-12-16 10:50',updatedAt:'2026-12-16 11:10'},
+  {id:'D1021',claimedBy:'u2',claimedAt:'2026-12-16 11:00',assignee:'u2',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:1,globalItemId:'G1012',name:'便携折叠蓝牙键盘',categoryId:100002,categoryName:'手机与数码 / 电脑外设 / 键盘鼠标',brand:'Tengo',description:'三折便携设计，支持三设备切换。',
+   attributes:{1003:'蓝牙 + 2.4G'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001002.html',productId:1,cost:36,collectedAt:'2026-12-16 10:55'},
+   images:['img_key_1','img_key_2'],tier:[],models:[{globalModelId:'GM1012-1',label:'默认',tiers:[],sku:'BK-KEY-BLK2',price:79,stock:200,loc:{CNZ:200},cost:36,siteCost:{MY:36}}],
+   weight:.28,dim:{l:15,w:9,h:2},daysToShip:2,condition:'NEW',warranty:6,origin:'中国',remark:'BK-KEY-BLK2',
+   targets:[{shopIdx:0,shopRegion:'MY',taskId:'PT1027',status:'发布中',itemId:null,failReason:''}],createdAt:'2026-12-16 11:00',updatedAt:'2026-12-16 11:15'},
+  {id:'D1022',claimedBy:'u1',claimedAt:'2026-12-16 11:10',assignee:'u1',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:3,globalItemId:'G1013',name:'城市通勤双肩背包',categoryId:100005,categoryName:'户外运动 / 箱包 / 双肩背包',brand:'Tengo',description:'防泼水尼龙面料，20L 容量，独立笔记本隔层。',
+   attributes:{1007:'20',1025:'3'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001004.html',productId:3,cost:39,collectedAt:'2026-12-16 11:05'},
+   images:['img_bag_1'],tier:[],models:[{globalModelId:'GM1013-1',label:'默认',tiers:[],sku:'BM-BAG-20L',price:86,stock:200,loc:{CNZ:200},cost:39,siteCost:{TH:39,PH:39}}],
+   weight:.7,dim:{l:30,w:20,h:45},daysToShip:3,condition:'NEW',warranty:0,origin:'中国',remark:'BM-BAG-20L',
+   targets:[{shopIdx:10,shopRegion:'PH',taskId:'PT1028',status:'发布中',itemId:null,failReason:''},{shopIdx:2,shopRegion:'TH',taskId:'PT1029',status:'发布中',itemId:null,failReason:''}],createdAt:'2026-12-16 11:10',updatedAt:'2026-12-16 11:20'},
+  // —— 发布失败（含一条仅待核实，尚未确认失败）——
+  {id:'D1023',claimedBy:'u1',claimedAt:'2026-12-16 09:50',assignee:'u1',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:0,globalItemId:'G1014',name:'云感无线降噪耳机',categoryId:100001,categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',brand:'Tengo',description:'轻量主动降噪耳机，蓝牙 5.3，续航 30 小时。',
+   attributes:{1001:'蓝牙 5.3',1002:'30 小时'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001001.html',productId:0,cost:68,collectedAt:'2026-12-16 09:45'},
+   images:['img_ear_1','img_ear_2'],tier:[{name:'颜色',options:['曜石黑','云雾白']}],models:[
+    {globalModelId:'GM1014-1',label:'曜石黑',tiers:['曜石黑'],sku:'BK-EAR-BLK2',price:149,stock:120,loc:{CNZ:120},cost:68,siteCost:{MY:68}},
+    {globalModelId:'GM1014-2',label:'云雾白',tiers:['云雾白'],sku:'BK-EAR-WHT2',price:149,stock:80,loc:{CNZ:80},cost:68,siteCost:{MY:68}}],
+   weight:.35,dim:{l:16,w:12,h:8},daysToShip:2,condition:'NEW',warranty:12,origin:'中国',remark:'BK-EAR-2',
+   targets:[{shopIdx:0,shopRegion:'MY',taskId:'PT1030',status:'失败',itemId:null,failReason:'平台系统繁忙，这次发布请求没有被受理'}],createdAt:'2026-12-16 09:50',updatedAt:'2026-12-16 09:52'},
+  {id:'D1024',claimedBy:'u2',claimedAt:'2026-12-16 09:10',assignee:'u2',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:11,globalItemId:'G1015',name:'磁吸无线充电宝 10000mAh',categoryId:100008,categoryName:'手机与数码 / 手机配件 / 移动电源',brand:'Tengo',description:'10000mAh 磁吸无线充电宝，支持 MagSafe 与 20W 快充。',
+   attributes:{1011:'10000',1012:'20'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001012.html',productId:11,cost:42,collectedAt:'2026-12-16 09:05'},
+   images:['img_power_1'],tier:[],models:[{globalModelId:'GM1015-1',label:'默认',tiers:[],sku:'BK-PWR-10K-MY2',price:68,stock:90,loc:{CNZ:90},cost:42,siteCost:{MY:42}}],
+   weight:.26,dim:{l:12,w:8,h:3},daysToShip:2,condition:'NEW',warranty:12,origin:'中国',remark:'BK-PWR-10K-MY2',
+   targets:[{shopIdx:4,shopRegion:'MY',taskId:'PT1031',status:'失败',itemId:null,failReason:'店铺授权失效，第 1 步「创建全球商品」没有提交成功'}],createdAt:'2026-12-16 09:10',updatedAt:'2026-12-16 09:12'},
+  {id:'D1025',claimedBy:'u1',claimedAt:'2026-12-15 21:10',assignee:'u1',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:10,globalItemId:'G1016',name:'纯棉圆领女士T恤',categoryId:100023,categoryName:'女装与服饰 / 女装 / 女士T恤',brand:'Tengo',description:'100% 纯棉面料，宽松版型，透气亲肤，适合日常通勤与休闲穿搭。',
+   attributes:{1111:'圆领',1112:'短袖',1113:'宽松',1114:'纯棉'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001011.html',productId:10,cost:22,collectedAt:'2026-12-15 21:05'},
+   images:['img_tshirt_1','img_model_1'],tier:[],models:[{globalModelId:'GM1016-1',label:'默认',tiers:[],sku:'BM-TSHIRT-WHT2',price:49,stock:150,loc:{CNZ:150},cost:22,siteCost:{PH:22}}],
+   weight:.18,dim:{l:30,w:22,h:2},daysToShip:4,condition:'NEW',warranty:0,origin:'中国',remark:'BM-TSHIRT-WHT2',
+   targets:[{shopIdx:10,shopRegion:'PH',taskId:'PT1032',status:'失败',itemId:null,failReason:'平台系统繁忙，这次发布请求没有被受理'}],createdAt:'2026-12-15 21:10',updatedAt:'2026-12-15 21:12'},
+  {id:'D1026',claimedBy:'u2',claimedAt:'2026-12-15 20:30',assignee:'u2',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:7,globalItemId:'G1017',name:'便携蓝牙音箱',categoryId:100017,categoryName:'手机与数码 / 音频设备 / 便携音箱',brand:'Tengo',description:'10W 双单元便携蓝牙音箱，IPX5 防水，续航 12 小时。',
+   attributes:{1017:'5.3',1018:'IPX5'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001008.html',productId:7,cost:18,collectedAt:'2026-12-15 20:25'},
+   images:['img_speaker_1'],tier:[],models:[{globalModelId:'GM1017-1',label:'默认',tiers:[],sku:'PH-SPK-BLK2',price:45,stock:60,loc:{CNZ:60},cost:18,siteCost:{PH:18}}],
+   weight:.34,dim:{l:15,w:10,h:8},daysToShip:3,condition:'NEW',warranty:6,origin:'中国',remark:'PH-SPK-BLK2',
+   targets:[{shopIdx:10,shopRegion:'PH',taskId:'PT1033',status:'待核实',itemId:null,failReason:'发布结果待确认（RESULT_UNKNOWN）：轮询超时，请重新查询发布任务结果'}],createdAt:'2026-12-15 20:30',updatedAt:'2026-12-15 20:31'},
+  // —— 部分失败（一店成功 + 一店失败 / 待核实）——
+  {id:'D1027',claimedBy:'u2',claimedAt:'2026-12-15 19:10',assignee:'u2',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:8,globalItemId:'G1018',name:'20000mAh 移动电源',categoryId:100008,categoryName:'手机与数码 / 手机配件 / 移动电源',brand:'Tengo',description:'20000mAh 大容量移动电源，22.5W 双向快充，支持三设备同时充电。',
+   attributes:{1011:'20000',1012:'22.5'},source:{type:'公共采集',platform:'TikTok Shop',url:'https://shop.tiktok.com/view/product/7001009',productId:8,cost:42,collectedAt:'2026-12-15 19:05'},
+   images:['img_power_1'],tier:[],models:[{globalModelId:'GM1018-1',label:'默认',tiers:[],sku:'BM-POWER-20K',price:92,stock:220,loc:{CNZ:220},cost:42,siteCost:{TH:42,MY:42}}],
+   weight:.42,dim:{l:15,w:10,h:3},daysToShip:3,condition:'NEW',warranty:12,origin:'中国',remark:'BM-POWER-20K',
+   targets:[{shopIdx:2,shopRegion:'TH',taskId:'PT1034',status:'成功',itemId:8814001,failReason:''},{shopIdx:9,shopRegion:'MY',taskId:'PT1035',status:'失败',itemId:null,failReason:'平台系统繁忙，这次发布请求没有被受理'}],createdAt:'2026-12-15 19:10',updatedAt:'2026-12-15 19:15'},
+  {id:'D1028',claimedBy:'u1',claimedAt:'2026-12-15 18:40',assignee:'u1',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:5,globalItemId:'G1019',name:'复古便携数码相机',categoryId:100004,categoryName:'手机与数码 / 摄影摄像 / 数码相机',brand:'Tengo',description:'1600 万像素复古 CCD 风格便携相机，支持 1080P 视频与 32GB 存储扩展。',
+   attributes:{1024:'1600',1006:'1200'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001006.html',productId:5,cost:106,collectedAt:'2026-12-15 18:35'},
+   images:['img_cam_1'],tier:[],models:[{globalModelId:'GM1019-1',label:'默认',tiers:[],sku:'BK-CAM-RETRO2',price:235,stock:60,loc:{CNZ:60},cost:106,siteCost:{MY:106,PH:106}}],
+   weight:.32,dim:{l:14,w:11,h:7},daysToShip:2,condition:'NEW',warranty:12,origin:'中国',remark:'BK-CAM-RETRO2',
+   targets:[{shopIdx:4,shopRegion:'MY',taskId:'PT1036',status:'成功',itemId:8814002,failReason:''},{shopIdx:1,shopRegion:'PH',taskId:'PT1037',status:'待核实',itemId:null,failReason:'发布结果待确认（RESULT_UNKNOWN）：轮询超时，请重新查询发布任务结果'}],createdAt:'2026-12-15 18:40',updatedAt:'2026-12-15 18:45'},
+  // —— 编辑中（预检不通过：缺品牌 / 缺主图 / 缺重量）——
+  {id:'D1029',claimedBy:'u3',claimedAt:'2026-12-15 16:30',assignee:'u3',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:4,globalItemId:null,name:'柔光阅读台灯',categoryId:100006,categoryName:'家居生活 / 灯具照明 / 阅读台灯',brand:'',description:'三档色温，无频闪阅读台灯。',
+   attributes:{1008:'LED',1027:'触控'},source:{type:'公共采集',platform:'淘宝',url:'https://item.taobao.com/item.htm?id=7001005',productId:4,cost:24,collectedAt:'2026-12-15 16:25'},
+   images:['img_lamp_1'],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'BM-LAMP-WHT2',price:53,stock:100,cost:24}],
+   weight:.6,dim:{l:22,w:16,h:12},daysToShip:3,condition:'NEW',targets:[{shopIdx:2,shopRegion:'TH',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-15 16:30',updatedAt:'2026-12-16 09:38'},
+  {id:'D1030',claimedBy:'u3',claimedAt:'2026-12-15 15:40',assignee:'u3',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:8,globalItemId:null,name:'20000mAh 移动电源',categoryId:100008,categoryName:'手机与数码 / 手机配件 / 移动电源',brand:'Tengo',description:'20000mAh 大容量移动电源，22.5W 双向快充，支持三设备同时充电。',
+   attributes:{1011:'20000',1012:'22.5'},source:{type:'公共采集',platform:'TikTok Shop',url:'https://shop.tiktok.com/view/product/7001009',productId:8,cost:42,collectedAt:'2026-12-15 15:35'},
+   images:[],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'BM-POWER-20K2',price:92,stock:120,cost:42}],
+   weight:.42,dim:{l:15,w:10,h:3},daysToShip:3,condition:'NEW',warranty:12,origin:'中国',targets:[{shopIdx:9,shopRegion:'MY',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-15 15:40',updatedAt:'2026-12-16 09:36'},
+  {id:'D1031',claimedBy:'u2',claimedAt:'2026-12-15 14:50',assignee:'u2',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:7,globalItemId:null,name:'便携蓝牙音箱',categoryId:100017,categoryName:'手机与数码 / 音频设备 / 便携音箱',brand:'Tengo',description:'10W 双单元便携蓝牙音箱，IPX5 防水，续航 12 小时。',
+   attributes:{1017:'5.3',1018:'IPX5'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001008.html',productId:7,cost:18,collectedAt:'2026-12-15 14:45'},
+   images:['img_speaker_1'],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'BK-SPK-BLK2',price:45,stock:80,cost:18}],
+   weight:0,dim:{l:15,w:10,h:8},daysToShip:3,condition:'NEW',warranty:6,origin:'中国',targets:[{shopIdx:0,shopRegion:'MY',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-15 14:50',updatedAt:'2026-12-16 09:32'},
+  // —— 待发布（资料齐全、已分配目标店铺，尚未提交任务）——
+  {id:'D1032',claimedBy:'u1',claimedAt:'2026-12-15 11:30',assignee:'u1',type:'global',owner:'木棉贸易',merchantId:'M1002',sourceProduct:10,globalItemId:null,name:'纯棉圆领女士T恤',categoryId:100023,categoryName:'女装与服饰 / 女装 / 女士T恤',brand:'Tengo',description:'100% 纯棉面料，宽松版型，透气亲肤，适合日常通勤与休闲穿搭。',
+   attributes:{1111:'圆领',1112:'短袖',1113:'宽松',1114:'纯棉'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001011.html',productId:10,cost:22,collectedAt:'2026-12-15 11:25'},
+   images:['img_tshirt_1','img_model_1'],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'BM-TSHIRT-WHT3',price:49,stock:160,cost:22}],
+   weight:.18,dim:{l:30,w:22,h:2},daysToShip:4,condition:'NEW',warranty:0,origin:'中国',targets:[{shopIdx:9,shopRegion:'MY',taskId:null,status:'待发布',itemId:null,failReason:''},{shopIdx:10,shopRegion:'PH',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-15 11:30',updatedAt:'2026-12-16 09:42'},
+  {id:'D1033',claimedBy:'u2',claimedAt:'2026-12-15 10:50',assignee:'u2',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:7,globalItemId:null,name:'便携蓝牙音箱',categoryId:100017,categoryName:'手机与数码 / 音频设备 / 便携音箱',brand:'Tengo',description:'10W 双单元便携蓝牙音箱，IPX5 防水，续航 12 小时。',
+   attributes:{1017:'5.3',1018:'IPX5'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001008.html',productId:7,cost:18,collectedAt:'2026-12-15 10:45'},
+   images:['img_speaker_1','img_speaker_2'],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'BK-SPK-BLK3',price:45,stock:90,cost:18}],
+   weight:.34,dim:{l:15,w:10,h:8},daysToShip:3,condition:'NEW',warranty:6,origin:'中国',targets:[{shopIdx:0,shopRegion:'MY',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-15 10:50',updatedAt:'2026-12-16 09:44'},
+  {id:'D1034',claimedBy:'u1',claimedAt:'2026-12-14 17:20',assignee:'u1',type:'global',owner:'蓝鲸跨境',merchantId:'M1001',sourceProduct:3,globalItemId:null,name:'城市通勤双肩背包',categoryId:100005,categoryName:'户外运动 / 箱包 / 双肩背包',brand:'Tengo',description:'防泼水尼龙面料，20L 容量，独立笔记本隔层。',
+   attributes:{1007:'20',1025:'3'},source:{type:'公共采集',platform:'1688',url:'https://detail.1688.com/offer/7001004.html',productId:3,cost:39,collectedAt:'2026-12-14 17:15'},
+   images:['img_bag_1'],tier:[],models:[{globalModelId:null,label:'默认',tiers:[],sku:'BK-BAG-20L',price:86,stock:110,cost:39}],
+   weight:.7,dim:{l:30,w:20,h:45},daysToShip:3,condition:'NEW',warranty:0,origin:'中国',targets:[{shopIdx:0,shopRegion:'MY',taskId:null,status:'待发布',itemId:null,failReason:''},{shopIdx:1,shopRegion:'PH',taskId:null,status:'待发布',itemId:null,failReason:''}],createdAt:'2026-12-14 17:20',updatedAt:'2026-12-16 09:46'}
+ ]
+}
+// 第 107 轮：演示数据扩充（新增 D1035 ~ D1060 共 26 份，覆盖编辑中 / 待发布 / 发布中 / 部分失败 / 发布失败 / 已发布）
+// 复制已有完整草稿的类目 / 属性 / 描述，只换货号 / 价格 / 库存 / 目标店 / 任务状态，保证预检口径与种子一致
+function seedDrafts(){return seedDraftsBase().concat(seedDraftExtras(seedDraftsBase()))}
+function seedDraftExtras(base){
+ const tpl=id=>JSON.parse(JSON.stringify(base.find(d=>d.id===id)))
+ const TG=(si,taskId,status,itemId)=>stores[si]?{shopIdx:si,shopRegion:stores[si].code,taskId:taskId||null,status,itemId:itemId||null,failReason:status==='待核实'?'发布结果待确认（RESULT_UNKNOWN）：轮询超时，请重新查询发布任务结果':status==='失败'?(taskId==='AUTH'?'店铺授权失效，发布请求没有提交成功':'平台系统繁忙，这次发布请求没有被受理'):''}:null
+ const failTg=(si,taskId)=>TG(si,taskId,'失败'),pendTg=(si,taskId)=>TG(si,taskId,'待核实'),okTg=(si,taskId,itemId)=>TG(si,taskId,'成功',itemId),goTg=(si,taskId)=>TG(si,taskId,'发布中')
+ // 单 SKU 覆盖：换货号 / 售价 / 库存（本地仓 CNZ），并清空规格维度避免与 SKU 行数校验冲突
+ const one=(d,o)=>{const m=d.models[0];d.tier=[];d.models=[{...m,globalModelId:null,label:'默认',tiers:[],sku:o.sku,price:o.price,stock:o.stock,loc:{CNZ:o.stock},siteCost:{MY:m.cost??m.siteCost?.MY??0,PH:m.cost??m.siteCost?.PH??0,TH:m.cost??m.siteCost?.TH??0}}];d.remark=o.remark||o.sku}
+ const mk=(id,tplId,o)=>{const d=tpl(tplId);Object.assign(d,{id,claimedBy:o.by||'u1',assignee:o.by||'u1',claimedAt:o.at,createdAt:o.at,updatedAt:o.up||o.at,globalItemId:o.g||null,targets:(o.tg||[]).filter(Boolean)})
+  if(o.name)d.name=o.name;if(o.remark!==undefined)d.remark=o.remark
+  if(o.sku)one(d,o)
+  if(o.brand!==undefined)d.brand=o.brand
+  if(o.images)d.images=o.images
+  if(o.weight!==undefined)d.weight=o.weight
+  if(o.attrs)d.attributes=o.attrs
+  return d}
+ return [
+  // —— 编辑中 6（缺品牌 / 缺主图 / 缺重量 / 缺类目 / 缺必填属性 / SKU 售价为 0）——
+  mk('D1035','D1029',{by:'u3',at:'2026-12-16 10:10',name:'柔光阅读台灯 · 升级款',sku:'BM-LAMP-WHT3',price:59,stock:90,brand:'',tg:[TG(2,null,'待发布'),TG(9,null,'待发布')]}),
+  mk('D1036','D1030',{by:'u3',at:'2026-12-16 09:55',name:'20000mAh 移动电源 · 数显款',sku:'BM-POWER-20K3',price:99,stock:110,images:[],tg:[TG(9,null,'待发布')]}),
+  mk('D1037','D1031',{by:'u2',at:'2026-12-16 09:40',name:'便携蓝牙音箱 · 户外款',sku:'BK-SPK-BLK4',price:49,stock:70,weight:0,tg:[TG(0,null,'待发布'),TG(1,null,'待发布')]}),
+  mk('D1038','D1004',{by:'u2',at:'2026-12-16 09:20',name:'城市通勤双肩背包 · 15.6 寸',sku:'BM-BAG-15',price:92,stock:120,remark:'BM-BAG-15',tg:[TG(2,null,'待发布')]}),
+  mk('D1039','D1034',{by:'u1',at:'2026-12-16 08:50',name:'轻量防泼水双肩包 18L',sku:'BK-BAG-18L',price:78,stock:100,attrs:{},tg:[TG(0,null,'待发布')]}),
+  mk('D1040','D1032',{by:'u2',at:'2026-12-15 18:10',name:'纯棉圆领女士T恤 · 印花款',sku:'BM-TSHIRT-WHT4',price:0,stock:150,remark:'BM-TSHIRT-WHT4',tg:[TG(9,null,'待发布'),TG(10,null,'待发布')]}),
+  // —— 待发布 6（预检通过、已分配目标店）——
+  mk('D1041','D1033',{by:'u2',at:'2026-12-16 08:30',name:'便携蓝牙音箱 · 金属款',sku:'BK-SPK-SLV',price:55,stock:100,up:'2026-12-16 09:50',tg:[TG(4,null,'待发布')]}),
+  mk('D1042','D1033',{by:'u1',at:'2026-12-16 08:15',name:'便携蓝牙音箱 · 迷你款',sku:'BK-SPK-MINI',price:39,stock:140,up:'2026-12-16 09:45',tg:[TG(0,null,'待发布'),TG(1,null,'待发布')]}),
+  mk('D1043','D1034',{by:'u1',at:'2026-12-15 18:40',name:'城市通勤双肩背包 · 大容量 26L',sku:'BK-BAG-26L',price:98,stock:80,up:'2026-12-16 09:35',tg:[TG(0,null,'待发布')]}),
+  mk('D1044','D1034',{by:'u2',at:'2026-12-15 18:25',name:'城市通勤双肩背包 · 轻量 16L',sku:'BK-BAG-16L',price:72,stock:130,up:'2026-12-16 09:30',tg:[TG(4,null,'待发布'),TG(1,null,'待发布')]}),
+  mk('D1045','D1032',{by:'u1',at:'2026-12-15 17:40',name:'纯棉圆领女士T恤 · 加绒款',sku:'BM-TSHIRT-WHT5',price:59,stock:120,up:'2026-12-16 09:25',tg:[TG(9,null,'待发布'),TG(10,null,'待发布')]}),
+  mk('D1046','D1032',{by:'u2',at:'2026-12-15 17:10',name:'纯棉圆领女士T恤 · 黑色款',sku:'BM-TSHIRT-BLK',price:52,stock:180,up:'2026-12-16 09:20',tg:[TG(2,null,'待发布')]}),
+  // —— 发布中 4（任务处理中 / 待核实）——
+  mk('D1047','D1021',{by:'u2',at:'2026-12-16 11:20',g:'G1020',up:'2026-12-16 11:28',name:'便携折叠蓝牙键盘 · 背光款',sku:'BK-KEY-BLK2',price:99,stock:110,remark:'BK-KEY-BLK2',tg:[goTg(0,'PT1038')]}),
+  mk('D1048','D1022',{by:'u1',at:'2026-12-16 11:25',g:'G1021',up:'2026-12-16 11:32',name:'城市通勤双肩背包 · 商务款',sku:'BM-BAG-BIZ',price:106,stock:160,remark:'BM-BAG-BIZ',tg:[goTg(10,'PT1039'),goTg(2,'PT1040')]}),
+  mk('D1049','D1019',{by:'u1',at:'2026-12-16 11:30',g:'G1022',up:'2026-12-16 11:38',name:'磁吸无线充电宝 10000mAh · 支架款',sku:'BK-PWR-10K2',price:129,stock:100,remark:'BK-PWR-10K2',tg:[goTg(1,'PT1041'),pendTg(0,'PT1061')]}),
+  mk('D1050','D1020',{by:'u2',at:'2026-12-15 17:50',g:'G1023',up:'2026-12-15 18:06',name:'柔光阅读台灯 · 护眼款',sku:'BM-LAMP-WHT4',price:59,stock:150,remark:'BM-LAMP-WHT4',tg:[goTg(2,'PT1042'),pendTg(9,'PT1043')]}),
+  // —— 部分失败 4（一店成功 + 一店失败 / 待核实）——
+  mk('D1051','D1001',{by:'u2',at:'2026-12-15 15:10',g:'G1026',up:'2026-12-15 15:32',name:'云感无线降噪耳机 · 青春款',sku:'BK-EAR-YTH',price:109,stock:120,remark:'BK-EAR-YTH',tg:[okTg(4,'PT1044',8815001),failTg(0,'PT1045')]}),
+  mk('D1052','D1001',{by:'u1',at:'2026-12-15 14:40',g:'G1027',up:'2026-12-15 15:05',name:'云感无线降噪耳机 · 运动款',sku:'BK-EAR-SPT',price:139,stock:90,remark:'BK-EAR-SPT',tg:[okTg(1,'PT1046',8815002),pendTg(4,'PT1047')]}),
+  mk('D1053','D1003',{by:'u1',at:'2026-12-15 13:30',g:'G1028',up:'2026-12-15 13:52',name:'柔光阅读台灯 · 充电款',sku:'BM-LAMP-CHG',price:69,stock:150,remark:'BM-LAMP-CHG',tg:[okTg(2,'PT1048',8815003),failTg(9,'PT1049')]}),
+  mk('D1054','D1003',{by:'u2',at:'2026-12-15 11:20',g:'G1029',up:'2026-12-15 11:45',name:'柔光阅读台灯 · 落地款',sku:'BM-LAMP-FLR',price:129,stock:60,remark:'BM-LAMP-FLR',tg:[okTg(9,'PT1050',8815004),failTg(10,'PT1051')]}),
+  // —— 发布失败 4（全部站点失败；第 1 步未创建全球商品，globalItemId 为空）——
+  mk('D1055','D1002',{by:'u2',at:'2026-12-15 10:40',up:'2026-12-15 10:58',name:'便携折叠蓝牙键盘 · 数字小键盘款',sku:'BK-KEY-NUM',price:69,stock:160,remark:'BK-KEY-NUM',tg:[failTg(0,'PT1052')]}),
+  mk('D1056','D1002',{by:'u1',at:'2026-12-15 10:05',up:'2026-12-15 10:24',name:'便携折叠蓝牙键盘 · 太阳能款',sku:'BK-KEY-SOL',price:119,stock:80,remark:'BK-KEY-SOL',tg:[failTg(1,'PT1053'),failTg(4,'PT1054')]}),
+  mk('D1057','D1003',{by:'u2',at:'2026-12-15 09:25',up:'2026-12-15 09:44',name:'柔光阅读台灯 · 磁吸款',sku:'BM-LAMP-MAG',price:55,stock:170,remark:'BM-LAMP-MAG',tg:[failTg(2,'PT1055')]}),
+  mk('D1058','D1001',{by:'u1',at:'2026-12-14 16:15',up:'2026-12-14 16:36',name:'云感无线降噪耳机 · 头戴款',sku:'BK-EAR-HEAD',price:199,stock:60,remark:'BK-EAR-HEAD',tg:[failTg(0,'PT1056'),failTg(1,'PT1057')]}),
+  // —— 已发布 2（全部站点成功，对应在线商品 8815005 ~ 8815007）——
+  mk('D1059','D1002',{by:'u2',at:'2026-12-13 14:20',g:'G1024',up:'2026-12-13 14:35',name:'便携折叠蓝牙键盘 · 静音款',sku:'BK-KEY-SLN',price:89,stock:100,remark:'BK-KEY-SLN',tg:[okTg(4,'PT1058',8815005)]}),
+  mk('D1060','D1003',{by:'u1',at:'2026-12-12 15:40',g:'G1025',up:'2026-12-12 16:02',name:'柔光阅读台灯 · 智能款',sku:'BM-LAMP-SMT',price:79,stock:160,remark:'BM-LAMP-SMT',tg:[okTg(2,'PT1059',8815006),okTg(9,'PT1060',8815007)]})
+ ]
+}
+// 第 107 轮：与 D1047 ~ D1060 配套的发布任务 PT1038 ~ PT1061（23 条：发布中 6 / 待核实 4 / 失败 10 / 成功 3）
+function seedPublishTasksExtra(){
+ const P=(taskId,pipeline,draftId,productName,globalItemId,shopIdx,status,itemId,failReason,errorCode,createdAt,updatedAt,operator)=>stores[shopIdx]?{taskId,pipeline,draftId,productName,globalItemId,shopIdx,shopRegion:stores[shopIdx].code,status,itemId:itemId||null,failReason:failReason||'',errorCode:errorCode||'',attempt:1,createdAt:'2026-'+createdAt,updatedAt:'2026-'+updatedAt,operator}:null
+ return [
+  P('PT1038','global','D1047','便携折叠蓝牙键盘 · 背光款','G1020',0,'发布中',null,'','','12-16 11:27','12-16 11:28','u2'),
+  P('PT1039','global','D1048','城市通勤双肩背包 · 商务款','G1021',10,'发布中',null,'','','12-16 11:31','12-16 11:32','u1'),
+  P('PT1040','global','D1048','城市通勤双肩背包 · 商务款','G1021',2,'发布中',null,'','','12-16 11:31','12-16 11:32','u1'),
+  P('PT1041','global','D1049','磁吸无线充电宝 10000mAh · 支架款','G1022',1,'待核实',null,'平台还没返回发布结果（查询超时）','RESULT_UNKNOWN','12-16 11:37','12-16 11:38','u1'),
+  P('PT1042','global','D1050','柔光阅读台灯 · 护眼款','G1023',2,'发布中',null,'','','12-15 18:05','12-15 18:06','u2'),
+  P('PT1043','global','D1050','柔光阅读台灯 · 护眼款','G1023',9,'待核实',null,'平台还没返回发布结果（查询超时）','RESULT_UNKNOWN','12-15 18:05','12-15 18:06','u2'),
+  P('PT1044','global','D1051','云感无线降噪耳机 · 青春款','G1026',4,'成功',8815001,'','','12-15 15:30','12-15 15:32','u2'),
+  P('PT1045','global','D1051','云感无线降噪耳机 · 青春款','G1026',0,'失败',null,'平台系统繁忙，这次发布请求没有被受理','CREATE_PUBLISH_TASK_FAILED','12-15 15:30','12-15 15:32','u2'),
+  P('PT1046','global','D1052','云感无线降噪耳机 · 运动款','G1027',1,'成功',8815002,'','','12-15 15:03','12-15 15:05','u1'),
+  P('PT1047','global','D1052','云感无线降噪耳机 · 运动款','G1027',4,'待核实',null,'平台还没返回发布结果（查询超时）','RESULT_UNKNOWN','12-15 15:03','12-15 15:05','u1'),
+  P('PT1048','global','D1053','柔光阅读台灯 · 充电款','G1028',2,'成功',8815003,'','','12-15 13:50','12-15 13:52','u1'),
+  P('PT1049','global','D1053','柔光阅读台灯 · 充电款','G1028',9,'失败',null,'平台系统繁忙，这次发布请求没有被受理','CREATE_PUBLISH_TASK_FAILED','12-15 13:50','12-15 13:52','u1'),
+  P('PT1050','global','D1054','柔光阅读台灯 · 落地款','G1029',9,'成功',8815004,'','','12-15 11:43','12-15 11:45','u2'),
+  P('PT1051','global','D1054','柔光阅读台灯 · 落地款','G1029',10,'失败',null,'店铺授权失效，发布请求没有提交成功','AUTH_TOKEN_INVALID','12-15 11:43','12-15 11:45','u2'),
+  P('PT1052','global','D1055','便携折叠蓝牙键盘 · 数字小键盘款','',0,'失败',null,'平台系统繁忙，这次发布请求没有被受理','CREATE_PUBLISH_TASK_FAILED','12-15 10:56','12-15 10:58','u2'),
+  P('PT1053','global','D1056','便携折叠蓝牙键盘 · 太阳能款','',1,'失败',null,'店铺授权失效，发布请求没有提交成功','AUTH_TOKEN_INVALID','12-15 10:22','12-15 10:24','u1'),
+  P('PT1054','global','D1056','便携折叠蓝牙键盘 · 太阳能款','',4,'失败',null,'平台系统繁忙，这次发布请求没有被受理','CREATE_PUBLISH_TASK_FAILED','12-15 10:22','12-15 10:24','u1'),
+  P('PT1055','global','D1057','柔光阅读台灯 · 磁吸款','',2,'失败',null,'平台系统繁忙，这次发布请求没有被受理','CREATE_PUBLISH_TASK_FAILED','12-15 09:42','12-15 09:44','u2'),
+  P('PT1056','global','D1058','云感无线降噪耳机 · 头戴款','',0,'失败',null,'店铺授权失效，发布请求没有提交成功','AUTH_TOKEN_INVALID','12-14 16:34','12-14 16:36','u1'),
+  P('PT1057','global','D1058','云感无线降噪耳机 · 头戴款','',1,'失败',null,'平台系统繁忙，这次发布请求没有被受理','CREATE_PUBLISH_TASK_FAILED','12-14 16:34','12-14 16:36','u1'),
+  P('PT1058','global','D1059','便携折叠蓝牙键盘 · 静音款','G1024',4,'成功',8815005,'','','12-13 14:33','12-13 14:35','u2'),
+  P('PT1059','global','D1060','柔光阅读台灯 · 智能款','G1025',2,'成功',8815006,'','','12-12 16:00','12-12 16:02','u1'),
+  P('PT1060','global','D1060','柔光阅读台灯 · 智能款','G1025',9,'成功',8815007,'','','12-12 16:00','12-12 16:02','u1'),
+  P('PT1061','global','D1049','磁吸无线充电宝 10000mAh · 支架款','G1022',0,'待核实',null,'平台还没返回发布结果（查询超时）','RESULT_UNKNOWN','12-16 11:37','12-16 11:38','u1')
+ ].filter(Boolean)
+}
+// 第 107 轮：已发布 / 部分失败草稿的成功站点对应的在线商品（8815001 ~ 8815007）
+function seedShopItemsExtra(){
+ const R={0:.62,1:8,2:4.8,4:.62,9:.62,10:7.4}
+ const it=(itemId,shopIdx,globalItemId,d,modelId,price,stock,sku,up)=>{const s=stores[shopIdx],sp=+(price*R[shopIdx]).toFixed(2);return {itemId,shopIdx,globalItemId,origin:'global',sourceProduct:d.sourceProduct,name:d.name,categoryName:d.categoryName,images:[...d.images],tier:[],status:'在售',models:[{modelId,globalModelId:'GM'+globalItemId.slice(1)+'-1',label:'默认',sku,price:sp,stock,locStocks:{CNZ:stock},ifSaleable:true}],updatedAt:'2026-'+up}}
+ const d=id=>seedDrafts().find(x=>x.id===id)
+ return [
+  it(8815001,4,'G1026',d('D1051'),7109501,109,120,'BK-EAR-YTH','12-15 15:32'),
+  it(8815002,1,'G1027',d('D1052'),7109502,139,90,'BK-EAR-SPT','12-15 15:05'),
+  it(8815003,2,'G1028',d('D1053'),7109503,69,150,'BM-LAMP-CHG','12-15 13:52'),
+  it(8815004,9,'G1029',d('D1054'),7109504,129,60,'BM-LAMP-FLR','12-15 11:45'),
+  it(8815005,4,'G1024',d('D1059'),7109505,89,100,'BK-KEY-SLN','12-13 14:35'),
+  it(8815006,2,'G1025',d('D1060'),7109506,79,160,'BM-LAMP-SMT','12-12 16:02'),
+  it(8815007,9,'G1025',d('D1060'),7109507,79,160,'BM-LAMP-SMT','12-12 16:02')
  ]
 }
 function seedShopItems(){
@@ -722,6 +905,11 @@ function seedShopItems(){
    models:[{modelId:7102102,globalModelId:'GM1006-1',label:'默认',sku:'BM-TSHIRT-WHT',price:30.38,stock:200,locStocks:{CNZ:200}}],updatedAt:'2026-12-14 10:22'},
   {itemId:8812002,shopIdx:10,globalItemId:'G1006',origin:'global',sourceProduct:10,name:'纯棉圆领女士T恤',categoryName:'女装与服饰 / 女装 / 女士T恤',images:['img_tshirt_1','img_model_1'],tier:[],status:'在售',
    models:[{modelId:7102202,globalModelId:'GM1006-1',label:'默认',sku:'BM-TSHIRT-WHT',price:392,stock:200,locStocks:{CNZ:200}}],updatedAt:'2026-12-14 10:23'},
+  // 2026-12-24 第 104 轮：部分失败草稿 D1027 / D1028 的成功站点对应在线商品
+  {itemId:8814001,shopIdx:2,globalItemId:'G1018',origin:'global',sourceProduct:8,name:'20000mAh 移动电源',categoryName:'手机与数码 / 手机配件 / 移动电源',images:['img_power_1'],tier:[],status:'在售',
+   models:[{modelId:7103001,globalModelId:'GM1018-1',label:'默认',sku:'BM-POWER-20K',price:441.6,stock:220,locStocks:{CNZ:220},ifSaleable:true}],updatedAt:'2026-12-15 19:13'},
+  {itemId:8814002,shopIdx:4,globalItemId:'G1019',origin:'global',sourceProduct:5,name:'复古便携数码相机',categoryName:'手机与数码 / 摄影摄像 / 数码相机',images:['img_cam_1'],tier:[],status:'在售',
+   models:[{modelId:7103002,globalModelId:'GM1019-1',label:'默认',sku:'BK-CAM-RETRO2',price:145.7,stock:60,locStocks:{CNZ:60}}],updatedAt:'2026-12-15 18:43'},
   {itemId:8806004,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:0,name:'云感无线降噪耳机（SG 本地款）',categoryName:'手机与数码 / 音频设备 / 蓝牙耳机',images:['img_ear_1','img_ear_2'],tier:['颜色'],status:'在售',
    models:[{modelId:7101301,label:'曜石黑',sku:'SG-EAR-BLK',price:39.9,stock:40,cost:68},{modelId:7101302,label:'云雾白',sku:'SG-EAR-WHT',price:39.9,stock:25,cost:68}],updatedAt:'2026-12-15 09:10'},
   {itemId:8806005,shopIdx:3,globalItemId:null,origin:'local',sourceProduct:1,name:'便携折叠蓝牙键盘（SG 本地款）',categoryName:'手机与数码 / 电脑外设 / 键盘鼠标',images:['img_key_1'],tier:[],status:'在售',
@@ -810,7 +998,8 @@ function seedShopItems(){
   {itemId:8813022,shopIdx:10,globalItemId:null,origin:'local',sourceProduct:34,name:'手持云台稳定器 三轴',categoryName:'手机与数码 / 摄影摄像 / 数码相机',images:['img_cam_1'],tier:[],status:'在售',
    models:[{modelId:7123026,label:'默认',sku:'BM-GIMBAL',price:2392,stock:16,locStocks:{CNZ:16},cost:128}],updatedAt:'2026-12-18 10:52'},
   {itemId:8813023,shopIdx:2,globalItemId:null,origin:'local',sourceProduct:35,name:'便携补光灯棒 30cm',categoryName:'手机与数码 / 摄影摄像 / 数码相机',images:['img_cam_1'],tier:[],status:'在售',
-   models:[{modelId:7123027,label:'默认',sku:'TH-LIGHTBAR',price:425,stock:52,locStocks:{CNZ:52},cost:35}],updatedAt:'2026-12-18 10:55'}
+   models:[{modelId:7123027,label:'默认',sku:'TH-LIGHTBAR',price:425,stock:52,locStocks:{CNZ:52},cost:35}],updatedAt:'2026-12-18 10:55'},
+  ...seedShopItemsExtra()
  ]
 }
 function seedPublishTasks(){
@@ -837,7 +1026,23 @@ function seedPublishTasks(){
   {taskId:'PT1020',pipeline:'product',draftId:'D1010',productName:'纯棉圆领女士T恤（VN 本土款）',globalItemId:null,shopIdx:5,shopRegion:'VN',status:'成功',itemId:8809005,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-13 17:50',updatedAt:'2026-12-13 18:05',operator:'u1',shopType:'本土店'},
   {taskId:'PT1021',pipeline:'product',draftId:'D1018',productName:'便携蓝牙音箱（TH 3PF 店）',globalItemId:null,shopIdx:7,shopRegion:'TH',status:'成功',itemId:8808001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-15 12:24',updatedAt:'2026-12-15 12:30',operator:'u2',shopType:'3PF 店'},
   {taskId:'PT1022',pipeline:'global',draftId:'D1016',productName:'便携蓝牙音箱',globalItemId:'G1008',shopIdx:4,shopRegion:'MY',status:'成功',itemId:8804102,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 10:02',updatedAt:'2026-12-16 10:05',operator:'u2',shopType:'跨境店'},
-  {taskId:'PT1023',pipeline:'global',draftId:'D1017',productName:'磁吸无线充电宝 10000mAh',globalItemId:'G1009',shopIdx:1,shopRegion:'PH',status:'成功',itemId:8802102,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 10:09',updatedAt:'2026-12-16 10:12',operator:'u1',shopType:'跨境店'}
+  {taskId:'PT1023',pipeline:'global',draftId:'D1017',productName:'磁吸无线充电宝 10000mAh',globalItemId:'G1009',shopIdx:1,shopRegion:'PH',status:'成功',itemId:8802102,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 10:09',updatedAt:'2026-12-16 10:12',operator:'u1',shopType:'跨境店'},
+  // 2026-12-24 第 104 轮：与新增草稿 D1019–D1028 配套的发布任务（发布中 / 失败 / 待核实 / 部分失败）
+  {taskId:'PT1024',pipeline:'global',draftId:'D1019',productName:'磁吸无线充电宝 10000mAh',globalItemId:'G1010',shopIdx:1,shopRegion:'PH',status:'发布中',itemId:null,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 11:02',updatedAt:'2026-12-16 11:05',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1025',pipeline:'global',draftId:'D1020',productName:'柔光阅读台灯',globalItemId:'G1011',shopIdx:2,shopRegion:'TH',status:'发布中',itemId:null,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 11:06',updatedAt:'2026-12-16 11:10',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1026',pipeline:'global',draftId:'D1020',productName:'柔光阅读台灯',globalItemId:'G1011',shopIdx:9,shopRegion:'MY',status:'发布中',itemId:null,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 11:06',updatedAt:'2026-12-16 11:10',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1027',pipeline:'global',draftId:'D1021',productName:'便携折叠蓝牙键盘',globalItemId:'G1012',shopIdx:0,shopRegion:'MY',status:'发布中',itemId:null,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 11:12',updatedAt:'2026-12-16 11:15',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1028',pipeline:'global',draftId:'D1022',productName:'城市通勤双肩背包',globalItemId:'G1013',shopIdx:10,shopRegion:'PH',status:'发布中',itemId:null,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 11:16',updatedAt:'2026-12-16 11:20',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1029',pipeline:'global',draftId:'D1022',productName:'城市通勤双肩背包',globalItemId:'G1013',shopIdx:2,shopRegion:'TH',status:'发布中',itemId:null,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-16 11:16',updatedAt:'2026-12-16 11:20',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1030',pipeline:'global',draftId:'D1023',productName:'云感无线降噪耳机',globalItemId:'G1014',shopIdx:0,shopRegion:'MY',status:'失败',itemId:null,failReason:'平台系统繁忙，这次发布请求没有被受理',errorCode:'CREATE_PUBLISH_TASK_FAILED',attempt:1,createdAt:'2026-12-16 09:51',updatedAt:'2026-12-16 09:52',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1031',pipeline:'global',draftId:'D1024',productName:'磁吸无线充电宝 10000mAh',globalItemId:'G1015',shopIdx:4,shopRegion:'MY',status:'失败',itemId:null,failReason:'店铺授权失效，第 1 步「创建全球商品」没有提交成功',errorCode:'AUTH_TOKEN_INVALID',attempt:1,createdAt:'2026-12-16 09:11',updatedAt:'2026-12-16 09:12',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1032',pipeline:'global',draftId:'D1025',productName:'纯棉圆领女士T恤',globalItemId:'G1016',shopIdx:10,shopRegion:'PH',status:'失败',itemId:null,failReason:'平台系统繁忙，这次发布请求没有被受理',errorCode:'CREATE_PUBLISH_TASK_FAILED',attempt:1,createdAt:'2026-12-15 21:11',updatedAt:'2026-12-15 21:12',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1033',pipeline:'global',draftId:'D1026',productName:'便携蓝牙音箱',globalItemId:'G1017',shopIdx:10,shopRegion:'PH',status:'待核实',itemId:null,failReason:'平台还没返回发布结果（查询超时）',errorCode:'RESULT_UNKNOWN',attempt:1,createdAt:'2026-12-15 20:30',updatedAt:'2026-12-15 20:31',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1034',pipeline:'global',draftId:'D1027',productName:'20000mAh 移动电源',globalItemId:'G1018',shopIdx:2,shopRegion:'TH',status:'成功',itemId:8814001,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-15 19:11',updatedAt:'2026-12-15 19:13',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1035',pipeline:'global',draftId:'D1027',productName:'20000mAh 移动电源',globalItemId:'G1018',shopIdx:9,shopRegion:'MY',status:'失败',itemId:null,failReason:'平台系统繁忙，这次发布请求没有被受理',errorCode:'CREATE_PUBLISH_TASK_FAILED',attempt:1,createdAt:'2026-12-15 19:11',updatedAt:'2026-12-15 19:14',operator:'u2',shopType:'跨境店'},
+  {taskId:'PT1036',pipeline:'global',draftId:'D1028',productName:'复古便携数码相机',globalItemId:'G1019',shopIdx:4,shopRegion:'MY',status:'成功',itemId:8814002,failReason:'',errorCode:'',attempt:1,createdAt:'2026-12-15 18:41',updatedAt:'2026-12-15 18:43',operator:'u1',shopType:'跨境店'},
+  {taskId:'PT1037',pipeline:'global',draftId:'D1028',productName:'复古便携数码相机',globalItemId:'G1019',shopIdx:1,shopRegion:'PH',status:'待核实',itemId:null,failReason:'平台还没返回发布结果（查询超时）',errorCode:'RESULT_UNKNOWN',attempt:1,createdAt:'2026-12-15 18:41',updatedAt:'2026-12-15 18:44',operator:'u1',shopType:'跨境店'},
+  ...seedPublishTasksExtra()
  ]
 }
 // 商品模板 / 物流模板 / 定价模板均为 Tengo 本地模板（Shopee Open Platform 没有模板级 CRUD 接口）：
@@ -1422,9 +1627,11 @@ if(!db.seq.tpl)db.seq.tpl=100
 // 2026-12-21 兼容旧缓存：D1016/D1017/D1018 与新增店铺商品按 id 补入；已有草稿按 shopIdx 补 targets；seq.model 抬到 7120100 避免新建 model_id 撞号
 {const _sd=seedDrafts(),_si=seedShopItems();_sd.forEach(d=>{if(!(db.drafts||[]).some(x=>x.id===d.id))(db.drafts??=[]).push(JSON.parse(JSON.stringify(d)))})
  ;(db.drafts||[]).forEach(d=>{const sd=_sd.find(x=>x.id===d.id);if(!sd)return;(sd.targets||[]).forEach(st=>{d.targets=d.targets||[];const cur=d.targets.find(x=>x.shopIdx===st.shopIdx);if(!cur)d.targets.push({...st});else if(!cur.taskId&&st.taskId){cur.taskId=st.taskId;cur.status=st.status;cur.itemId=st.itemId;cur.failReason=st.failReason||''}})})
- _si.filter(si=>[8802101,8804101,8802102,8804102,8806008,8809005].includes(si.itemId)).forEach(si=>{if(!(db.shopItems||[]).some(x=>x.itemId===si.itemId))(db.shopItems??=[]).push(JSON.parse(JSON.stringify(si)))})
+ _si.filter(si=>[8802101,8804101,8802102,8804102,8806008,8809005,8814001,8814002].includes(si.itemId)).forEach(si=>{if(!(db.shopItems||[]).some(x=>x.itemId===si.itemId))(db.shopItems??=[]).push(JSON.parse(JSON.stringify(si)))})
  // 2026-12-21 选品商城扩池：新增 23 款货源的店铺在售商品按 itemId 补入（8813001–8813023），seq.model 抬到 7123100 避免新建 model_id 撞号
  _si.filter(si=>si.itemId>=8813001&&si.itemId<=8813023).forEach(si=>{if(!(db.shopItems||[]).some(x=>x.itemId===si.itemId))(db.shopItems??=[]).push(JSON.parse(JSON.stringify(si)))})
+ // 第 106 轮扩充：新增草稿 D1035–D1060 与在线商品 8815001–8815007 按 id 补入旧缓存
+ _si.filter(si=>si.itemId>=8815001&&si.itemId<=8815010).forEach(si=>{if(!(db.shopItems||[]).some(x=>x.itemId===si.itemId))(db.shopItems??=[]).push(JSON.parse(JSON.stringify(si)))})
  // 在线商品成本绑定补种：全球商品草稿补 siteCost（按站点补缺、不覆盖已有站点价），店铺商品补本店成本 cost（只补空值，不覆盖用户已填写的成本）
  _sd.forEach(s=>{const d=(db.drafts||[]).find(x=>x.id===s.id);if(d)(d.models||[]).forEach(m=>{const sm=(s.models||[]).find(x=>x.sku===m.sku||(x.globalModelId&&x.globalModelId===m.globalModelId));if(sm&&sm.siteCost)m.siteCost={...sm.siteCost,...(m.siteCost||{})};if(sm&&+sm.cost>0&&!(+m.cost>0))m.cost=sm.cost})})
  _si.forEach(s=>{const si=(db.shopItems||[]).find(x=>x.itemId===s.itemId);if(si)(si.models||[]).forEach(m=>{const sm=(s.models||[]).find(x=>x.modelId===m.modelId);if(sm&&+sm.cost>0&&!(+m.cost>0))m.cost=sm.cost})})
