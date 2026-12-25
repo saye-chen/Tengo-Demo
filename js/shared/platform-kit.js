@@ -4,13 +4,13 @@
 
 // 统一工作台边界。业务状态、接口及可执行条件仍由平台提供。
 const pkWorkspaces={
- shopee:{shops:()=>stores.filter(s=>!db.disabled.includes(s.i)),page:r=>business(r),nav:()=>groups},
- ozon:{shops:()=>ozonShops(),page:r=>ozonPage(r),nav:()=>ozonNav,ownScopeTools:true,archives:()=>ozShopArchives()}
+ shopee:{dispatchSummary:()=>shDispatchSummary(),shops:()=>stores.filter(s=>!db.disabled.includes(s.i)),page:r=>business(r),nav:()=>groups},
+ ozon:{dispatchSummary:()=>ozDispatchSummary(),shops:()=>ozonShops(),page:r=>ozonPage(r),nav:()=>ozonNav,ownScopeTools:true,archives:()=>ozShopArchives()}
 }
 function pkWorkspace(key){
  if(pkWorkspaces[key])return pkWorkspaces[key]
  const desc=window.TENGO_PLAT?.[key]
- if(desc)return {shops:()=>desc.shops(),page:r=>pkPage(key,r),nav:()=>desc.nav}
+ if(desc)return {dispatchSummary:desc.dispatchSummary,shops:()=>desc.shops(),page:r=>pkPage(key,r),nav:()=>desc.nav}
  return null
 }
 function pkScopePool(r){
@@ -129,6 +129,93 @@ document.addEventListener('change',e=>{
 })
 
 // —— 共享动作分派：data-act 以 pf 开头，data-p 指明平台；写操作统一 data-act="pfDo" data-k="<命令>"，由平台 PLAT_DO[p][命令] 处理 ——
+// 单页批次固定目标，提交时重新核对店铺、状态、责任与运单。
+function pkFulDispatch(c,ids){
+ const {db,policy,button}=c
+ const rows=[...new Set(ids)].map(id=>pkById(db.orders,id)).filter(Boolean)
+ const ready=rows.filter(o=>c.visible(o.shop)&&o.status==='待发货'&&policy(o).ship)
+ if(!ready.length)return notify('没有当前可由卖家处理的订单')
+ c.snapshot=ready.map(o=>({id:o.id,shop:o.shop,mode:policy(o).label}))
+ const html=ready.map((o,i)=>{
+  const a=policy(o)
+  return `<section class="card"><b>${esc(o.id)} · ${esc(c.shop(o.shop).name)}</b><p>${esc(a.label)} · ${esc(o.product)} × ${esc(o.qty)}</p>
+   <label>承运商 ID <input id="carrier${i}" value="${esc(a.carrier)}" ${a.assigned?'readonly':''}></label>
+   <label>运单号 <input id="track${i}" value="${esc(c.prefix+'-DEMO-'+o.id)}" ${a.assigned?'readonly':''}></label></section>`
+ }).join('')
+ modal('核对发货 · '+ready.length+' 单','<p>本机模拟，每单一包。已排除 '+(rows.length-ready.length)+' 单。确认后等待物流扫描。</p>'+html+'<p role="alert" id="shipError"></p>'+button('ordConfirm','确认交接','','primary'))
+}
+function pkFulConfirm(c){
+ const rows=c.snapshot||[],seen=new Set(c.db.orders.map(o=>String(o.tracking||'').trim().toUpperCase())),updates=[]
+ const fail=msg=>{if($('#shipError'))$('#shipError').textContent=msg;else notify(msg)}
+ if(!rows.length||roleOf()==='只读')return fail('无有效批次')
+ for(const [i,x] of rows.entries()){
+  const o=pkById(c.db.orders,x.id),a=o&&c.policy(o)
+  const tracking=$('#track'+i)?.value.trim(),provider=$('#carrier'+i)?.value.trim()
+  if(!o||o.shop!==x.shop||!c.visible(o.shop)||o.status!=='待发货'||!a.ship||a.label!==x.mode)return fail('范围或履约状态已变化，请重新选择')
+  if(!provider||!tracking||tracking==='—'||seen.has(tracking.toUpperCase()))return fail('请逐单填写承运商与不重复的运单号')
+  if(a.assigned&&(tracking!==c.prefix+'-DEMO-'+o.id||provider!==a.carrier))return fail('平台分配信息已变化')
+  seen.add(tracking.toUpperCase())
+  updates.push([o,{tracking,provider,status:'待揽收'}])
+ }
+ if(pkFulCommit(c,updates)){c.snapshot=null;dialog.close();render();notify('交接已登记，待承运商扫描')}
+}
+function pkFulCommit(c,updates){
+ if(roleOf()==='只读'||!updates.length||updates.some(([row])=>!c.visible(row.shop)))return false
+ const old=updates.map(([row])=>({...row}))
+ updates.forEach(([row,next])=>Object.assign(row,next))
+ try{localStorage.setItem(c.key,JSON.stringify(c.db));return true}
+ catch(_){updates.forEach(([row],i)=>{for(const k of Object.keys(row))if(!(k in old[i]))delete row[k];Object.assign(row,old[i])});notify('保存失败，未改变状态');return false}
+}
+function pkFulReturn(c,id,action){
+ const r=pkById(c.db.returns,id),o=r&&pkById(c.db.orders,r.orderId)
+ if(!o||o.shop!==r.shop||!c.visible(o.shop)||!['已发货','已完成'].includes(o.status))return notify('原订单或履约状态不匹配，需核查')
+ const policy=c.policy(o)
+ if(!policy.decide&&['accept','refuse'].includes(action))return notify('等待平台处理')
+ const step={accept:['待处理','已同意'],refuse:['待处理','已拒绝'],platform:['待处理','已同意'],received:['已同意','已收退件'],refund:['已收退件','已退款']}[action]
+ if(!step||r.status!==step[0]||action==='platform'&&policy.decide)return notify('处理资格已变化')
+ const updates=[[r,{status:step[1]}]]
+ if(action==='refund'){
+  if(!(r.amount>0&&r.amount<=o.amount))return notify('退款金额异常')
+  updates.push([o,{status:r.amount===o.amount?'已退款':'部分退款',refund:r.amount}])
+ }
+ if(pkFulCommit(c,updates)){render();notify('退货 '+id+' · '+step[1])}
+}
+function pkFulReturnButtons(c,r){
+ const o=pkById(c.db.orders,r.orderId),b=c.button
+ if(!o||o.shop!==r.shop||['待发货','已取消','待揽收'].includes(o.status))return '核查原单'
+ if(r.status==='待处理')return c.policy(o).decide?b('retAccept','同意退货',r.id)+b('retRefuse','拒绝',r.id):b('retPlatform','模拟平台同意',r.id)
+ if(r.status==='已同意')return b('retReceive','模拟退件签收',r.id)
+ if(r.status==='已收退件')return b('retRefund','模拟退款回执',r.id)
+ return '—'
+}
+function pkFulOrderButton(c,o){
+ const a=c.policy(o)
+ if(o.status==='待揽收')return c.button('ordScan','模拟揽收',o.id)
+ if(o.status!=='待发货')return ''
+ return a.ship?c.button('ordShip',esc(a.label),o.id):'<small>'+esc(a.label)+'</small>'
+}
+
+function pkFulSummary(c){
+ const shops=new Set(c.shops().map(s=>s.i))
+ const count=c.db.orders.filter(o=>shops.has(o.shop)&&o.status==='待发货'&&c.policy(o).ship).length
+ return {count,unit:'单',label:'待交接',route:c.prefix+'/订单与履约/发货'}
+}
+function pkFulActions(c){
+ return {
+  ordShip(d){pkFulDispatch(c,[d.key])},
+  ordBulkShip(){pkFulDispatch(c,pkS(c.prefix).pageIds||[])},
+  ordConfirm(){pkFulConfirm(c)},
+  ordScan(d){
+   const o=pkById(c.db.orders,d.key)
+   if(o?.status==='待揽收'&&o.tracking&&c.policy(o).ship&&pkFulCommit(c,[[o,{status:'已发货'}]]))render()
+  },
+  retAccept(d){pkFulReturn(c,d.key,'accept')},
+  retRefuse(d){pkFulReturn(c,d.key,'refuse')},
+  retPlatform(d){pkFulReturn(c,d.key,'platform')},
+  retReceive(d){pkFulReturn(c,d.key,'received')},
+  retRefund(d){pkFulReturn(c,d.key,'refund')}
+ }
+}
 const PLAT_DO={}
 function platAct(d,b){
  const p=d.p,k=d.k||'',desc=window.TENGO_PLAT&&window.TENGO_PLAT[p]
@@ -140,9 +227,14 @@ function platAct(d,b){
  if(d.act==='pfFilter'){s.f[d.f]=s.f[d.f]===k?'':k;s.pg=1;return render()}
  if(d.act==='pfSort'){s.sort=s.sort===k?'':k;s.pg=1;return render()}
  if(d.act==='pfClear'){s.q='';s.f={};s.pg=1;return render()}
- if(d.act==='pfPickAll'){const ids=s.pageIds||[];s.pick=(s.pick||[]).length===ids.length?[]:ids.slice();return render()}
+ if(d.act==='pfPickAll'){
+  const ids=s.pageIds||[],pick=new Set(s.pick||[]),all=ids.every(id=>pick.has(id))
+  ids.forEach(id=>all?pick.delete(id):pick.add(id));s.pick=[...pick];return render()
+ }
  if(d.act==='pfDetail'){return desc.detail&&desc.detail(k,d.sub||'')}
- if(d.act==='pfDo'){const fn=(PLAT_DO[p]||{})[k];return fn?fn(d):notify('未登记的操作：'+k)}
+ if(d.act==='pfDo'){
+  if(roleOf()==='只读'||current.platform!==p)return notify('角色或平台已变化，无法执行')
+  const fn=(PLAT_DO[p]||{})[k];return fn?fn(d):notify('未登记的操作：'+k)}
 }
 
 // 平台模块通用小流程：从列表里按 id 找记录

@@ -160,6 +160,8 @@ document.addEventListener('input',e=>{
  if(['ozPrice','ozOld','ozMin'].includes(el.id))ozPriceLive()
  if(['ozQty','ozWh'].includes(el.id))ozStockLive()
  if(['ozBPVal','ozBPOld','ozBPMin'].includes(el.id))ozBulkPricePreview()
+ if(el.id==='ozCostVal')ozCostLive()
+ if(el.id==='ozBCVal')ozOlBulkCostPreview()
  if(el.id==='ozSBQ')ozSBulkPreview()
  if(el.id==='ozBPval')ozDraftBpPricePreview()
  if(el.id==='ozBSqty')ozDraftBpStockPreview()
@@ -277,30 +279,75 @@ function ozSBulkPreview(){
  if(box)box.innerHTML=hit.map(p=>{const cur=+((p.stocks||{})[wh])||0;return `<span class="${!badQty&&cur===qty?'':'chg'}">${esc(p.offerId)} ${ozNum(cur)} → ${badQty?'?':ozNum(qty)}</span>`}).join('')+skip.map(p=>`<span class="skip">${esc(p.offerId)} · 无 ${esc(wh)} 仓位</span>`).join('')
  const b=document.getElementById('ozSBDo');if(b)b.disabled=badQty||!hit.length
 }
+// 成本绑定实时校验与预览：单卡（ozCostVal）与批量（ozBCVal）共用毛利率口径
+function ozCostLive(){
+ if(!document.getElementById('ozCostVal'))return
+ const raw=String(document.getElementById('ozCostVal').value||'').trim()
+ const p=ozP((document.getElementById('ozOffer')||{}).value)
+ const bad=raw===''||!/^\d+(\.\d{1,2})?$/.test(raw)||!(+raw>0)||+raw>99999
+ ozMarkErr('ozCostVal',raw===''?'请填写采购成本（CNY）':bad?'采购成本须为大于 0 且不超过 99999 的数字（最多 2 位小数）':'')
+ const after=document.getElementById('ozCostAfter'),out=document.getElementById('ozCostMargin')
+ const v=bad?0:Math.round(+raw*100)/100
+ if(bad){if(out)out.value='—';if(after)after.innerHTML='';return}
+ const mg=p?ozCostMargin(p,v):null,old=ozCostOf(p),omg=old?ozCostMargin(p,old):null
+ if(out)out.value=mg?('¥'+(mg.cny*(1-mg.rate)-v).toFixed(2)+' · 毛利率 '+ozPct1(mg.pct)):'—'
+ if(after)after.innerHTML=mg?`<span>成本 <b>${old?'¥'+old.toFixed(2):'待绑定'} → ¥${v.toFixed(2)}</b></span><span>毛利率 <b class="${mg.pct<0?'danger':''}">${omg?ozPct1(omg.pct)+' → ':''}${ozPct1(mg.pct)}</b></span><span>单件毛利 <b>¥${(mg.cny*(1-mg.rate)-v).toFixed(2)}</b></span>${mg.pct<0?'<span style="color:#b93a2e">毛利为负：成本高于售价折合扣费后收入，请核对</span>':''}`:`<span>售价为 0，无法估算毛利率（商品卡尚未定价）</span>`
+}
+function ozOlBulkCostModal(){
+ const all=(state.ozPick||[]).map(ozP).filter(Boolean)
+ if(!all.length)return notify('请先勾选要绑定成本的商品')
+ if(roleOf()==='只读')return notify('当前角色仅可查看')
+ modal('批量改成本 · '+all.length+' 个商品',
+  `<div class="ozDlgMeta" id="ozBCMeta"></div>
+   <div class="ozFormGrid">
+    <label class="ozFld">统一采购成本（CNY / 单件）<em>必填 · 大于 0 · 覆盖所选商品现有成本</em><input id="ozBCVal" type="number" min="0.01" step="0.01" placeholder="如：68"><span class="ozFldErr"></span></label>
+   </div>
+   <div class="ozDlgPicks" id="ozBCPicks"></div>
+   <div class="ozDlgNote">${icon('ShieldCheck',15)}<span>采购成本是 <b>Tengo 内部经营字段</b>，不调用 Ozon API、不回写平台，只用于在线商品「成本价 · 毛利」与「财务对账 · 利润分析」；批量绑定不会改变审核状态，也不写价格调整记录。毛利率按 售价折合人民币 − 平台费用 13.0% − 采购成本 估算，未扣物流、广告与退货。</span></div>
+   <div class="actions">${btn('取消','draftCancel')}<button class="primary" id="ozBCDo" data-act="ozOlBulkCostDo" disabled>确认绑定</button></div>`,true)
+ ozOlBulkCostPreview()
+}
+function ozOlBulkCostPreview(){
+ const inp=document.getElementById('ozBCVal');if(!inp)return
+ const raw=String(inp.value||'').trim()
+ const bad=raw===''||!/^\d+(\.\d{1,2})?$/.test(raw)||!(+raw>0)||+raw>99999
+ ozMarkErr('ozBCVal',raw===''?'请填写采购成本（CNY）':bad?'采购成本须为大于 0 且不超过 99999 的数字（最多 2 位小数）':'')
+ const ps=(state.ozPick||[]).map(ozP).filter(Boolean),v=bad?0:Math.round(+raw*100)/100
+ const meta=document.getElementById('ozBCMeta')
+ if(meta)meta.innerHTML=`<span>已选 <b>${ps.length}</b> 个商品</span><span>统一成本 <b>${bad?'—':'¥'+v.toFixed(2)}</b></span>${bad?'':'<span>成本变化 <b>'+ps.filter(p=>ozCostOf(p)!==v).length+'</b> 个</span>'}`
+ const box=document.getElementById('ozBCPicks')
+ if(box)box.innerHTML=ps.map(p=>{const c=ozCostOf(p),mg=bad?null:ozCostMargin(p,v);return `<span class="${!bad&&c!==v?(mg&&mg.pct<0?'neg':'chg'):''}">${esc(p.offerId)} ${c?'¥'+c.toFixed(2):'待绑定'} → ${bad?'?':'¥'+v.toFixed(2)}${mg?' · 毛利率 '+ozPct1(mg.pct):''}</span>`}).join('')
+ const b=document.getElementById('ozBCDo')
+ if(b){b.disabled=bad;b.textContent=bad?'确认绑定':'确认绑定（'+ps.length+'）'}
+}
 // 弹窗表单提交入口
 function ozDo(kind){
  const val=id=>((document.getElementById(id)||{}).value||'').trim()
  if(kind==='price'){
-  const p=ozP(val('ozOffer'));if(!p)return
+  const p=ozP(val('ozOffer'));if(!p||!ozInScope(p.shop)||roleOf()==='只读')return
   const price=+val('ozPrice'),old=val('ozOld')===''?0:+val('ozOld'),min=val('ozMin')===''?0:+val('ozMin')
   if(!(price>0)){ozFldErr('ozPrice','售价必须大于 0');return notify('售价必须大于 0')}
   if(old<0){ozFldErr('ozOld','划线价不能为负数');return notify('划线价不能为负数')}
   if(min<0){ozFldErr('ozMin','促销限制不能为负数');return notify('促销限制不能为负数')}
   if(old&&old<price){ozFldErr('ozOld','划线价不能低于售价');return notify('划线价不能低于售价')}
   if(min&&price<min){ozFldErr('ozPrice','售价不能低于促销限制（最低价）'+ozMoney(min));return notify('售价不能低于促销限制（最低价）'+ozMoney(min))}
-  const from=p.price
+  const persist=ozCheckpoint([p],true),from=p.price
   p.price=price;p.oldPrice=old;p.minPrice=min;p.updatedAt=nowStr()
   if(from!==price)ozPriceLogAdd(p,from,price,'手动改价')
-  ozSave();dialog.close();notify('已提交改价：'+p.offerId+' → '+ozMoney(p.price)+'（/v1/product/import/prices，同一商品每小时最多 10 次）');render();return
+  if(!persist())return
+  dialog.close();notify('已提交改价：'+p.offerId+' → '+ozMoney(p.price)+'（/v1/product/import/prices，同一商品每小时最多 10 次）');render();return
  }
  if(kind==='stock'){
-  const p=ozP(val('ozOffer'));if(!p)return
+  const p=ozP(val('ozOffer'));if(!p||!ozInScope(p.shop)||roleOf()==='只读')return
   const wh=val('ozWh'),rawQty=val('ozQty')
   if(!ozStockWritable(wh))return notify('FBO / FBP 在本演示只读，卖家只能查看，不能通过 API 修改')
   if(!/^\d+$/.test(rawQty)){ozFldErr('ozQty','库存必须为非负整数');return notify('库存必须为非负整数')}
   const qty=+rawQty
   if(!(wh in p.stocks))return notify('该商品没有 '+wh+' 仓的库存槽位')
-  p.stocks[wh]=qty;p.updatedAt=nowStr();ozSave();dialog.close();notify('已提交库存更新：'+p.offerId+' · '+wh+' = '+qty+'（/v2/products/stocks，本地模拟）');render();return
+  if(!Number.isSafeInteger(qty))return notify('库存数量超出范围')
+  const persist=ozCheckpoint([p])
+  p.stocks[wh]=qty;p.updatedAt=nowStr();if(!persist())return
+  dialog.close();notify('已提交库存更新：'+p.offerId+' · '+wh+' = '+qty+'（/v2/products/stocks，本地模拟）');render();return
  }
  if(kind==='draftSave'){
   const d=ozDraftById(val('ozDId'));if(!d)return
@@ -340,7 +387,7 @@ function ozDo(kind){
   })
   const low=pl.rows.filter(r=>r.low),other=pl.rows.length-pl.ok.length-low.length
   state.ozDpick=low.map(r=>r.dr.id)
-  ozSave();dialog.close();notify('已批量改价 '+pl.ok.length+' 份草稿'+(low.length?'，跳过 '+low.length+' 份（低于最低价，已保留勾选）':'')+(other?'，跳过 '+other+' 份（锁定 / 未定价）':'')+'，发布时随 /v3/product/import 生效');render();return
+  dialog.close();notify('已批量改价 '+pl.ok.length+' 份草稿'+(low.length?'，跳过 '+low.length+' 份（低于最低价，已保留勾选）':'')+(other?'，跳过 '+other+' 份（锁定 / 未定价）':'')+'，发布时随 /v3/product/import 生效');render();return
  }
  if(kind==='draftBpStock'){
   const pl=ozDraftBpStockPlan()
@@ -357,20 +404,52 @@ function ozDo(kind){
   if(!st.rows.length){ozBulkPricePreview();return notify('所选商品里没有可改价的商品')}
   if(st.fmtBad){ozBulkPricePreview();return notify(st.e.val||st.e.old||st.e.min||'请修正标红字段')}
   if(!st.ok.length){ozBulkPricePreview();return notify('没有可改价的商品：'+st.bad.slice(0,3).map(r=>r.p.offerId+'（'+r.why+'）').join('、')+(st.bad.length>3?' 等':''))}
+  if(roleOf()==='只读'||st.ok.some(x=>!ozInScope(x.p.shop)))return notify('请核对店铺范围')
+  const persist=ozCheckpoint(st.ok.map(x=>x.p),true)
   let chg=0
   st.ok.forEach(r=>{const p=r.p;if(r.np!==p.price){ozPriceLogAdd(p,p.price,r.np,'批量改价');p.price=r.np;chg++}p.oldPrice=r.no;p.minPrice=r.nm;p.updatedAt=nowStr()})
+  if(!persist())return
   const done=new Set(st.ok.map(r=>ozPk(r.p)));state.ozPick=(state.ozPick||[]).filter(id=>!done.has(id))
-  ozSave();dialog.close();notify('已批量改价 '+st.ok.length+' 个商品（'+chg+' 个售价变化，/v1/product/import/prices）'+(st.bad.length?'；跳过 '+st.bad.length+' 个（已保留勾选）：'+st.bad.slice(0,3).map(r=>r.p.offerId+'（'+r.why+'）').join('、')+(st.bad.length>3?' 等':''):''));render();return
+  dialog.close();notify('已批量改价 '+st.ok.length+' 个商品（'+chg+' 个售价变化，/v1/product/import/prices）'+(st.bad.length?'；跳过 '+st.bad.length+' 个（已保留勾选）：'+st.bad.slice(0,3).map(r=>r.p.offerId+'（'+r.why+'）').join('、')+(st.bad.length>3?' 等':''):''));render();return
+ }
+ if(kind==='cost'){
+  const p=ozP(val('ozOffer'));if(!p||!ozInScope(p.shop)||roleOf()==='只读')return
+  const raw=val('ozCostVal')
+  if(!/^\d+(\.\d{1,2})?$/.test(raw)||!(+raw>0)||+raw>99999){ozFldErr('ozCostVal','采购成本须为大于 0 且不超过 99999 的数字（CNY，最多 2 位小数）');return notify('采购成本须为大于 0 且不超过 99999 的数字（CNY，最多 2 位小数）')}
+  const cost=Math.round(+raw*100)/100,from=ozCostOf(p)
+  if(from===cost){dialog.close();return notify('成本价未修改')}
+  const persist=ozCheckpoint([p]),log=ozDb.costLog=ozDb.costLog||[],rec={at:nowStr().slice(5,16),shop:p.shop,offerId:p.offerId,from,to:cost,by:state.user}
+  Object.assign(p,{cost,costSrc:'user',costAt:rec.at,costBy:state.user})
+  log.unshift(rec);if(log.length>200)log.length=200
+  if(!persist()){const ix=log.indexOf(rec);if(ix>=0)log.splice(ix,1);return}
+  dialog.close();notify('已保存成本价：'+p.offerId+' '+(from?'¥'+from.toFixed(2):'待绑定')+' → ¥'+cost.toFixed(2)+'（Tengo 内部字段，不写 Ozon；毛利率与利润分析已更新）');render();return
+ }
+ if(kind==='olBulkCost'){
+  const ps=(state.ozPick||[]).map(ozP).filter(Boolean)
+  if(!ps.length)return notify('请先勾选要绑定成本的商品')
+  if(roleOf()==='只读'||ps.some(p=>!ozInScope(p.shop)))return notify('请核对权限与店铺范围')
+  const raw=val('ozBCVal')
+  if(!/^\d+(\.\d{1,2})?$/.test(raw)||!(+raw>0)||+raw>99999){ozFldErr('ozBCVal','采购成本须为大于 0 且不超过 99999 的数字（CNY，最多 2 位小数）');return notify('采购成本须为大于 0 且不超过 99999 的数字（CNY，最多 2 位小数）')}
+  const cost=Math.round(+raw*100)/100,persist=ozCheckpoint(ps),at=nowStr().slice(5,16),log=ozDb.costLog=ozDb.costLog||[],added=[]
+  ps.forEach(p=>{const from=ozCostOf(p);if(from===cost)return;Object.assign(p,{cost,costSrc:'user',costAt:at,costBy:state.user});const rec={at,shop:p.shop,offerId:p.offerId,from,to:cost,by:state.user};log.unshift(rec);added.push(rec)})
+  if(log.length>200)log.length=200
+  if(!persist()){added.forEach(r=>{const ix=log.indexOf(r);if(ix>=0)log.splice(ix,1)});return}
+  state.ozPick=[];dialog.close();notify('已为 '+ps.length+' 个商品绑定采购成本 ¥'+cost.toFixed(2)+'（Tengo 内部字段，不写 Ozon；其中 '+added.length+' 个成本变化，已同步在线商品毛利与利润分析）');render();return
  }
  if(kind==='stockbulk'){
   const mode=val('ozSBM'),rawQty=val('ozSBQ')
   if(!/^\d+$/.test(rawQty)){ozSBulkPreview();return notify('库存必须为非负整数')}
   const qty=+rawQty
   if(!ozStockWritable(mode))return notify('FBO / FBP 在本演示只读，不可批量修改')
+  if(roleOf()==='只读'||!Number.isSafeInteger(qty))return notify('请检查权限与数量')
+  const targets=(state.ozPick||[]).map(ozP).filter(Boolean)
+  if(targets.some(p=>!ozInScope(p.shop)))return notify('店铺范围已变化')
+  const persist=ozCheckpoint(targets)
   const hit=[],skip=[]
   ;(state.ozPick||[]).forEach(id=>{const p=ozP(id);if(!p||!['已上架','审核中'].includes(p.audit)||!(mode in (p.stocks||{}))){const q=ozP(id);if(q)skip.push(q.offerId);return}const from=+((p.stocks||{})[mode])||0;p.stocks[mode]=qty;p.updatedAt=nowStr();hit.push({id,from})})
   if(!hit.length){ozSBulkPreview();return notify('所选商品都没有 '+mode+' 仓位')}
-  const done=new Set(hit.map(h=>h.id));state.ozPick=(state.ozPick||[]).filter(id=>!done.has(id));ozSave();dialog.close();notify('已批量更新 '+hit.length+' 个商品的 '+mode+' 仓位库存为 '+qty+'（/v2/products/stocks，'+hit.slice(0,3).map(h=>h.from+' → '+qty).join('、')+(hit.length>3?' 等':'')+'）'+(skip.length?'；跳过 '+skip.length+' 个无该仓位或状态不可改的商品（已保留勾选）：'+skip.slice(0,3).join('、')+(skip.length>3?' 等':''):''));render();return
+  if(!persist())return
+  const done=new Set(hit.map(h=>h.id));state.ozPick=(state.ozPick||[]).filter(id=>!done.has(id));dialog.close();notify('已批量更新 '+hit.length+' 个商品的 '+mode+' 仓位库存为 '+qty+'（/v2/products/stocks，'+hit.slice(0,3).map(h=>h.from+' → '+qty).join('、')+(hit.length>3?' 等':'')+'）'+(skip.length?'；跳过 '+skip.length+' 个无该仓位或状态不可改的商品（已保留勾选）：'+skip.slice(0,3).join('、')+(skip.length>3?' 等':''):''));render();return
  }
  if(kind==='whcutoff'){
   const w=ozWarehouses.find(x=>x.id===val('ozWId'));if(!w)return
@@ -636,8 +715,8 @@ function ozonAct(d,b){
   const sel=(state.ozPick||[]).map(ozP).filter(Boolean);if(!sel.length)return notify('请先勾选要导出的商品')
   const escCsv=v=>'"'+String(v??'').replace(/"/g,'""')+'"'
   const total=p=>Object.values(p.stocks||{}).reduce((a,b)=>a+b,0)
-  const head=['商品名称','offer_id','SKU','条形码','店铺','Client-Id','类目','审核状态','售价₽','划线价₽','促销限制最低价₽','建议价₽','价格指数','促销限制未更新天数','FBO','FBS','rFBS','FBP','可售合计','低库存警戒线','上架时间','最近更新']
-  const lines=[head.map(escCsv).join(',')].concat(sel.map(p=>[p.name,p.offerId,p.sku||'',p.barcode||'',ozShop(p.shop).name,ozShop(p.shop).clientId,p.cat||'',p.audit,p.price||0,p.oldPrice||0,p.minPrice||0,ozSuggestPrice(p)||'',p.idx??'',ozMinAge(p),...['FBO','FBS','rFBS','FBP'].map(k=>(p.stocks||{})[k]??''),total(p),ozStockWarn(p),p.createdAt||'',p.updatedAt||''].map(escCsv).join(',')))
+  const head=['商品名称','offer_id','SKU','条形码','店铺','Client-Id','类目','审核状态','售价₽','划线价₽','促销限制最低价₽','建议价₽','价格指数','促销限制未更新天数','成本价CNY','毛利率估算','FBO','FBS','rFBS','FBP','可售合计','低库存警戒线','上架时间','最近更新']
+  const lines=[head.map(escCsv).join(',')].concat(sel.map(p=>{const c=ozCostOf(p),mg=c?ozCostMargin(p,c):null;return [p.name,p.offerId,p.sku||'',p.barcode||'',ozShop(p.shop).name,ozShop(p.shop).clientId,p.cat||'',p.audit,p.price||0,p.oldPrice||0,p.minPrice||0,ozSuggestPrice(p)||'',p.idx??'',ozMinAge(p),c||'',mg?ozPct1(mg.pct):'',...['FBO','FBS','rFBS','FBP'].map(k=>(p.stocks||{})[k]??''),total(p),ozStockWarn(p),p.createdAt||'',p.updatedAt||''].map(escCsv).join(',')}))
   try{const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ozon_在线商品_'+(state.ozOv||'资料')+'_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);notify('已导出 '+sel.length+' 个在线商品为 CSV')}catch(_){notify('导出失败：浏览器不支持 Blob 下载')}
   return
  }
@@ -718,6 +797,10 @@ function ozonAct(d,b){
   return
  }
  if(d.act==='ozPriceDo')return ozDo('price')
+ if(d.act==='ozCostEdit'){if(roleOf()==='只读')return notify('当前角色仅可查看');return ozCostModal(k)}
+ if(d.act==='ozCostSave')return ozDo('cost')
+ if(d.act==='ozOlBulkCost')return ozOlBulkCostModal()
+ if(d.act==='ozOlBulkCostDo')return ozDo('olBulkCost')
  if(d.act==='ozOnlineEdit'){state.ozOECat='';state.ozOESnap=null;state.ozOECatOpen=false;state.ozOECatL1=null;state.ozOEImgsFor='';return ozOnlineEditModal(k)}
  if(d.act==='ozProdMore')return ozProductMoreModal(k)
  if(d.act==='ozOnlineEditDo'){
@@ -937,7 +1020,10 @@ function ozonAct(d,b){
  if(d.act==='ozRplGo'){
   const r=ozRestockRowByKey(k);if(!r)return notify('该行已不在当前补货计划中，请刷新后重试')
   if(!r.whId)return notify('该店铺没有可用的 '+r.whKind+' 目的仓，无法生成供货单草稿')
-  return ozSupNewModal(r.whId,{[r.p.offerId]:Math.max(1,r.suggest)})
+  if(!r.suggest)return notify('没有补货缺口，请复核在途和到货日期')
+  const existing=ozDb.supplies.find(s=>s.shop===r.shop.i&&s.wh===r.whId&&s.status==='草稿'&&s.lines?.some(l=>l.offerId===r.p.offerId))
+  if(existing)return ozSupNewModal(null,null,existing.id)
+  return ozSupNewModal(r.whId,{[r.p.offerId]:r.suggest})
  }
  if(d.act==='ozSupFill')return ozSupFill()
  if(d.act==='ozSupNew')return ozSupNewModal()

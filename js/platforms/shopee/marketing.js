@@ -230,11 +230,81 @@ function mktOverview(m){
  const promos=[]
  ;['discounts','flashSales','bundleDeals','addOnDeals','vouchers','followPrizes'].forEach(tool=>mktList(tool).filter(r=>sc.some(s=>s.i===r.shopIdx)).forEach(r=>promos.push({tool,label:MKT_TOOL[tool],r})))
  mktGDScope().forEach(r=>promos.push({tool:'globalDiscounts',label:'全球商品折扣',r,gd:true}))
- const sts=promos.map(x=>mktStatus(x.r)),cnt=s=>sts.filter(x=>x===s).length
+ promos.forEach(p=>{p.st=mktStatus(p.r);p.eff=mktPromoStat(p.tool,p.r);p.shopIdx=p.gd?mktGdOwnerShop(p.r.owner):p.r.shopIdx;p.cny=p.eff&&stores[p.shopIdx]?localToCny(p.eff.gmv,stores[p.shopIdx].code):0})
+ const sts=promos.map(x=>x.st),cnt=s=>sts.filter(x=>x===s).length
  const pending=mkPendingCount()
+ const effPromos=promos.filter(p=>p.eff)
+ const effTot=effPromos.reduce((o,p)=>{const e=p.eff;o.cny+=p.cny;o.orders+=e.orders;o.exp+=e.exposure;o.clk+=e.clicks;return o},{cny:0,orders:0,exp:0,clk:0})
+ const camps=(m.campaigns||[]).filter(c=>sc.some(s=>c.site==='全站点'||s.code===c.site))
+ const campLive=camps.filter(c=>['报名中','即将截止','活动中'].includes(mktCampStatus(c))).length
+ const campSigning=camps.filter(c=>['报名中','即将截止'].includes(mktCampStatus(c))).length
+ const regsAll=mktRegs().filter(r=>sc.some(s=>s.i===r.shopIdx))
+ const activePromos=promos.filter(p=>['进行中','即将结束'].includes(p.st))
  const head=mk2Head('营销总览','基准 '+MKT_NOW+' · 店铺自建营销（shop 级 Open API）+ 平台活动报名（CNSC 卖家中心）',link('活动营销/店铺营销','前往店铺营销','primary')+link('活动营销/平台活动','平台活动'))
- // 大数字 KPI
- const cardsHtml=mk2StatRow([['进行中活动',cnt('进行中'),'on','店铺营销 + 全球商品折扣生效中'],['即将开始',cnt('即将开始'),'info','尚未到开始时间'],['48 小时内结束',cnt('即将结束'),'warn','需留意结束时间'],['平台活动待处理',pending,pending?'warn':'','待确认 / 需改价 / 待报名']],true)
+ // —— KPI：进行中 / 待处理（沿用大数字卡） ——
+ const endCnt=cnt('即将结束'),soonCnt=cnt('即将开始')
+ const kpis=mk2StatRow([
+  ['进行中活动',activePromos.length,'on','店铺营销 + 全球商品折扣生效中'],
+  ['即将开始',soonCnt,'info','尚未到开始时间'],
+  ['48 小时内结束',endCnt,'warn','需留意结束时间'],
+  ['平台活动待处理',pending,pending?'warn':'','待确认 / 需改价 / 待报名']
+ ],true)
+ // —— 促销结果条：活动效果一行摘要 ——
+ const effStats=[
+  ['活动带动成交',money(effTot.cny),`${effPromos.length} 个活动有成交`],
+  ['活动订单',number(effTot.orders),effTot.orders?`客单价 ${money(effTot.cny/effTot.orders)}`:'—'],
+  ['活动曝光',number(effTot.exp),effTot.exp?`点击率 ${pct(effTot.clk/effTot.exp)}`:'—'],
+  ['活动点击',number(effTot.clk),effTot.clk?`点击转化 ${pct(effTot.orders/effTot.clk)}`:'—'],
+  ['平台活动进行中',campLive,`报名中 / 即将截止 ${campSigning} 个`],
+  ['覆盖店铺',`${new Set(activePromos.map(p=>p.shopIdx)).size} / ${sc.length}`,'有生效中活动的店铺']
+ ]
+ const effStrip=`<article class="card spMkEff"><div class="spMkEffTitle"><span class="t"><i class="spAdH">${icon('TrendingUp',15)}</i><b>促销结果</b></span><small>店铺自建营销 + 全球商品折扣 · 折 CNY · 演示效果</small></div><div class="spMkEffItems">${effStats.map(([k,v,sub])=>`<div><small>${k}</small><b>${v}</b><em>${sub}</em></div>`).join('')}</div></article>`
+ // —— 店铺营销表现（BI 表：占比条 + 合计行 + 每页 5 家 + 看活动下钻） ——
+ const shopRows=sc.map(s=>{
+  const mine=promos.filter(p=>p.shopIdx===s.i),eff=mine.filter(p=>p.eff)
+  const gmv=eff.reduce((n,p)=>n+p.cny,0),orders=eff.reduce((n,p)=>n+p.eff.orders,0),exp=eff.reduce((n,p)=>n+p.eff.exposure,0),clk=eff.reduce((n,p)=>n+p.eff.clicks,0)
+  const myRegs=regsAll.filter(r=>r.shopIdx===s.i)
+  let offerPend=0
+  camps.forEach(c=>{
+   if(!['报名中','即将截止'].includes(mktCampStatus(c))||!['商品议价','商品确认'].includes(c.kind))return
+   ;(c.offers||[]).forEach(o=>{if(o.shopIdx!==s.i)return;const rg=mktRegOf(c.id,s.i,o.itemId);if(!rg||rg.status==='需改价')offerPend++})
+  })
+  return {s,gmv,orders,exp,ctr:exp?clk/exp:0,active:mine.filter(p=>['进行中','即将结束'].includes(p.st)).length,soon:mine.filter(p=>p.st==='即将开始').length,pend:myRegs.filter(r=>['需改价','待确认'].includes(r.status)).length+offerPend}
+ }).sort((a,b)=>b.gmv-a.gmv)
+ const maxG=Math.max(...shopRows.map(r=>r.gmv),1),totG=effTot.cny||1
+ const shopSig=sc.map(s=>s.i).join(',')
+ const shopPg=mk2Slice(shopRows,'ovShop',shopSig+'|shop',5)
+ const shopTrs=shopPg.items.map(o=>`<tr><td>${storeLabel(o.s)}<small>${esc(o.s.code)} · ${esc(o.s.market)}</small></td><td>${spNum(`<b>${money(o.gmv)}</b>`)}${spBar(o.gmv,maxG)}<small>占 ${pct(o.gmv/totG)}</small></td><td>${spNum(number(o.orders))}</td><td>${spNum(fmtN(o.exp))}</td><td>${spNum(o.exp?pct(o.ctr):'—')}</td><td>${spNum(o.active)}</td><td>${spNum(o.soon)}</td><td>${spNum(o.pend?`<b class="negative">${o.pend}</b>`:'0')}</td><td><button class="mk2Op" data-act="mktOvShop" data-key="${o.s.i}">看活动 →</button></td></tr>`).join('')
+ const shopFoot=shopRows.length>1?`<tfoot><tr><td>合计 · ${shopRows.length} 家</td><td>${spNum(`<b>${money(effTot.cny)}</b>`)}${spBar(1,1)}</td><td>${spNum(number(effTot.orders))}</td><td>${spNum(fmtN(effTot.exp))}</td><td>${spNum(effTot.exp?pct(effTot.clk/effTot.exp):'—')}</td><td>${spNum(activePromos.length)}</td><td>${spNum(soonCnt)}</td><td>${spNum(pending)}</td><td></td></tr></tfoot>`:''
+ const shopCard=`<article class="card"><div class="between"><h3><i class="spAdH">${icon('Store',15)}</i>店铺营销表现 <small>${shopRows.length} 家店铺 · 按活动带动成交排序 · 每页 5 家 · 「看活动 →」跳到该店店铺营销</small></h3><small>折 CNY · 演示效果</small></div>
+  <div class="wrap"><table class="spBizTbl"><thead><tr><th>店铺</th><th>活动带动成交</th><th class="num">活动订单</th><th class="num">活动曝光</th><th class="num">点击率</th><th class="num">进行中</th><th class="num">即将开始</th><th class="num">待处理</th><th>操作</th></tr></thead><tbody>${shopTrs}</tbody>${shopFoot}</table></div>${mk2Pager(shopPg)}</article>`
+ // —— 平台活动报名效果：报名 → 通过 → 出成交（与「平台活动 · 活动效果」页签同源） ——
+ const campRegs=regsAll.slice()
+ const campEffRegs=campRegs.filter(r=>r.effect)
+ const campSum=k=>campEffRegs.reduce((n,r)=>n+(r.effect[k]||0),0)
+ const campGmv=campEffRegs.reduce((n,r)=>n+localToCny(r.effect.gmv,stores[r.shopIdx].code),0)
+ const campPass=campRegs.filter(r=>['已通过','已确认','已报价'].includes(r.status)).length
+ const campPend=campRegs.filter(r=>['待审核','需改价','待确认'].includes(r.status)).length
+ const campFail=campRegs.filter(r=>['已撤回','已放弃','已拒绝'].includes(r.status)).length
+ const campClk=campSum('clicks'),campOrd=campSum('orders'),campExp=campSum('exposure'),campUnits=campSum('units')
+ const campAll=[...new Set(campRegs.map(r=>r.campaignId))].length,campShopN=new Set(campRegs.map(r=>r.shopIdx)).size
+ const campBy={}
+ campEffRegs.forEach(r=>{const c=mktCamp(r.campaignId)||{},k=r.campaignId,o=campBy[k]=campBy[k]||{name:c.name||k,gmv:0,orders:0,regs:0};o.gmv+=localToCny(r.effect.gmv,stores[r.shopIdx].code);o.orders+=r.effect.orders||0;o.regs++})
+ const campList=Object.values(campBy).sort((a,b)=>b.gmv-a.gmv)
+ const campMax=Math.max(...campList.map(x=>x.gmv),1)
+ const campPg=mk2Slice(campList,'ovCamp',shopSig+'|camp',5)
+ const campBars=campPg.total?mk2HBars(campPg.items.map(x=>[esc(x.name),money(x.gmv),x.gmv/campMax*100,`${x.orders} 单 · ${x.regs} 条`]))+mk2Pager(campPg):'<p class="muted">当前范围暂无已出成交效果的平台活动报名。</p>'
+ const campTot=campGmv+effTot.cny
+ const fnRow=(lb,n,base,cls)=>`<div class="spMkFnRow ${cls}"><small>${lb}</small><i><em style="width:${base?Math.max(4,Math.round(n/base*100)):0}%"></em></i><b>${n} 条<small>${base?pct(n/base):'—'}</small></b></div>`
+ const campCard=`<section class="card mk2Panel spMkCamp">
+  <div class="mk2PanelHead"><div><h3><i class="spAdH">${icon('Megaphone',15)}</i>平台活动报名效果 <small>${campRegs.length} 条报名 · ${campAll} 个平台活动 · ${campShopN} 家店铺 · ${campEffRegs.length} 条已出成交 · 折 CNY · 演示数据</small></h3></div>${link('活动营销/平台活动','平台活动 →')}</div>
+  <div class="spMkCampGrid">
+   <div class="spMkCampL">
+    ${mk2StatRow([['活动带动成交',money(campGmv),'on',`占营销活动总成交 ${campTot?pct(campGmv/campTot):'—'}（店铺自建 ${money(effTot.cny)}）`],['成交件数',number(campUnits),'',`活动订单 ${number(campOrd)}`],['点击→成交转化',campClk?pct(campOrd/campClk):'—',`曝光 ${fmtN(campExp)} · 点击 ${fmtN(campClk)}`],['报名通过率',campRegs.length?pct(campPass/campRegs.length):'—',`待审核 / 议价 ${campPend} 条 · 未通过 ${campFail} 条`]])}
+    <div class="spMkFn">${fnRow('提交报名',campRegs.length,campRegs.length,'')}${fnRow('审核通过 / 已报价',campPass,campRegs.length,'b')}${fnRow('已出成交效果',campEffRegs.length,campRegs.length,'c')}</div>
+   </div>
+   <div class="spMkCampR"><h4>带动成交排行 · ${campList.length} 个已出成交平台活动</h4>${campBars}</div>
+  </div></section>`
  // 未来 14 天营销节奏（每天进行中 / 即将开始的活动数）
  const pad=n=>String(n).padStart(2,'0')
  const ymd=k=>{const [yy,mm,dd]=MKT_NOW.slice(0,10).split('-').map(Number);const d=new Date(yy,mm-1,dd+k);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
@@ -250,9 +320,22 @@ function mktOverview(m){
   <div class="mk2PanelHead"><div><h3>未来 14 天营销节奏</h3><small>每天处于进行中 / 即将开始的店铺营销活动数量 · 含秒杀场次与优惠券有效期</small></div><div class="mk2Legend"><span><i class="on"></i>活动数</span><span><i class="today"></i>今天</span></div></div>
   <div class="mk2Rhythm">${rhythm}</div>
  </section>`
- // 快捷新建：工具卡片磁贴（不再是一排表单按钮）
+ // 快捷新建：工具卡片磁贴
  const tools=`<section class="card mk2ToolsCard"><div class="mk2PanelHead"><div><h3>快捷新建</h3><small>9 种营销工具 · 店铺工具直接选店创建，全球商品折扣按主体创建</small></div>${pending?`<button class="primary mk2PendingBtn" data-act="mktGoPending">平台活动待处理 ${pending} 条 →</button>`:''}</div>
   <div class="mk2Tools">${MKT_TABS.split(' ').map(t=>{const k=MKT_TAB_KEY[t];return `<button class="mk2Tool" data-act="mktNew" data-key="${k}"><span class="mk2ToolPlus">＋</span><span class="mk2ToolTxt"><b>${t}</b><small>${MK2_TOOL_DESC[k]||''}</small></span></button>`}).join('')}<button class="mk2Tool" data-act="mktNewPick" data-key="globalDiscount"><span class="mk2ToolPlus">＋</span><span class="mk2ToolTxt"><b>全球商品折扣</b><small>全球商品统一打折 · merchant 级</small></span></button></div></section>`
+ // 活动成交排行 + 按营销工具分布（均分页，每页 5 条）
+ const effList=effPromos.slice().sort((a,b)=>b.cny-a.cny)
+ const topPg=mk2Slice(effList,'ovTop',shopSig+'|top',5)
+ const topHtml=topPg.total?mk2HBars(topPg.items.map(p=>[`${p.label} · ${esc(p.r.name||p.r.slotLabel||p.r.id)}`,money(p.cny),p.cny/(effList[0].cny||1)*100,`${p.eff.orders} 单`]))+mk2Pager(topPg):'<p class="muted">当前范围暂无活动效果数据。</p>'
+ const byTool={}
+ effPromos.forEach(p=>{(byTool[p.label]=byTool[p.label]||{n:0,cny:0});byTool[p.label].n++;byTool[p.label].cny+=p.cny})
+ const toolList=Object.entries(byTool).sort((a,b)=>b[1].cny-a[1].cny)
+ const toolPg=mk2Slice(toolList,'ovTool',shopSig+'|tool',5)
+ const toolHtml=toolPg.total?mk2HBars(toolPg.items.map(([lb,t])=>[lb,money(t.cny),t.cny/(toolList[0][1].cny||1)*100,`${t.n} 个活动`]))+mk2Pager(toolPg):'<p class="muted">当前范围暂无活动效果数据。</p>'
+ const rankGrid=`<div class="mk2OvGrid">
+  <section class="card mk2Panel"><div class="mk2PanelHead"><div><h3>活动成交排行</h3><small>按活动带动成交（折 CNY）· ${effPromos.length} 个有成交效果的活动 · 每页 5 条</small></div></div>${topHtml}</section>
+  <section class="card mk2Panel"><div class="mk2PanelHead"><div><h3>按营销工具分布</h3><small>活动带动成交（折 CNY）· 共 ${toolList.length} 种工具 · 每页 5 条</small></div></div>${toolHtml}</section>
+ </div>`
  // 营销日历：自建活动开始/结束 + 平台活动报名截止/开始
  const ev=[]
  promos.forEach(({tool,label,r,gd})=>{
@@ -268,7 +351,7 @@ function mktOverview(m){
   if(cst==='未开始报名'||cst==='报名中'||cst==='即将截止'||cst==='报名截止')ev.push({t:c.startAt,kind:'活动开始',txt:'平台活动 · '+c.name,scope:c.site,st:cst})
  })
  ev.sort((a,b)=>a.t.localeCompare(b.t))
- const sig=sc.map(s=>s.i).join(',')
+ const sig=shopSig
  const calS=mk2Slice(ev,'ovCal',sig+'|cal',5)
  const calItems=calS.items.map(e=>{
   const op=e.tool?`<button class="mk2Op" data-act="mktGoTool" data-key="${e.tool}">查看</button>`:`<button class="mk2Op" data-go="活动营销/平台活动">查看平台活动</button>`
@@ -290,13 +373,13 @@ function mktOverview(m){
   ['全球商品折扣','公开接口待核对 · CNSC 本地模拟','CNSC 卖家中心 → 营销中心 → 全球商品折扣','同左','支持提前结束','同左','对全球商品统一打折（merchant 级）','按主体选择全球商品；发布到站点后按站点币种生效；同一商品同时间段不可叠加'],
   ['平台活动','无公开列表 / 报名 API','—（CNSC 卖家中心 → 营销中心 → 活动报名）','—','—','—','跟平台大促（平台流量）','自主提报 / 商品议价 / 商品确认；Open Platform 仅 offer.accept_offer（接受平台 Offer）']
  ]
- return `<div class="mk2Page">${head}${cardsHtml}${hero}${tools}
+ return `<div class="mk2Page">${head}${kpis}${effStrip}${hero}${tools}${shopCard}${campCard}${rankGrid}
   <div class="mk2OvGrid">
    <section class="card mk2Panel mk2PanelList"><div class="mk2PanelHead"><div><h3>营销日历</h3><small>活动开始 / 结束 · 平台报名截止 · 共 ${calS.total} 条</small></div></div><div class="mk2Rows">${calItems}</div>${mk2Pager(calS)}</section>
    <section class="card mk2Panel mk2PanelList"><div class="mk2PanelHead"><div><h3>进行中 / 即将开始</h3><small>店铺营销活动 ${liveS.total} 个</small></div></div><div class="mk2Rows">${liveRows}</div>${mk2Pager(liveS)}</section>
   </div>
   <details class="card mk2Matrix"><summary><b>营销工具 × 官方 API 能力矩阵</b><small>8 个店铺营销工具 + 全球商品折扣 + 平台活动 · 新建 / 修改 / 结束 / 删除 对应接口与校验要点</small><span class="mk2MatrixArrow">展开</span></summary>${table(['工具','API 组','新建','修改','提前结束','删除','典型场景','官方要点'],matrix)}</details>
-  <p class="hintTxt">店铺自建营销工具全部为 shop 级接口：调用前需该店铺授权（shop_id + access_token），作用于已发布的店铺商品（MPSKU）；全球商品折扣为 merchant 级（CNSC 卖家中心本地模拟，公开接口待核对）；平台活动报名无公开 API，Demo 中为本地模拟。</p></div>`
+  <p class="hintTxt">店铺自建营销工具全部为 shop 级接口：调用前需该店铺授权（shop_id + access_token），作用于已发布的店铺商品（MPSKU）；全球商品折扣为 merchant 级（CNSC 卖家中心本地模拟，公开接口待核对）；平台活动报名无公开 API，Demo 中为本地模拟。活动效果为本地演示数据：以活动记录 ID 确定性生成，真实数据以 Shopee 卖家中心营销报表为准（Open Platform 无活动效果接口）。</p></div>`
 }
 
 // ---------- 店铺营销（8 个自建工具） ----------
@@ -449,10 +532,12 @@ function mktShopEffectView(){
  const stats=mk2StatRow([['活动曝光',number(exp)],['点击 · 点击率 '+(exp?pct(clk/exp):'—'),number(clk),'info'],['活动订单 · 转化 '+(clk?pct(ord/clk):'—'),number(ord),'on'],['活动成交额（折 CNY）',money(gmv),'on']])
  const byTool={};data.forEach(x=>{byTool[x.label]=byTool[x.label]||{n:0,cny:0};byTool[x.label].n++;byTool[x.label].cny+=x.cny})
  const tArr=Object.entries(byTool).sort((a,b)=>b[1].cny-a[1].cny),maxT=Math.max(...tArr.map(x=>x[1].cny),1)
- const top=data.slice(0,6),maxA=Math.max(...top.map(x=>x.cny),1)
+ const effSig=`${state.eTool}|${state.eShop}|${state.eSt}|${sc.map(s=>s.i).join(',')}`
+ const tPg=mk2Slice(tArr,'shopEffTool',effSig,6),topAll=data.slice(),maxA=Math.max(...topAll.map(x=>x.cny),1)
+ const topPg=mk2Slice(topAll,'shopEffTop',effSig,6)
  const grid=`<div class="mk2OvGrid">
-  <section class="card mk2Panel"><div class="mk2PanelHead"><h3>按营销工具汇总</h3><small>活动成交额（折 CNY）· ${data.length} 个活动</small></div>${mk2HBars(tArr.map(([lb,v])=>[lb,money(v.cny),v.cny/maxT*100,v.n+' 个']))}</section>
-  <section class="card mk2Panel"><div class="mk2PanelHead"><h3>活动成交排行</h3><small>Top ${top.length} · 折 CNY</small></div>${mk2HBars(top.map(x=>[x.label+' · '+esc(x.r.name||x.r.slotLabel||x.r.id),money(x.cny),x.cny/maxA*100,x.e.orders+' 单']))}</section>
+  <section class="card mk2Panel"><div class="mk2PanelHead"><h3>按营销工具汇总</h3><small>活动成交额（折 CNY）· ${data.length} 个活动 · 每页 6 种</small></div>${tPg.total?mk2HBars(tPg.items.map(([lb,v])=>[lb,money(v.cny),v.cny/maxT*100,v.n+' 个']))+mk2Pager(tPg):'<p class="muted">当前范围暂无活动效果数据。</p>'}</section>
+  <section class="card mk2Panel"><div class="mk2PanelHead"><h3>活动成交排行</h3><small>共 ${topPg.total} 个活动 · 折 CNY · 每页 6 条</small></div>${topPg.total?mk2HBars(topPg.items.map(x=>[x.label+' · '+esc(x.r.name||x.r.slotLabel||x.r.id),money(x.cny),x.cny/maxA*100,x.e.orders+' 单']))+mk2Pager(topPg):'<p class="muted">当前范围暂无活动效果数据。</p>'}</section>
  </div>`
  const effPg=mk2Slice(data,'shopEff',`${state.eTool}|${state.eShop}|${state.eSt}|${sc.map(s=>s.i).join(',')}`,8)
  const rows=effPg.items.map(x=>{const {label,r,e,shopIdx}=x;return [`<b>${label}</b><small>${esc(r.name||r.slotLabel||r.id)} · ${r.id}</small>`,storeLabel(stores[shopIdx]),mktTag(mktStatus(r)),number(e.exposure),number(e.clicks)+`<small>点击率 ${e.exposure?pct(e.clicks/e.exposure):'—'}</small>`,e.orders,e.units,mktP(e.gmv,shopIdx),e.clicks?pct(e.orders/e.clicks):'—']})
@@ -783,6 +868,12 @@ const MKT_BUILD={
   cand.sortWeight=w;cand.itemIds=[...document.querySelectorAll('.mkChk:checked')].map(cb=>+cb.dataset.item);cand.updatedAt=nowStr();return null
  }
 }
+function shDiscountWindow(start,end){
+ const hour=3600000,from=mktTs(start),duration=mktTs(end)-from
+ if(!Number.isFinite(duration)||from-mktTs(MKT_NOW)<hour)return '新折扣至少提前 1 小时设置，演示时间 '+MKT_NOW
+ if(duration<hour||duration>=180*24*hour)return '折扣时长须至少 1 小时且不足 180 天'
+ return ''
+}
 function mktDoSave(tool){
  const e=mkEdit;if(!e||e.tool!==tool)return
  const hint=$('#mkHint'),list=mktList(tool),rec=e.id?list.find(x=>x.id===e.id):null,cand={}
@@ -796,6 +887,10 @@ function mktDoSave(tool){
   if(!cand.startAt||!cand.endAt)return hint.textContent='请填写开始时间与结束时间。'
   if(cand.startAt>=cand.endAt)return hint.textContent='结束时间必须晚于开始时间。'
   if(cand.endAt<=MKT_NOW)return hint.textContent='结束时间必须晚于当前演示时间 '+MKT_NOW+'。'
+  if(tool==='discounts'&&!rec){
+   const issue=shDiscountWindow(cand.startAt,cand.endAt)
+   if(issue)return hint.textContent=issue
+  }
   if(mktOngoing(rec)){
    if(cand.startAt!==rec.startAt)return hint.textContent='活动已开始：开始时间不可修改（官方 update 规则）。'
    if(cand.endAt>rec.endAt)return hint.textContent='进行中的活动结束时间只能提前，不能延后。'
@@ -1402,9 +1497,10 @@ function mktCampEffect(){
   const c=mktCamp(r.campaignId)||{},si=mktFindItem(r.shopIdx,r.itemId),e=r.effect,st=e?'已结束':(c&&mktCampStatus(c)==='活动中'?'活动中':'待开始')
   return [`${esc(c.name||r.campaignId)}<small>${r.id}</small>`,storeLabel(stores[r.shopIdx]),esc(si?.name||('item_id '+r.itemId)),mktP(r.price,r.shopIdx),e?number(e.exposure):'—',e?number(e.clicks)+`<small>点击率 ${e.exposure?pct(e.clicks/e.exposure):'—'}</small>`:'—',e?e.orders:'—',e?e.units:'—',e?mktP(e.gmv,r.shopIdx):'—',mktTag(st)]
  })
- const top=we.slice().sort((a,b)=>localToCny(b.effect.gmv,stores[b.shopIdx].code)-localToCny(a.effect.gmv,stores[a.shopIdx].code)).slice(0,6)
- const maxG=Math.max(...top.map(r=>localToCny(r.effect.gmv,stores[r.shopIdx].code)),1)
- const bars=top.length?`<section class="card mk2Panel"><div class="mk2PanelHead"><h3>活动成交排行</h3><small>Top ${top.length} · 折 CNY</small></div>${mk2HBars(top.map(r=>{const c=mktCamp(r.campaignId)||{},cny=localToCny(r.effect.gmv,stores[r.shopIdx].code);return [esc(c.name||r.campaignId)+' · '+stores[r.shopIdx].name,money(cny),cny/maxG*100,r.effect.orders+' 单']}))}</section>`:''
+ const topAll=we.slice().sort((a,b)=>localToCny(b.effect.gmv,stores[b.shopIdx].code)-localToCny(a.effect.gmv,stores[a.shopIdx].code))
+ const maxG=Math.max(...topAll.map(r=>localToCny(r.effect.gmv,stores[r.shopIdx].code)),1)
+ const topPg=mk2Slice(topAll,'campEffTop',`${state.efQ}|${state.efCamp}|${state.efShop}|${state.efSt}|${sc.map(s=>s.i).join(',')}`,6)
+ const bars=topPg.total?`<section class="card mk2Panel"><div class="mk2PanelHead"><h3>活动成交排行</h3><small>共 ${topPg.total} 条已出效果报名 · 折 CNY · 每页 6 条</small></div>${mk2HBars(topPg.items.map(r=>{const c=mktCamp(r.campaignId)||{},cny=localToCny(r.effect.gmv,stores[r.shopIdx].code);return [esc(c.name||r.campaignId)+' · '+stores[r.shopIdx].name,money(cny),cny/maxG*100,r.effect.orders+' 单']}))}${mk2Pager(topPg)}</section>`:''
  return toolbar+stats+bars+(regs.length?mktPanel(['活动','店铺','商品','活动价','曝光','点击','订单','成交件数','成交额','状态'],rows)+mk2Pager(ep):`<div class="card mk2Empty"><b>当前筛选条件下暂无活动效果数据</b><p>可以换个筛选条件，或清空筛选查看全部。</p>${hasFilter?btn('✕ 清空筛选','mktClear'):''}</div>`)+`<p class="hintTxt">活动效果为本地演示数据；平台活动数据需在 CNSC 营销中心 / 活动报表查看（无公开 Open API）。</p>`
 }
 
@@ -1478,6 +1574,7 @@ function mktAction(d){
  }
  if(act==='mktBulkFill')return mktBulkFill(key)
  if(act==='mktGoPending'){state.pendingTab='我的报名';return go('活动营销/平台活动')}
+ if(act==='mktOvShop'){const s=stores[+key];if(!s)return;state.owner='';state.market=s.market;state.shop=s.name;state.mSt='';state.mShop='';state.mQ='';return go('活动营销/店铺营销')}
  if(act==='mktCopy'){const [tool,id]=key.split(':');return mktCopy(tool,id)}
  if(act==='mktCopyCode'){
   const r=mktList('vouchers').find(x=>x.id===key);if(!r)return

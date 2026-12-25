@@ -538,7 +538,7 @@ const studio=(()=>{
        chosen.map((el,j)=>note((j+1)+'　'+esc(lookup(i,el.value)?.name))).join('')
    }
    $('#sxChecks').textContent=selected.length+' 家店铺 · '+selected.reduce((n,e)=>n+e.querySelectorAll('.sx-products input:checked').length,0)+' 个商品'
-   if($('#sxNameCount'))$('#sxNameCount').textContent=$('#sxName').value.length+' / '+(r.live?20:70)
+   if($('#sxNameCount'))$('#sxNameCount').textContent=$('#sxName').value.length+' / '+(r.live?200:70)
  }
  function choices(){
    const r=editor
@@ -585,7 +585,7 @@ const studio=(()=>{
    <div class="sx-step"><b>01</b>${live?'直播主题与场次封面':'选择素材与封面'}${live?'':`<label class="sx-upload">＋ 选择本地视频<input type="file" accept="video/*" id="sxFile" hidden></label>`}</div>
    <div id="sxAssets"></div>${line('<div id="sxCovers"></div>','<small id="sxFileName"></small>')}
    <div class="sx-step"><b>02</b>${live?'直播准备':'作品信息'}</div>
-   <label>${live?'场次名称（最多 20 字）':'视频标题'}<input id="sxName" maxlength="${live?20:70}" placeholder="${live?'例：周末新品体验夜':'例：通勤耳机开箱实测'}" value="${esc(r.name)}"><small id="sxNameCount"></small></label>
+   <label>${live?'场次名称（最多 200 字）':'视频标题'}<input id="sxName" maxlength="${live?200:70}" placeholder="${live?'例：周末新品体验夜':'例：通勤耳机开箱实测'}" value="${esc(r.name)}"><small id="sxNameCount"></small></label>
    <label>${live?'讲解脚本':'视频文案与话题'}<textarea id="sxBody" maxlength="500" rows="3" placeholder="${live?'开场、商品顺序、互动提醒':'描述亮点，添加 #话题'}">${esc(r.script||'')}</textarea></label>
    ${live?`<label>主播 / 运营负责人<input id="sxHost" maxlength="40" value="${esc(r.host||'')}" placeholder="填写负责人"></label>`:plain('template','＋ 插入商品文案模板')}
    <div class="sx-step"><b>03</b>${live?'安排场次与商品':'店铺分发与选品'}<small id="sxChecks"></small></div>
@@ -607,7 +607,7 @@ const studio=(()=>{
    if(loading)return fail('请等待视频校验完成')
    const r=editor,title=$('#sxName').value.trim(),script=$('#sxBody').value.trim()
    if(!title)return fail('请填写标题')
-   if(r.live&&title.length>20)return fail('直播场次名称不超过 20 个字符')
+   if(r.live&&title.length>200)return fail('直播场次名称不超过 200 个字符')
    if(r.file&&a!=='draft'&&(!$('#sxVideo')||$('#sxVideo').readyState<2))return fail('本地视频不可用或尚未载入，请重新选择或等待加载')
    const targets=[...dialog.querySelectorAll('.sx-target')].filter(el=>el.querySelector('.sx-dest').checked)
    if(!targets.length)return fail('请选择目标店铺')

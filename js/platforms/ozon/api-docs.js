@@ -78,7 +78,8 @@ Object.assign(API_DOCS, {
     note: 'Ozon 没有全球商品层，导入（/v3/product/import）成功后生成的商品卡就是在售商品本体，以 offer_id（卖家货号）+ sku（平台分配）标识；页面分「商品资料 / 价格 / 库存」三个视图，操作同一批商品卡。',
     items: [
       { f: '【商品资料】列表 / 搜索 / 审核状态筛选', apis: ['/v3/product/list', '/v3/product/info/list'], d: '已上架 / 审核中 / 被拒 / 草稿 / 归档（filter.visibility）；用 last_id 游标分页，limit ≤ 1000，按 offer_id / product_id 过滤时每次最多 1000 个且只能用一组标识符；总数字段为 total_items（原 total 已下线）。' },
-      { f: '【商品资料】商品卡详情', apis: ['/v3/product/info/list'], d: 'ozProductModal()：左侧商品卡概况 / 价格（划线 / 促销限制 / 价格指数 / 建议价）/ 分仓库存 / 价格调整记录，右侧主图、基础信息、类目属性（按字典标注必填与缺失）、SKU 规格、商品详情、物流与包装（体积重 / 计费重）；审核被拒原因置顶；弹窗内可直达编辑商品、改价、改库存、查询审核结果、重新提交审核、归档。' },
+      { f: '【商品资料】商品卡详情', apis: ['/v3/product/info/list'], d: 'ozProductModal()：左侧商品卡概况 / 价格（划线 / 促销限制 / 价格指数 / 建议价 / 成本价 · 毛利）/ 分仓库存 / 价格调整记录，右侧主图、基础信息、类目属性（按字典标注必填与缺失）、SKU 规格、商品详情、物流与包装（体积重 / 计费重）；审核被拒原因置顶；弹窗内可直达编辑商品、改价、改成本、改库存、查询审核结果、重新提交审核、归档。' },
+      { f: '【商品资料】成本绑定（成本价 · 毛利列 / 行内改成本 / 批量改成本）', apis: [], d: 'Tengo 自研：采购成本（CNY / 单件）是内部经营字段，不调用 Ozon API、不回写平台。列表展示「成本价 · 毛利」，单卡弹窗实时预览成本 → 毛利率；勾选后可批量统一成本；写入 ozDb.costLog（保留最近 200 条）。草稿 / 货源成本随 /v3/product/import 建卡带入（costSrc=draft），旧缓存缺成本按种子派生值补齐（带入成本），用户保存后标「本店填写」。毛利率 =（售价 × 0.075 − 平台费用 13.0% − 采购成本）÷ 售价折合人民币（佣金 11.5% + 收单 1.5% 演示费率，未扣物流、广告、退货）；修改成本不改变审核状态、不写价格调整记录，保存后立即用于 ozNetOf / 利润分析采购成本与 CSV 导出。' },
       { f: '【商品资料】编辑商品（名称 / 品牌 / 类目属性 / 价格 / 分仓库存）', apis: ['/v3/product/import', '/v1/product/import/prices', '/v2/products/stocks'], d: '本地换类目后需重新校验，已发布商品可变更范围待核对；类目属性按 /v1/description-category/attribute 必填项校验；资料变更后重新进入「审核中」，价格变更写价格调整记录，FBO 仓位只读。' },
       { f: '【商品资料】品类与属性', apis: ['/v1/description-category/tree', '/v1/description-category/attribute', '/v1/description-category/attribute/values'], d: '逐级拉取类目树 → 属性 → 字典值；必填属性缺失导致审核被拒。' },
       { f: '【商品资料】查询审核结果（审核中 → 已上架）', apis: ['/v3/product/info/list'], d: '审核通过后分配 SKU 并变为可售；演示环境由本地模拟返回结果。' },
@@ -92,7 +93,7 @@ Object.assign(API_DOCS, {
       { f: '【库存】零库存补货提醒', apis: [], d: '列出可售库存为 0 的 offer_id；FBO 缺货跳转 FBO 供货单补货，卖家仓直接改库存。' },
       { f: '去采集箱发布', apis: ['/v3/product/import'], d: '新商品统一从采集箱走（认领 / 新建草稿 → 编辑完善 → 预检 → 发布）。' }
     ],
-    local: ['ozDb.products 与 ozDb.priceLog 持久化于 localStorage tengo.ozon.v1；ozSuggestPrice()：售价 ÷ 指数 取整到 10 ₽（仅演示）；ozMinAge() 按 offer_id 稳定派生促销限制距今天数；审核状态本地模拟流转。']
+    local: ['ozDb.products、ozDb.priceLog 与 ozDb.costLog 持久化于 localStorage tengo.ozon.v1；ozSuggestPrice()：售价 ÷ 指数 取整到 10 ₽（仅演示）；ozMinAge() 按 offer_id 稳定派生促销限制距今天数；审核状态本地模拟流转；采购成本绑定为 Tengo 自研（ozCostModal / ozOlBulkCostModal / ozDo(\'cost\') / ozDo(\'olBulkCost\')），不写 Ozon。']
   },
   'ozon/商品管理/发布记录': {
     title: 'Ozon · 发布记录', auth: 'Seller API · 商品导入',
@@ -285,7 +286,7 @@ Object.assign(API_DOCS, {
     note: '预估利润 = 应计净额 − 广告花费 − 采购成本；调整后利润 = 预估利润 + 已核销对账差异。未扣国内运费、头程、包装与退货残值。',
     items: [
       { f: '广告花费', apis: ['Performance API 广告活动统计'], d: '仅统计已授权 Performance API 的店铺；未授权店不计入，不做零值推断。' },
-      { f: '采购成本', apis: [], d: '取商品卡 cost（CNY），按 1 ₽ = ¥0.075 固定演示汇率折算 RUB；销量 = 成交额 ÷ 售价（未拆 SKU 变体）。' }
+      { f: '采购成本', apis: [], d: '取商品卡 cost（CNY，在「在线商品 → 商品资料 → 成本价 · 毛利」单卡 / 批量绑定维护），按 1 ₽ = ¥0.075 固定演示汇率折算 RUB；销量 = 成交额 ÷ 售价（未拆 SKU 变体）。' }
     ],
     local: ['店铺利润 / 商品利润（TOP 20，亏损标红）/ 费用结构三视图与 CSV 导出。']
   },

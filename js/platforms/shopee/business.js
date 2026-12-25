@@ -222,10 +222,9 @@ const period=()=>day(1-state.days)+' – '+day(0)+' · '+scoped().length+' 家�
 function business({name,group,detail}){
  if(detail)return operations(name)
  if(name==='经营看板')return dashboard(name)
- if(['商品分析','流量分析','营销分析'].includes(name)){
-   ops.topic=name.slice(0,2)
-   return title(name,period(),opButton('info','','指标口径'))+analysisView()
- }
+ if(name==='商品分析')return spProductAnalysis()
+ if(name==='流量分析')return spTrafficAnalysis()
+ if(name==='营销分析')return spMarketingAnalysis()
  if(group==='活动营销')return marketingPage(name)
  if(group==='内容运营')return studio.page(name)
  if(name==='联盟营销')return affiliatePage()
@@ -2404,8 +2403,12 @@ function action(d){
  if(act&&String(act).startsWith('mkt'))return mktAction(d)
  if(act&&/^ad[A-Z]/.test(act))return adAction(d)
  if(act&&act.startsWith('fin'))return finAction(d)
- if(act==='wsReset')return modal('重置演示数据','<p>将清空本机保存的全部演示数据（草稿、在线商品、广告计划、营销活动、财务核销、待办、操作日志等），并恢复为初始示例数据。此操作不可撤销。</p><p class="muted">仅影响本机浏览器 localStorage（tengo.shopee.v17），不影响任何真实平台数据。</p><div class="actions"><button class="primary" data-act="wsResetDo">确认重置</button><button data-action="close">取消</button></div>')
- if(act==='wsResetDo'){try{localStorage.removeItem('tengo.shopee.v17')}catch(_){}location.reload();return}
+ if(act==='wsReset')return modal('重置 Shopee 与公共工作台','<p>仅清空 Shopee 与公共工作台的本机数据（草稿、在线商品、广告计划、营销活动、财务核销、待办、操作日志等），并恢复为初始示例数据。此操作不可撤销。</p><p class="muted">仅影响本机浏览器 localStorage（tengo.shopee.v17），不影响任何真实平台数据。</p><div class="actions"><button class="primary" data-act="wsResetDo">确认重置</button><button data-action="close">取消</button></div>')
+ if(act==='wsResetDo'){
+  if(roleOf()!=='管理员')return notify('仅管理员可重置')
+  try{localStorage.removeItem(storageKey)}catch(_){return notify('重置失败，本地存储不可用')}
+  location.reload();return
+ }
  if(act==='more')return modal('更多操作','<p>当前币种 '+state.currency+' · 1 CNY = '+rates[state.currency][1]+' '+state.currency+'（固定演示汇率）<br>时间范围作用于统计报表，业务列表显示当前快照。</p>'+link('公共/平台店铺','店铺授权与同步')+btn('操作记录','history')+opButton('info','','统计口径'))
  if(act==='history')return modal('本机操作记录',historyTable())
  if(act==='claim')return claim(+key)
@@ -2418,6 +2421,7 @@ function action(d){
  if(act==='clearFilter'){const k=d.key;if(k==='q')state.q='';else if(k==='fCat'){state.fCat='';catFilter={open:false,l1:null,l2:null}}else state[k]='';state.page=1;return render()}
  if(act==='clearPick'){picked.clear();return render()}
  if(act==='page'){state.page=Math.max(1,+d.key||1);return render()}
+ if(act==='spRegPg'){state.spRegPg=Math.max(1,+d.key||1);return render()}
  if(act==='pickAllFiltered'){
   if(current.id==='商品管理/采集箱')visibleDraftIds.forEach(id=>picked.add(id))
   else if(current.id==='商品管理/在线商品'){if(state.tab==='全球商品')gpVisibleIds.forEach(id=>gpPicked.add(id));else siVisibleKeys.forEach(k=>siPicked.add(k))}

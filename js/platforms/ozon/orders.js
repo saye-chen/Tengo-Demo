@@ -131,6 +131,10 @@ function ozNextJob(p){
  return !p.label?'ozLabel':!p.act?'ozActStart':p.actPending?'ozActCheck':'ozShip'
 }
 const OZ_JOB_NAMES={ozApprove:'接受货件',ozPack:'确认打包',ozMark:'录入标记码',ozTrack:'填写运单',ozLabel:'生成标签',ozActStart:'申请交接单',ozActCheck:'查询制单结果',ozShip:'确认已交运'}
+function ozDispatchSummary(){
+ const ids=new Set(ozonShops().map(s=>s.i))
+ return {count:ozDb.postings.filter(p=>ids.has(p.shop)&&ozSellerJob(p)).length,unit:'货件',label:'卖家待操作',route:'ozon/订单与履约/发货交接'}
+}
 function ozJobs(){
  const q=(state.ozQ||'').trim().toLowerCase(),fs=state.ozFShop
  return ozPostingVisible().filter(p=>(!fs||p.shop===+fs)&&(!state.ozSch||state.ozSch===p.scheme)&&[p.no,p.tracking,p.act,...p.items.map(i=>i.offerId+' '+i.name)].join(' ').toLowerCase().includes(q))
@@ -166,6 +170,8 @@ function ozShippingDesk(){
  <article class="card"><div class="between"><h3>交接与物流记录</h3><small>已交运 / 配送中 / 已送达的货件 · 共 ${history.length} 条</small></div>${history.length?ozOrderGrid(['货件','店铺','模式','交接单','运单','进度'],pgH.rows.map(p=>[esc(p.no),ozShopCell(p.shop),esc(p.scheme),esc(p.act||'—'),esc(p.tracking||'—'),p.actPending?'制单中':p.handed?'已交运':p.status==='delivering'?'配送中':p.status==='delivered'?'已送达':p.status==='returned'?'已退货':p.act?'待交运':'—']))+ozFulPager(pgH):'<p class="muted">暂无交接记录</p>'}</article>`
 }
 function ozJobAction(act,key){
+ if(roleOf()==='只读')return
+ const persist=ozCheckpoint(ozJobs())
  const batch=act==='ozPackAll'||act==='ozPackConfirm'
  const jobs=ozJobs().filter(p=>ozNextJob(p)==='ozPack')
  const ids=jobs.map(p=>p.no).join('|')
@@ -201,7 +207,8 @@ function ozJobAction(act,key){
   }
   ozApplyJob(p,step)
  }
- ozSave();dialog.close();render();notify('已更新本地履约记录')
+ if(!persist())return
+ dialog.close();render();notify('已更新本地履约记录')
 }
 function ozApplyJob(p,step){
  if(step==='ozApprove')p.status='awaiting_packaging'
@@ -232,10 +239,12 @@ function ozOrdBatchGo(){
 }
 function ozOrdBatchDo(ids){
  const plan=ozOrdBatchPlan()
- if(!plan.hit.length||plan.ids!==ids)return notify('范围已变化，请重新核对')
+ if(roleOf()==='只读'||!plan.hit.length||plan.ids!==ids)return notify('范围已变化，请重新核对')
+ const persist=ozCheckpoint(plan.hit)
  plan.hit.forEach(p=>ozApplyJob(p,ozNextJob(p)))
+ if(!persist())return
  state.ozOrdPick=[]
- ozSave();dialog.close();render();notify('已批量更新 '+plan.hit.length+' 件货件')
+ dialog.close();render();notify('已批量更新 '+plan.hit.length+' 件货件')
 }
 function ozOrdCsv(){
  const picked=ozOrdPickList(),ps=ozPostingVisible().filter(p=>picked.includes(p.no))
@@ -257,11 +266,13 @@ function ozRetBatchGo(mode){
 function ozRetBatchDo(key){
  const [mode,...ids]=String(key).split('|')
  const rs=ozDb.returns.filter(r=>ids.includes(r.id)&&ozCanDecide(r))
- if(!rs.length)return notify('退货状态已变化，请重新核对')
+ if(roleOf()==='只读'||!['accept','refuse'].includes(mode)||!rs.length||rs.length!==ids.length)return notify('退货状态已变化，请重新核对')
+ const persist=ozCheckpoint(rs)
  if(mode==='accept')rs.forEach(r=>{r.status='等待寄回';r.note='接受退货 · 批量接受 · 等待买家寄回'})
  else{const why=$('#ozRetWhyB')?.value;if(!why)return notify('请选择拒绝原因');rs.forEach(r=>{r.status='已拒绝';r.note='拒绝原因：'+why})}
+ if(!persist())return
  state.ozRetPick=[]
- ozSave();dialog.close();render();notify('已'+(mode==='accept'?'接受':'拒绝')+' '+rs.length+' 单退货')
+ dialog.close();render();notify('已'+(mode==='accept'?'接受':'拒绝')+' '+rs.length+' 单退货')
 }
 const ozReturnView=r=>r.status==='待决策'&&!ozCanDecide(r)?{...r,status:'平台处理中'}:r
 const OZ_RETURN_PROGRESS={
@@ -285,10 +296,13 @@ function ozReturnRecord(id,submit){
  const evidence=input.value.trim()
  if(!evidence)return notify('请填写'+label)
  if(next==='运输中'&&ozDb.returns.some(x=>x.shop===r.shop&&x.returnTracking===evidence))return notify('该运单已登记，请核对')
+ if(roleOf()==='只读'||!ozInScope(r.shop))return
+ const persist=ozCheckpoint([r])
  if(next==='运输中')r.returnTracking=evidence
  r.note=[r.note,label+'：'+evidence].filter(Boolean).join('；')
  r.status=next
- ozSave();dialog.close();render();notify('已登记 · '+next)
+ if(!persist())return
+ dialog.close();render();notify('已登记 · '+next)
 }
 function ozReturnPage(){
  const st=state.ozRa||'',q=(state.ozQ||'').trim().toLowerCase(),fs=state.ozFShop,canPick=roleOf()!=='只读'

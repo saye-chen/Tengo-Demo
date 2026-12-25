@@ -857,6 +857,7 @@ const ozDefaults=()=>({
  withdraws:ozWithdrawSeed.map(w=>({...w})),
  finRecon:{},
  priceLog:ozPriceLogSeed.map(x=>({...x})),
+ costLog:[],
  discountTasks:ozDiscountSeed.map(x=>({...x})),
  strategies:ozStrategySeed.map(x=>JSON.parse(JSON.stringify(x))),
  adStrategies:ozAdStrategySeed.map(x=>JSON.parse(JSON.stringify(x))),
@@ -982,6 +983,7 @@ function ozLoad(){
  raw.receipts=raw.receipts.concat(def.receipts.filter(r=>!haveRec.has(recKey(r))))
  raw.payouts=raw.payouts.map(p=>{const s=def.payouts.find(x=>x.id===p.id);return s?{...p,opening:p.opening??s.opening,accrual:p.accrual??s.accrual,adjust:p.adjust??s.adjust,derive:p.derive??s.derive}:p})
  if(!raw.finRecon||typeof raw.finRecon!=='object'||Array.isArray(raw.finRecon))raw.finRecon={}
+ if(!Array.isArray(raw.costLog))raw.costLog=[]
  for(const key of ['questions','chats','reviews'])raw[key].forEach(x=>{
   const seed=def[key].find(r=>r.id===x.id&&r.shop===x.shop)
   if(key==='reviews'){if(seed&&!x.buyer){x.buyer=seed.buyer;x.photos=seed.photos||0;x.videos=seed.videos||0;if(seed.handled)x.handled=true}return}
@@ -1256,6 +1258,18 @@ function ozFinNormalize(db){
 }
 ozFinNormalize(ozDb)
 let ozWarehouses=ozDb.warehouses
+// 同步提交前保存受影响的记录，失败时原地恢复，避免旧引用带出未保存结果。
+function ozCheckpoint(rows,price=false){
+ const snapshots=rows.map(x=>[x,JSON.parse(JSON.stringify(x))])
+ const seq=ozDb.seq.plog,history=price?ozDb.priceLog?.slice():null
+ return ()=>{
+  if(ozSave())return true
+  for(const [x,old] of snapshots){for(const key of Object.keys(x))delete x[key];Object.assign(x,old)}
+  if(price){ozDb.seq.plog=seq;ozDb.priceLog=history||[]}
+  notify('保存失败，已还原变更，请重试')
+  return false
+ }
+}
 function ozSave(){try{localStorage.setItem(OZ_STORE,JSON.stringify({...ozDb,v:1}));return true}catch(_){return false}}
 
 // 公共档案从平台授权状态派生，不把 Client-Id 写入 Shopee 店铺池。

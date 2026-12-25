@@ -394,15 +394,16 @@ function ozBizCatMatrix(shops,prod,n){
   return {name,cat1,cur,prev,delta:cur-prev,byShop}
  }).filter(r=>r.cur>0||r.prev>0).sort((a,b)=>b.cur-a.cur)
  const total=rows.reduce((a,r)=>a+r.cur,0)||1,maxC=Math.max(...rows.map(r=>r.cur),1)
+ const pg=ozPage(rows,10)
  const sortedShops=shops.slice().sort((a,b)=>ozReport([b],n).now.gmv-ozReport([a],n).now.gmv)
  const head=`<tr><th>二级类目 / 一级</th>${sortedShops.map(s=>`<th class="num">${esc(s.short)}</th>`).join('')}<th class="num">合计</th><th class="num">占比</th><th class="num">上期</th><th class="num">环比</th><th class="num">增量</th></tr>`
- const body=rows.map(r=>{
+ const body=pg.rows.map(r=>{
   const cells=sortedShops.map(s=>{const v=r.byShop[s.i]||0;return `<td class="num">${v?`${ozMoney(v)}<small>占该店 ${ozPct(v/(ozReport([s],n).now.gmv||1))}</small>`:'<span class="muted">—</span>'}</td>`}).join('')
   return `<tr><td><b>${esc(r.name)}</b><small>${esc(r.cat1)}</small></td>${cells}<td class="num"><b>${ozMoney(r.cur)}</b>${ozBar(r.cur,maxC)}</td><td class="num">${ozPct(r.cur/total)}</td><td class="num">${ozMoney(r.prev)}</td><td class="num">${ozBizPill(r.cur,r.prev)}</td><td class="num"><b class="${r.delta>=0?'up':'down'}">${ozBizSigned(r.delta)}</b></td></tr>`
  }).join('')
  const shopTot=sortedShops.map(s=>`<td class="num">${ozMoney(ozReport([s],n).now.gmv)}</td>`).join('')
  const foot=`<tr><td><b>合计 · ${rows.length} 个二级类目</b><small>${sortedShops.length} 家店铺</small></td>${shopTot}<td class="num"><b>${ozMoney(total)}</b></td><td class="num">100.0%</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>`
- return `<div class="wrap ozBizTbl"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>`
+ return `<div class="wrap ozBizTbl"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>${ozPager(pg)}`
 }
 function ozBizAnalysis(shops){
  const n=ozBizDays(),rep=ozReport(shops,n),now=rep.now,prev=rep.prev
@@ -420,7 +421,7 @@ function ozBizAnalysis(shops){
   ['采购成本（折算）',pf.cogs,pf.cogsPrev,'−'],
   ['预估利润',pf.profit,pf.profitPrev,'=']
  ]
- const eq=`<div class="ozFinFlowEq"><span>成交额 <b>${ozMoney(now.gmv)}</b></span><i>−</i><span>退款本金 <b>${ozMoney(now.refund)}</b></span><i>−</i><span>Ozon 费用 <b>${ozMoney(now.fees)}</b></span><i>=</i><span>应计净额 <b>${ozMoney(now.revenue)}</b></span><i>−</i><span>广告花费 <b>${ozMoney(now.adSpend)}</b></span><i>−</i><span>采购成本 <b>${ozMoney(pf.cogs)}</b></span><i>=</i><span class="key">预估利润 <b>${ozMoney(pf.profit)}</b></span></div>`
+ const eq=`<div class="ozFinFlowEq"><span>成交额 <b>${ozMoney(now.gmv)}</b></span><i>−</i><span>退款本金 <b>${ozMoney(now.refund)}</b></span><i>−</i><span>Ozon 费用 <b>${ozMoney(now.fees)}</b></span><i>=</i><span>应计净额 <b>${ozMoney(now.revenue)}</b></span><i>−</i><span>广告花费 <b>${ozMoney(now.adSpend)}</b></span><i>−</i><span>采购成本 <b>${ozMoney(pf.cogs)}</b></span><span class="key ozFinFlowKey"><i>=</i>预估利润 <b>${ozMoney(pf.profit)}</b></span></div>`
  const wf=ozBizWaterfall([
   {name:'成交额',value:now.gmv,kind:'total'},
   {name:'退款本金',value:now.refund,kind:'minus'},

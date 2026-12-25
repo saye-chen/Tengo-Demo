@@ -836,6 +836,22 @@ function ozOnlineStockView(scoped){
 }
 
 const OZ_AUD_RANK={'审核中':1,'被拒':2,'草稿':3,'已上架':4,'归档':5}
+// —— 采购成本绑定（Tengo 内部经营字段，不写 Ozon）：成本价 · 毛利率 · 单卡 / 批量改成本 ——
+// 毛利率估算口径：佣金 11.5% + 收单 1.5%（演示费率，未扣物流、退货与广告，完整利润见 财务对账 · 利润分析）
+const OZ_COST_FEE=.13
+const ozPriceCny=price=>Math.round((+price||0)*OZ_RATE.CNY[1]*100)/100
+const ozCostOf=p=>+((p||{}).cost)||0
+const ozCostSrcTxt=p=>p.costSrc==='user'?'本店填写':p.costSrc==='draft'?'草稿 / 货源带入':'带入成本'
+const ozPct1=v=>(Math.round(v*1000)/10).toFixed(1)+'%'
+function ozCostMargin(p,c){
+ const cny=ozPriceCny(p.price);if(!(cny>0)||!(c>0))return null
+ return {cny,rate:OZ_COST_FEE,pct:(cny*(1-OZ_COST_FEE)-c)/cny}
+}
+function ozCostCell(p,ro){
+ const c=ozCostOf(p),mg=c?ozCostMargin(p,c):null,src=ozCostSrcTxt(p),pt=mg?ozPct1(mg.pct):''
+ const tip=mg?`售价折合 ¥${mg.cny.toFixed(2)} − 采购成本 ¥${c.toFixed(2)} − 平台费用 ${(mg.rate*100).toFixed(1)}% → 毛利率 ${pt}（${src}）\n未扣物流、广告与退货；完整利润见 财务对账 · 利润分析`:'尚未绑定采购成本（Tengo 内部字段，不写 Ozon）'
+ return `<div class="ozOlCost" title="${esc(tip)}"><b class="${c?'':'ozCostNone'}">${c?'¥'+c.toFixed(2):'待绑定'}</b>${mg?`<small class="${mg.pct<0?'danger':''}">毛利率 ${pt}</small>`:''}${ro?'':`<button type="button" class="ozCostBtn" data-act="ozCostEdit" data-key="${esc(ozPk(p))}">${c?'改成本':'绑定成本'}</button>`}</div>`
+}
 function ozOnlineProfileView(all){
  const q=(state.ozQ||'').toLowerCase()
  const aud=state.ozAu||'',sort=state.ozPfSort||''
@@ -860,18 +876,19 @@ function ozOnlineProfileView(all){
    ...(canPick?[`<input type="checkbox" data-act="ozPfPick" data-key="${esc(key)}" ${picked.includes(key)?'checked':''} aria-label="选择${esc(p.name)}">`]:[]),
    ozOlProd(p),ozOlShop(p),
    `<div class="ozOlPrice"><b>${ozMoney(p.price)}</b>${ozIdxTag(p.idx)}</div><span class="ozOlSub">划线 ${ozPriceOr(p.oldPrice)} · 最低 ${ozPriceOr(p.minPrice)}</span>`,
+   ozCostCell(p,ro),
    `<div class="ozOlSkus">${stock}</div>`,
    ozOlState(p.audit)+(p.audit==='被拒'&&p.reject?`<span class="ozOlSub danger">${esc(p.reject)}</span>`:''),
    ozActs(ops)
   ]
  })
  const pBack=pickPs.filter(p=>p.audit==='归档').length,pPrice=pickPs.filter(p=>['已上架','审核中','被拒'].includes(p.audit)).length,pStock=pickPs.filter(p=>['已上架','审核中'].includes(p.audit)).length,pRe=pickPs.filter(p=>['被拒','草稿'].includes(p.audit)).length,pArc=pickPs.filter(p=>['已上架','被拒','草稿'].includes(p.audit)).length
- const bulk=canPick&&picked.length?`<div class="bulkDock"><small>已选 <b>${picked.length}</b> 项</small><span class="bulkSep"></span>${ozBulkBtn('批量提交审核（'+pRe+'）','ozPfBulkReaudit',pRe,'bulkBtn primary')}${ozBulkBtn('批量归档（'+pArc+'）','ozPfBulkArchive',pArc)}${ozBulkBtn('批量恢复上架（'+pBack+'）','ozOlBulkUnarchive',pBack)}${ozBulkBtn('批量改价（'+pPrice+'）','ozOlBulkPrice',pPrice)}${ozBulkBtn('批量改库存（'+pStock+'）','ozSBulk',pStock)}<button type="button" class="bulkBtn" data-act="ozOlBulkExport">批量导出</button><button type="button" class="bulkBtn ghost" data-act="ozPfClearPick">取消选择</button></div>`:''
+ const bulk=canPick&&picked.length?`<div class="bulkDock"><small>已选 <b>${picked.length}</b> 项</small><span class="bulkSep"></span>${ozBulkBtn('批量提交审核（'+pRe+'）','ozPfBulkReaudit',pRe,'bulkBtn primary')}${ozBulkBtn('批量归档（'+pArc+'）','ozPfBulkArchive',pArc)}${ozBulkBtn('批量恢复上架（'+pBack+'）','ozOlBulkUnarchive',pBack)}${ozBulkBtn('批量改价（'+pPrice+'）','ozOlBulkPrice',pPrice)}${ozBulkBtn('批量改成本（'+picked.length+'）','ozOlBulkCost',picked.length)}${ozBulkBtn('批量改库存（'+pStock+'）','ozSBulk',pStock)}<button type="button" class="bulkBtn" data-act="ozOlBulkExport">批量导出</button><button type="button" class="bulkBtn ghost" data-act="ozPfClearPick">取消选择</button></div>`:''
  const chips=[['','全部 '+all.length],['已上架','已上架 '+cnt('已上架')],['审核中','审核中 '+cnt('审核中')],['被拒','被拒 '+cnt('被拒')],['草稿','草稿 '+cnt('草稿')],['归档','归档 '+cnt('归档')]].map(([v,l])=>ozChip('ozAu',v,l,aud)).join('')
  const sel=ozSortSel('ozPfSort',sort,[['','默认排序'],['price','售价从高到低'],['stock','库存从高到低'],['idx','价格指数从高到低'],['audit','审核状态']])
  return ozOlBar(chips,sel,'搜索商品名 / offer_id / SKU')+
- (pg.rows.length?`<article class="card ozOlCard">${ozOlTable([...(canPick?['40px']:[]),'auto','118px','156px','86px','122px','238px'],[...(canPick?[ozOlPickAll(allPicked)]:[]),'商品','店铺 / 类型','售价 · 指数','库存 · 分仓','状态','操作'],rows)}${ozPager(pg)}
- <p class="hintTxt">审核被拒的常见原因：主图含水印或促销文案、必填属性缺失、属性字典值不存在、超尺寸超重。修改后走 /v3/product/import 更新并重新进入「审核中」；行内只直接给出当前状态最常用的 2 个操作（主操作 + 次操作），改库存 / 归档 / 查询审核结果 / 查看完整详情等收在「⋯」里。</p></article>`
+ (pg.rows.length?`<article class="card ozOlCard">${ozOlTable([...(canPick?['40px']:[]),'auto','120px','132px','112px','94px','98px','210px'],[...(canPick?[ozOlPickAll(allPicked)]:[]),'商品','店铺 / 类型','售价 · 指数','成本价 · 毛利','库存 · 分仓','状态','操作'],rows)}${ozPager(pg)}
+ <p class="hintTxt">审核被拒的常见原因：主图含水印或促销文案、必填属性缺失、属性字典值不存在、超尺寸超重。修改后走 /v3/product/import 更新并重新进入「审核中」；行内只直接给出当前状态最常用的 2 个操作（主操作 + 次操作），改库存 / 归档 / 查询审核结果 / 查看完整详情等收在「⋯」里。<br><b>成本价</b>是 Tengo 内部经营字段，不调用 Ozon API、不回写平台：草稿 / 货源带入（演示样本带入成本），可点「改成本」或勾选后「批量改成本」维护，立即用于毛利率与财务对账 · 利润分析；修改成本不会让商品重新进入审核。</p></article>`
  :empty('当前筛选下没有商品卡'+(aud?`（${aud}）`:'')))+bulk
 }
 // 商品卡行内「⋯」更多操作：按用途分组（商品维护 / 审核与状态 / 查看），每项带当前值或后果说明
@@ -881,6 +898,8 @@ function ozProductMoreModal(key){
  const it=(ic,title,desc,act,cls='',extra='')=>`<button type="button" class="ozMoreIt${cls?' '+cls:''}" data-act="${act}" data-key="${k}"${extra}><i>${icon(ic,15)}</i><span><b>${title}</b><small>${desc}</small></span></button>`
  const grp=(t,items)=>items.length?`<div class="ozMoreGrp"><h5>${t}</h5><div>${items.join('')}</div></div>`:''
  const ops=[],state=[]
+ {const c=ozCostOf(p),mg=c?ozCostMargin(p,c):null
+  ops.push(it('CircleDollarSign','改成本',c?('现成本 ¥'+c.toFixed(2)+'（'+esc(ozCostSrcTxt(p))+'）'+(mg?' · 毛利率 '+ozPct1(mg.pct):'')+' · Tengo 内部字段，不写 Ozon'):'待绑定成本 · 只写 Tengo 工作台，不写 Ozon','ozCostEdit'))}
  if(['已上架','审核中','被拒'].includes(p.audit)){
   const sug=ozSuggestPrice(p)
   ops.push(it('Wallet','改价','现价 '+ozMoney(p.price)+(sug?' · 建议价 '+ozMoney(sug):'')+' · /v1/product/import/prices','ozPrice'))
@@ -917,7 +936,7 @@ function ozProductModal(key){
   <div class="ozEdCard"><h4>商品卡概况</h4><div class="ozEdShop">${ozShopCell(p.shop)}<small>Client-Id ${esc(sh.clientId)} · ${esc(sh.scheme)}</small></div>
    <dl class="ozEdMeta"><dt>审核状态</dt><dd>${ozBadge(p.audit)}</dd><dt>offer_id</dt><dd>${esc(p.offerId)}</dd><dt>SKU</dt><dd>${p.sku?esc(p.sku):'未分配'}</dd><dt>条码</dt><dd>${esc(p.barcode||'—')}</dd><dt>类目</dt><dd>${esc(p.cat)}${catRec?`<br><small>type_id ${catRec.typeId}</small>`:''}</dd><dt>品牌</dt><dd>${esc(brand)}</dd><dt>评价</dt><dd>${p.rating?p.rating+'★ · '+ozNum(p.reviews)+' 条':'暂无评价'}</dd><dt>上架时间</dt><dd>${esc(p.createdAt||'—')}</dd><dt>最近更新</dt><dd>${esc(p.updatedAt||'—')}</dd></dl></div>
   <div class="ozEdCard"><h4>价格（₽）</h4>
-   <dl class="ozEdMeta"><dt>售价</dt><dd><b style="font-size:15px">${ozMoney(p.price)}</b>${disc?` <span class="ozTag ok">−${disc}%</span>`:''}</dd><dt>划线价</dt><dd>${ozPriceOr(p.oldPrice)}</dd><dt>促销限制</dt><dd>${ozPriceOr(p.minPrice)}<br><small>${age} 天前更新${age>30?' · 已超 30 天':''}</small></dd><dt>价格指数</dt><dd>${ozIdxTag(p.idx)}</dd><dt>建议价</dt><dd>${sug?`<b class="ozBlue">${ozMoney(sug)}</b>${ozSuggestFloored(p)?'<br><small>已按最低价兜底</small>':''}`:'<span class="muted">无需调价</span>'}</dd></dl></div>
+   <dl class="ozEdMeta"><dt>售价</dt><dd><b style="font-size:15px">${ozMoney(p.price)}</b>${disc?` <span class="ozTag ok">−${disc}%</span>`:''}</dd><dt>划线价</dt><dd>${ozPriceOr(p.oldPrice)}</dd><dt>促销限制</dt><dd>${ozPriceOr(p.minPrice)}<br><small>${age} 天前更新${age>30?' · 已超 30 天':''}</small></dd><dt>价格指数</dt><dd>${ozIdxTag(p.idx)}</dd><dt>建议价</dt><dd>${sug?`<b class="ozBlue">${ozMoney(sug)}</b>${ozSuggestFloored(p)?'<br><small>已按最低价兜底</small>':''}`:'<span class="muted">无需调价</span>'}</dd><dt>成本价 · 毛利</dt><dd>${(()=>{const c=ozCostOf(p),mg=c?ozCostMargin(p,c):null;return c?`<b>¥${c.toFixed(2)}</b>${mg?` · 毛利率 <span class="${mg.pct<0?'danger':''}">${ozPct1(mg.pct)}</span>`:''}<br><small>${esc(ozCostSrcTxt(p))}${p.costAt?' · '+esc(p.costAt):''}</small>`:'<span class="muted">待绑定</span>'})()}${roleOf()==='只读'?'':` <button type="button" class="ozCostBtn" data-act="ozCostEdit" data-key="${esc(key)}">${ozCostOf(p)?'改成本':'绑定成本'}</button>`}</dd></dl></div>
   <div class="ozEdCard"><h4>库存 <b class="${sum===0?'bad':ozIsLow(p)?'warn':'ok'}">${sum===0?'售罄':ozIsLow(p)?'低库存':'正常'}</b></h4>
    <dl class="ozEdMeta">${stocks.map(([k,v])=>`<dt>${esc(k)}${k==='FBO'?' 仓':''}</dt><dd>${ozNum(v)} 件${!ozStockWritable(k)?' <small>只读</small>':''}</dd>`).join('')||'<dt>合计</dt><dd>—</dd>'}<dt>合计</dt><dd><b>${ozNum(sum)}</b> 件</dd><dt>低库存警戒线</dt><dd>${ozStockWarn(p)} 件<small> 固定件数提醒，可在「编辑商品」修改；按日均销量的可售天数见「补货计划」</small></dd></dl></div>
   <div class="ozEdCard"><h4>价格调整记录 <b>${logs.length?'最近 '+logs.length+' 条':''}</b></h4>
@@ -947,6 +966,25 @@ function ozProductModal(key){
   acts+=p.audit==='归档'?` <button class="primary" data-act="ozUnarchive" data-key="${pk}">恢复上架</button>`:` <button class="primary" data-act="ozOnlineEdit" data-key="${pk}">编辑商品</button>`
  }
  modal('商品详情 · '+esc(p.name),`<div class="ozEd">${side}${main}</div><div class="actions"><small class="ozEdFootTip">${esc(p.offerId)} · ${esc(sh.name)} · 数据来自 /v3/product/info/list（演示种子）</small>${acts}</div>`,true,'ozEdDlg')
+}
+// 成本绑定弹窗（单卡）：Tengo 内部字段，不调用 Ozon API；售价折合毛利率实时预览
+function ozCostModal(key){
+ const p=ozP(key);if(!p)return
+ const c=ozCostOf(p),mg=c?ozCostMargin(p,c):null,src=ozCostSrcTxt(p)
+ const logs=(ozDb.costLog||[]).filter(l=>l.shop===p.shop&&l.offerId===p.offerId).slice(0,3)
+ const hist=logs.length?`<div class="ozCostHist"><h5>最近成本修改</h5><ul class="ozEdHist">${logs.map(l=>`<li><small>${esc(l.at)}</small> ${l.from?'¥'+(+l.from).toFixed(2)+' → ':''}¥${(+l.to).toFixed(2)} · ${esc((ozMember(l.by)||{}).name||'—')}</li>`).join('')}</ul></div>`:''
+ modal('成本绑定 · '+esc(p.name),`${ozProdHero(p)}
+  <div class="ozDlgMeta"><span>当前成本 <b>${c?'¥'+c.toFixed(2):'待绑定'}</b></span><span>来源 <b>${esc(src)}</b></span><span>售价折合 <b>¥${ozPriceCny(p.price).toFixed(2)}</b></span>${mg?`<span>毛利率 <b class="${mg.pct<0?'danger':''}">${ozPct1(mg.pct)}</b></span>`:''}</div>
+  <div class="ozFormGrid">
+   <label class="ozFld">采购成本（CNY / 单件）<em>必填 · 大于 0 · 可按采购 + 关税 + 头程核算</em><input id="ozCostVal" type="number" min="0.01" step="0.01" value="${c||''}" placeholder="如：68"><span class="ozFldErr"></span></label>
+   <label class="ozFld">单件毛利（CNY）<em>售价折合 − 平台费用 13.0% − 采购成本</em><input id="ozCostMargin" disabled value="${mg?('¥'+(mg.cny*(1-mg.rate)-c).toFixed(2)+' · 毛利率 '+ozPct1(mg.pct)):'—'}"></label>
+  </div>
+  <div class="ozDlgMeta" id="ozCostAfter"></div>
+  <div class="ozDlgNote">${icon('ShieldCheck',15)}<span>采购成本是 <b>Tengo 内部经营字段</b>，只存本机工作台，不调用 Ozon API、不回写平台。保存后立即用于在线商品「成本价 · 毛利」与「财务对账 · 利润分析」（利润分析按固定演示汇率 1 ₽ ≈ ¥0.075 把成本折算为卢布，销量 = 成交额 ÷ 售价）；毛利率为估算值，未扣物流、退货与广告。改成本不会让商品重新进入审核，也不写价格调整记录。</span></div>
+  ${hist}
+  <input type="hidden" id="ozOffer" value="${esc(ozPk(p))}">
+  <div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="ozCostSave">保存成本</button></div>`,true,'ozCostDlg')
+ ozCostLive()
 }
 // 编辑在线商品（商品卡）：资料走 /v3/product/import（改后重新进审核），价格走 /v1/product/import/prices，库存走 /v2/products/stocks
 function ozOnlineEditSnap(){

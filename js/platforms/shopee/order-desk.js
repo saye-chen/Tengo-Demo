@@ -81,11 +81,30 @@ const odValue=o=>o.amount*odQty(o)/odOriginal(o)
 // v2.order.cancel_order 仅可在安排出货（ship_order / READY_TO_SHIP）之前调用：待付款、待发货订单且全部包裹仍在「待安排出货」才允许取消。
 const odCanCancel=o=>['待发货','待付款'].includes(ordStatus(o))&&ordPackages(o).every(x=>shipping.indexOf(stage(x))===0)
 const odError=msg=>{$('#ordError').textContent=msg;$('#ordError').scrollIntoView({block:'nearest'});return false}
-const odPackQty=o=>ordPackages(odRoot(o)).length>1?1:odQty(o)
+const odPackQty=o=>db.unitSplits?.[ordSN(o)]?.[o.parent?1:0]??(ordPackages(odRoot(o)).length>1?1:odQty(o))
+// 单行普通商品的白名单样本。套餐、安装服务和已交运订单不走此分支。
+function odMaySplit(o){
+ return !o.parent&&o.shop.shopId===600001&&o.shop.code==='MY'&&!o.installation&&!o.bundle&&
+  ordStatus(o)==='待发货'&&odCanCancel(o)&&ordPackages(o).length===1&&odQty(o)>1&&!!odLine(o).itemId
+}
+function odSplit(o){
+ if(!odMaySplit(o)||roleOf()==='只读')return notify('当前订单不支持按件拆包')
+ const qty=odQty(o),li=odLine(o)
+ odForm('拆分包裹',[o],`<p>MY 按件拆分白名单样本 · 发货前一次分配整单。平台确认后两包分别交运。</p>
+ <label>${esc(li.sku)} · 共 ${qty} 件<select id="odSplitA">${Array.from({length:qty-1},(_,i)=>`<option value="${i+1}">A 包 ${i+1} 件 / B 包 ${qty-i-1} 件</option>`).join('')}</select></label>`,()=>{
+  const a=Number($('#odSplitA').value)
+  if(!odMaySplit(o)||qty!==odQty(o)||!Number.isInteger(a)||a<1||a>=qty)return odError('订单或分配数量已变化')
+  const payload={order_sn:o.number,package_list:[a,qty-a].map(model_quantity=>({item_list:[{item_id:li.itemId,model_id:li.modelId||0,model_quantity}]}))}
+  db.unitSplits??={}
+  db.unitSplits[o.number]=payload.package_list.map(x=>x.item_list[0].model_quantity)
+  ordPicked.clear();log(o.shop.i,o.number+' · 按件拆为两包 '+a+' / '+(qty-a))
+ },'确认拆成两包',false,'v2.order.split_order · 本机模拟成功回执')
+}
 const odSummary=(o,dispatch)=>dispatch?`<div class="odSummary"><div><b>本次 1 包 · ${esc(o.product)} × ${odPackQty(o)} 件</b><small>${esc(ordCode(o))} · ${esc(odLine(o).sku)} · 整单 ${ordPackages(odRoot(o)).length} 包 / ${odQty(o)} 件</small></div></div>`:`<div class="odSummary"><i>${icon(products.find(p=>p.name===o.product).icon,22)}</i><div><b>${esc(o.product)} × ${odQty(o)||odOriginal(o)}</b><small>${esc(o.shop.name)} · ${ordSN(o)}</small></div><strong>${money(odQty(o)?odValue(o):o.amount)}</strong></div>`
 function odForm(label,list,html,submit,method=label,destructive=false,api=''){
  const blocked=list.some(ordDisabled)
  commit=()=>{
+  if(roleOf()==='只读'||list.some(o=>!scoped().some(s=>s.i===o.shop.i)))return odError('角色或店铺范围已变化，请返回列表重新选择。')
   if(blocked||list.some(ordDisabled))return odError('店铺授权已失效，请先恢复授权。')
   const invalid=dialog.querySelector(':invalid')
   if(invalid){invalid.focus();return odError(invalid.dataset.error||'请填写必填项并检查格式。')}

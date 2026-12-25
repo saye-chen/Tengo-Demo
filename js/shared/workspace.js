@@ -275,6 +275,14 @@ function ovBizBig(){
 function ovBigPage(){
  return state.ovBigTab==='biz'?ovBizBig():ovPickBig()
 }
+// 平台独立计量，不将订单、包裹和货件加总。
+function workspaceDispatch(){
+ const links=platforms.filter(p=>p.live).map(p=>{
+  const row=pkWorkspace(p.key)?.dispatchSummary?.()
+  return row?`<button data-go="${esc(row.route)}">${esc(p.name)} · ${esc(row.label)} ${row.count} ${esc(row.unit)}</button>`:''
+ }).join('')
+ return '<article class="card"><h3>全部授权店铺 · 履约待办</h3><div class="filters">'+links+'</div><p class="muted">按平台查看各自队列，进入后可筛选。下方订单明细仅含 Shopee。</p></article>'
+}
 function overviewPage(){
  if(state.ovBig)return ovBigPage()
  const ov=marketOverview,P=ovPlatforms(),total=P.total
@@ -857,6 +865,7 @@ function temuAuthModal(c){
   <div class="actions"><button data-act="shopAuthBack">上一步</button><button class="primary" data-act="shopAuthApply">完成授权</button></div>`,true)
 }
 function shopAuthApply(){
+ if(roleOf()!=='管理员')return notify('仅管理员可变更授权')
  const c=shopAuthCtx;if(!c)return
  const at=todayStr()
  if(c.kind==='shopeeRow'){
@@ -970,7 +979,7 @@ const ROLE_MATRIX=[
  ['店铺授权模拟（模拟授权 / 断开）','✓','—','—'],
  ['财务对账核销 / 批量核销','✓','—','—'],
  ['成员与角色管理（本页演示）','✓','—','—'],
- ['重置演示数据（清空本机演示状态）','✓','—','—']
+ ['重置 Shopee 与公共工作台','✓','—','—']
 ]
 function workspacePage(){
  const cur=member(state.user)||members[0]
@@ -983,9 +992,9 @@ function workspacePage(){
    drafts().filter(d=>d.assignee===m.id).map(d=>d.id).join('、')||'—']))+
   panel(['能力','管理员','运营','只读'],ROLE_MATRIX.map(r=>[`<b>${r[0]}</b>`,r[1],r[2],r[3]]))+
   panel(['时间','操作人','动作'],logs.map(l=>[l.time,esc(member(l.by)?.name||l.by||'—'),esc(l.name)]))+
-  `<article class="card"><div class="between"><div><h3>演示数据</h3><small>全部业务数据保存在本机浏览器（localStorage · tengo.shopee.v17），不上传服务器</small></div>
-   <button class="primary" data-act="wsReset">重置演示数据</button></div>
-   <p class="hintTxt">演示过程中新建 / 发布 / 删除 / 核销后的状态都会留在本机；需要从初始示例数据重新开始（11 家店铺 · 57 条店铺商品 · 36 款选品货源 · 36 条广告计划）时，点右侧「重置演示数据」。重置会清空草稿、在线商品、广告计划、营销活动、财务核销、待办与操作日志，且不可撤销。</p></article>`
+  `<article class="card"><div class="between"><div><h3>演示数据</h3><small>各平台独立保存在本机。此处仅重置 Shopee 与公共工作台共享的存储。</small></div>
+   <button class="primary" data-act="wsReset">重置 Shopee 与公共工作台</button></div>
+   <p class="hintTxt">重置会清空 Shopee 业务数据和公共档案修改、素材、操作记录，恢复初始样本。Ozon 等其他五个平台的独立工作台数据及当前操作人不变。此操作不可撤销。</p></article>`
 }
 function modelsPage(){
  return title('模型接入','模型配置、使用范围和调用记录（本机演示，不发起真实模型调用）')+
@@ -1026,7 +1035,7 @@ function content(r){
   if(r.name==='素材')return assetsPage()
  }
  if(r.name==='平台店铺')return shopList()
- if(r.name==='订单管理')return transactions('我的订单')
+ if(r.name==='订单管理')return workspaceDispatch()+transactions('我的订单')
  if(r.name==='工作空间')return workspacePage()
  if(r.name==='模型接入')return modelsPage()
  return outline(r)

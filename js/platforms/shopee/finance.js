@@ -498,13 +498,14 @@ function finProfitPage(){
  const adjDone=batches.filter(p=>finReconCat(p)!=='pending').reduce((n,p)=>n+p.diffCNY,0)
  const real=a.profit+adjDone
  const header=title('利润分析',`近 ${days} 天 · ${shops.length} 家店铺 · CNY · 预估利润 = 成交额 − 退款 − 平台费用 − 物流费 − 采购成本 − 广告花费；调整后利润 = 预估利润 + 已核销账单差异`,finToolsHtml('profit:'+tab,'导出'+tab))+strip('店铺利润 市场利润 商品利润 费用结构',tab)
- const stats=`<div class="stats finStats finStats3">
-  ${finStat('成交额',money(a.sales),finCmp(a.sales,b.sales))}
-  ${finStat('订单结算金额',money(a.net),'<small>占成交额 '+pct(a.sales?a.net/a.sales:0)+'</small>'+finCmp(a.net,b.net))}
-  ${finStat('预估利润',money(a.profit),'<small>利润率 '+pct(a.margin)+'</small>'+finCmp(a.profit,b.profit))}
-  ${finStat('调整后利润',money(real),'<small>已核销调整 '+money(adjDone)+(pendingB.length?' · <em class="negative">待核销 '+pendingB.length+' 笔</em>':'')+'</small>')}
-  ${finStat('采购成本率',pct(a.sales?a.goods/a.sales:0),'<small>采购成本 '+money(a.goods)+'</small>')}
-  ${finStat('广告费率',pct(a.adRate),'<small>广告花费 '+money(a.ads)+' · 广告成交额 '+money(a.adSales)+'</small>')}
+ const statPct=c=>c.sales?c.goods/c.sales:0
+ const stats=`<div class="spBizKpis finProfitKpis">
+  ${spStat({ico:'ShoppingBag',color:'#6454ea',label:'成交额',value:money(a.sales),pill:spPill(a.sales,b.sales),sub:`退款扣减 ${money(a.refundCost)} · 退款率 ${pct(a.refundRate)}`})}
+  ${spStat({ico:'Wallet',color:'#3182d6',label:'订单结算金额',value:money(a.net),pill:spPill(a.net,b.net),sub:`占成交额 ${pct(a.sales?a.net/a.sales:0)}`})}
+  ${spStat({ico:'TrendingUp',color:'#0e9384',label:'预估利润',value:money(a.profit),pill:spPill(a.profit,b.profit),sub:`利润率 ${pct(a.margin)}`})}
+  ${spStat({ico:'Scale',color:'#7a5af8',label:'调整后利润',value:money(real),sub:`已核销调整 ${money(adjDone)}${pendingB.length?' · 待核销 '+pendingB.length+' 笔':''}`})}
+  ${spStat({ico:'Box',color:'#d9822b',label:'采购成本率',value:pct(statPct(a,b)),pill:spPill(statPct(a),statPct(b),{pp:1,badUp:1}),sub:`采购成本 ${money(a.goods)}`})}
+  ${spStat({ico:'Megaphone',color:'#d9534f',label:'广告费率',value:pct(a.adRate),pill:spPill(a.adRate,b.adRate,{pp:1,badUp:1}),sub:`广告花费 ${money(a.ads)} · 广告成交额 ${money(a.adSales)}`})}
  </div>`
  let body=''
  if(tab==='店铺利润'){

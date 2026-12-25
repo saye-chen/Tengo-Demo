@@ -1,6 +1,6 @@
 // TEMU 平台描述符：托管供货型菜单树 —— 选品报价、备货与库存是核心，没有广告投放 / 联盟营销 / 内容运营
 (window.TENGO_PLAT=window.TENGO_PLAT||{}).temu={
- key:'temu',
+ key:'temu',dispatchSummary:()=>pkFulSummary(tmFlow),
  nav:[
   ['ChartNoAxesCombined','经营概览','经营看板 商品表现 供货与履约概览','经营看板'],
   ['ReceiptText','选品与报价','选品提报 报价单 核价结果 活动报名','选品提报'],

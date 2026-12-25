@@ -112,7 +112,7 @@ function tmSupply(n,sc){
   const pg=pkPaged(TM,list)
   return title('备货单','全托管备货单：待确认 → 待发货 → 运输中 → 已入库')+
    `<div class="filters toolbar">${pkChips(TM,'st',[['','全部'],['待确认','待确认'],['待发货','待发货'],['运输中','运输中'],['已入库','已入库'],['已取消','已取消']],s.f.st)}${pkSearch(TM,'搜索备货单 / 商品')}<button class="primary" data-act="pfDo" data-p="${TM}" data-k="supplyNew">新建备货单</button></div>`+
-   pkCard('',pkTable(['备货单号','商品','店铺','数量','目的仓','状态','创建日期','操作'],pg.rows.map(x=>[esc(x.id),`<b>${esc(x.name)}</b><small class="pkSub">${esc(x.sku)}</small>`,tmShopCell(x.shop),pkNum(x.qty),esc(x.wh),pkBadge(x.status),esc(x.date),(['待确认','待发货','运输中'].includes(x.status)?tmBtn('supplyNext',{'待确认':'确认备货','待发货':'标记发货','运输中':'确认入库'}[x.status],x.id):'')+(x.status==='待确认'?tmBtn('supplyCancel','取消',x.id):'')||'—']),pg))
+   pkCard('',pkTable(['备货单号','商品','店铺','数量','目的仓','状态','创建日期','操作'],pg.rows.map(x=>[esc(x.id),`<b>${esc(x.name)}</b><small class="pkSub">${esc(x.sku)}</small>`,tmShopCell(x.shop),pkNum(x.qty),esc(x.wh),pkBadge(x.status),esc(x.date),(['待确认','待发货','运输中'].includes(x.status)?tmBtn('supplyNext',{'待确认':'确认备货','待发货':'标记发货','运输中':'模拟全量入库'}[x.status],x.id):'')+(x.status==='待确认'?tmBtn('supplyCancel','取消',x.id):'')||'—']),pg))
  }
  if(n==='库存'){
   let list=db.stocks.filter(x=>sc.has(x.shop))
@@ -137,21 +137,21 @@ function tmOrders(n,sc){
   if(q)list=list.filter(o=>(o.id+o.buyer+o.product).toLowerCase().includes(q))
   const pg=pkPaged(TM,list)
   return title('订单','TEMU 订单（半托管由商家自发货）')+
-   `<div class="filters toolbar">${pkChips(TM,'st',[['','全部'],['待发货','待发货'],['已发货','已发货'],['已完成','已完成'],['已退款','已退款']],s.f.st)}${pkSearch(TM,'搜索订单 / 商品')}</div>`+
-   pkCard('',pkTable(['订单号','店铺','买家','商品','数量','金额','状态','日期','操作'],pg.rows.map(o=>[esc(o.id),tmShopCell(o.shop),esc(o.buyer),esc(o.product),o.qty,tmMoney(o.amount),pkBadge(o.status),esc(o.date),pkDetail(TM,'order',o.id,'详情')+(o.status==='待发货'?tmBtn('ordShip','发货',o.id):'')]),pg))
+   `<div class="filters toolbar">${pkChips(TM,'st',[['','全部'],['待发货','待发货'],['待揽收','待揽收'],['已发货','已发货'],['部分退款','部分退款'],['已完成','已完成'],['已退款','已退款']],s.f.st)}${pkSearch(TM,'搜索订单 / 商品')}</div>`+
+   pkCard('',pkTable(['订单号','店铺','买家','商品','数量','金额','状态','日期','操作'],pg.rows.map(o=>[esc(o.id),tmShopCell(o.shop),esc(o.buyer),esc(o.product),o.qty,tmMoney(o.amount),pkBadge(o.status),esc(o.date),pkDetail(TM,'order',o.id,'详情')+pkFulOrderButton(tmFlow,o)]),pg))
  }
  if(n==='发货'){
   const list=base.filter(o=>o.status==='待发货'),pg=pkPaged(TM,list)
-  return title('发货','待发货订单 · 当前页批量发货')+
-   `<div class="filters toolbar"><span class="muted">待发货 ${list.length} 单</span><button class="primary" data-act="pfDo" data-p="${TM}" data-k="ordBulkShip">一键发货（当前页）</button></div>`+
-   pkCard('',pkTable(['订单号','店铺','买家','商品','数量','金额','日期','操作'],pg.rows.map(o=>[esc(o.id),tmShopCell(o.shop),esc(o.buyer),esc(o.product),o.qty,tmMoney(o.amount),esc(o.date),tmBtn('ordShip','填写运单并发货',o.id)]),pg))
+  return title('发货','待交接订单 · 仅处理卖家可操作的包裹，交接后到订单页模拟揽收')+
+   `<div class="filters toolbar"><span class="muted">待发货 ${list.length} 单</span><button class="primary" data-act="pfDo" data-p="${TM}" data-k="ordBulkShip">核对当前页发货</button></div>`+
+   pkCard('',pkTable(['订单号','店铺','买家','商品','数量','金额','日期','操作'],pg.rows.map(o=>[esc(o.id),tmShopCell(o.shop),esc(o.buyer),esc(o.product),o.qty,tmMoney(o.amount),esc(o.date),pkFulOrderButton(tmFlow,o)]),pg))
  }
  let list=db.returns.filter(r=>sc.has(r.shop))
  if(s.f.st)list=list.filter(r=>r.status===s.f.st)
  const pg=pkPaged(TM,list)
  return title('退货','TEMU 退货 / 售后')+
-  `<div class="filters toolbar">${pkChips(TM,'st',[['','全部'],['待处理','待处理'],['已同意','已同意'],['已拒绝','已拒绝']],s.f.st)}</div>`+
-  pkCard('',pkTable(['退货 ID','订单号','店铺','商品','原因','金额','状态','日期','操作'],pg.rows.map(r=>[esc(r.id),esc(r.orderId),tmShopCell(r.shop),esc(r.product),esc(r.reason),tmMoney(r.amount),pkBadge(r.status),esc(r.date),r.status==='待处理'?tmBtn('retAccept','同意',r.id)+tmBtn('retRefuse','拒绝',r.id):'—']),pg))
+  `<div class="filters toolbar">${pkChips(TM,'st',[['','全部'],['待处理','待处理'],['已同意','已同意'],['已收退件','已收退件'],['已退款','已退款'],['已拒绝','已拒绝']],s.f.st)}</div>`+
+  pkCard('',pkTable(['退货 ID','订单号','店铺','商品','原因','金额','状态','日期','操作'],pg.rows.map(r=>[esc(r.id),esc(r.orderId),tmShopCell(r.shop),esc(r.product),esc(r.reason),tmMoney(r.amount),pkBadge(r.status),esc(r.date),pkFulReturnButtons(tmFlow,r)]),pg))
 }
 
 // —— 财务对账 ——
@@ -190,37 +190,43 @@ function tmDetail(kind,key){
 }
 
 // —— 写操作 ——
+const tmFulfillment=o=>{
+ const own=tmShop(o.shop).mode==='半托管'
+ return {label:own?'半托管 · 海外仓交接':'全托管 · 平台履约，查看备货单',ship:own,carrier:'',decide:own}
+}
+const tmFlow={db:temuDb,key:TM_STORE,prefix:TM,shop:tmShop,shops:tmShops,visible:tmInScope,policy:tmFulfillment,button:tmBtn}
+
 PLAT_DO.temu={
  clearF(){const s=tmS();s.q='';s.f={};s.pg=1;render()},
  reportNew(){modal('新建选品提报',`<div class="pkRow">${tmSelF('tmRShop','店铺',tmScoped().filter(s=>s.mode==='全托管').map(x=>[x.i,x.name]),tmScoped().filter(s=>s.mode==='全托管')[0]?.i)}${tmInput('tmRName','商品名称','例如：便携折叠收纳箱 60L')}${tmInput('tmRCat','类目','家居收纳')}${tmInput('tmRCost','供货价 (¥)','35','35','number')}${tmInput('tmRSug','建议零售价 (¥)','79','79','number')}</div><div class="actions">${tmBtn('reportNewDo','创建提报','','primary')}</div>`,true)},
  reportNewDo(){const shop=+pkVal('tmRShop'),name=pkVal('tmRName'),cat=pkVal('tmRCat')||'家居日用',cost=+pkVal('tmRCost')||0,sug=+pkVal('tmRSug')||0;if(!name)return notify('请填写商品名称');if(!(cost>0))return notify('供货价必须大于 0');if(!(sug>0))return notify('建议零售价必须大于 0');temuDb.reports.unshift({id:'TMS-'+String(++temuDb.seq.report).padStart(3,'0'),shop,name,cat,cost,suggest:sug,status:'待提报',date:pkDay(0)});tmSave();dialog.close();notify('已创建选品提报');render()},
- reportSubmit(d){const x=pkById(temuDb.reports,d.key);if(!x)return;if(x.status!=='待提报')return notify('该提报当前状态：'+x.status);x.status='已提报';tmSave();notify('已提交提报 '+x.id+'，等待平台买手选品');render()},
- quoteNew(d){const r=pkById(temuDb.reports,d.key);if(!r)return;if(r.status!=='已提报')return notify('只有「已提报」的选品可以发起报价');temuDb.quotes.unshift({id:'TMQ-'+String(++temuDb.seq.quote).padStart(3,'0'),shop:r.shop,name:r.name,skuCount:1,quote:r.cost,target:0,status:'待核价',date:pkDay(0)});tmSave();notify('已为「'+r.name+'」创建报价单，等待提交核价');render()},
- quoteSubmit(d){const x=pkById(temuDb.quotes,d.key);if(!x)return;if(x.status!=='待核价')return notify('该报价单当前状态：'+x.status);x.status='核价中';tmSave();notify('报价单 '+x.id+' 已提交平台核价');render()},
- quoteEval(d){const x=pkById(temuDb.quotes,d.key);if(!x)return;if(x.status!=='核价中')return notify('该报价单不在核价中');const target=Math.round(x.quote*(0.9+pkRand(x.id.length+temuDb.quotes.length)*0.2)*10)/10;x.target=target;x.status=target>=x.quote?'已通过':target>=x.quote*0.9?'待调价':'已驳回';tmSave();notify('核价结果：'+x.id+' → '+x.status+'（平台目标价 '+tmMoney(target)+'）');render()},
- quoteAccept(d){const x=pkById(temuDb.quotes,d.key);if(!x)return;if(x.status!=='待调价')return notify('只有「待调价」的报价单可以接受目标价');x.quote=x.target;x.status='已通过';tmSave();notify('已接受目标价，报价单 '+x.id+' 通过核价（供货价 '+tmMoney(x.quote)+'）');render()},
- actJoin(d){const a=pkById(temuDb.activities,d.key);if(!a)return;modal('报名平台活动 · '+esc(a.name),`<p class="muted">${esc(a.from)} ~ ${esc(a.to)} · 让利要求 ≥ ${a.discount}% · ${esc(a.note)}</p><div class="actions">${tmBtn('actJoinDo','确认报名','','primary')}</div>`,true);tmS().editKey=a.id},
- actJoinDo(){const a=pkById(temuDb.activities,tmS().editKey);if(!a)return;a.status='已报名';tmSave();dialog.close();notify('已报名活动：'+a.name);render()},
- prodPrice(d){const p=pkById(temuDb.products,d.key);if(!p)return;modal('改价 · '+esc(p.name),`<div class="pkRow">${tmInput('tmPPrice','售价 (¥)','',p.price,'number')}</div><div class="actions">${tmBtn('prodPriceDo','提交改价','','primary')}</div>`,true);tmS().editKey=p.id},
- prodPriceDo(){const p=pkById(temuDb.products,tmS().editKey);if(!p)return;const v=+pkVal('tmPPrice');if(!(v>0))return notify('售价必须大于 0');p.price=v;tmSave();dialog.close();notify('已改价：'+p.name+' → '+tmMoney(v));render()},
- prodStock(d){const p=pkById(temuDb.products,d.key);if(!p)return;modal('改库存 · '+esc(p.name),`<div class="pkRow">${tmInput('tmPStock','可售库存','',p.stock,'number')}</div><div class="actions">${tmBtn('prodStockDo','提交库存','','primary')}</div>`,true);tmS().editKey=p.id},
- prodStockDo(){const p=pkById(temuDb.products,tmS().editKey);if(!p)return;const v=Math.round(+pkVal('tmPStock'));if(!(v>=0))return notify('库存必须为非负整数');p.stock=v;const st=temuDb.stocks.find(x=>x.sku===p.sku);if(st)st.available=v;tmSave();dialog.close();notify('已更新库存：'+p.name+' → '+v);render()},
- prodOn(d){const p=pkById(temuDb.products,d.key);if(!p)return;p.status='在售';tmSave();notify('已上架 '+p.name);render()},
- prodOff(d){const p=pkById(temuDb.products,d.key);if(!p)return;p.status='下架';tmSave();notify('已下架 '+p.name);render()},
- taskQuery(d){const t=pkById(temuDb.tasks,d.key);if(!t)return;if(t.status==='成功')return notify('任务 '+t.id+' 已是成功状态');t.status='成功';t.failReason='';t.errorCode='';const p=temuDb.products.find(x=>x.name===t.name&&x.shop===t.shop);if(p)p.status='在售';tmSave();notify('查询结果：'+t.id+' 上架成功');render()},
- taskRetry(d){const t=pkById(temuDb.tasks,d.key);if(!t)return;if(t.status!=='失败')return notify('只有「失败」的发布任务可以重新发布');t.status='处理中';t.failReason='';t.errorCode='';t.submittedAt=pkDay(0);tmSave();notify('已重新提交发布任务 '+t.id);render()},
- tplToggle(d){const t=pkById(temuDb.templates,d.key);if(!t)return;t.status=t.status==='启用'?'停用':'启用';tmSave();notify('模板 '+t.name+' → '+t.status);render()},
+ reportSubmit(d){const x=pkById(temuDb.reports,d.key);if(!x)return;if(x.shop!=null&&!tmInScope(x.shop))return notify('对象已不在授权范围');if(x.status!=='待提报')return notify('该提报当前状态：'+x.status);x.status='已提报';tmSave();notify('已提交提报 '+x.id+'，等待平台买手选品');render()},
+ quoteNew(d){const r=pkById(temuDb.reports,d.key);if(!r)return;if(r.shop!=null&&!tmInScope(r.shop))return notify('对象已不在授权范围');if(r.status!=='已提报')return notify('只有「已提报」的选品可以发起报价');temuDb.quotes.unshift({id:'TMQ-'+String(++temuDb.seq.quote).padStart(3,'0'),shop:r.shop,name:r.name,skuCount:1,quote:r.cost,target:0,status:'待核价',date:pkDay(0)});tmSave();notify('已为「'+r.name+'」创建报价单，等待提交核价');render()},
+ quoteSubmit(d){const x=pkById(temuDb.quotes,d.key);if(!x)return;if(x.shop!=null&&!tmInScope(x.shop))return notify('对象已不在授权范围');if(x.status!=='待核价')return notify('该报价单当前状态：'+x.status);x.status='核价中';tmSave();notify('报价单 '+x.id+' 已提交平台核价');render()},
+ quoteEval(d){const x=pkById(temuDb.quotes,d.key);if(!x)return;if(x.shop!=null&&!tmInScope(x.shop))return notify('对象已不在授权范围');if(x.status!=='核价中')return notify('该报价单不在核价中');const target=Math.round(x.quote*(0.9+pkRand(x.id.length+temuDb.quotes.length)*0.2)*10)/10;x.target=target;x.status=target>=x.quote?'已通过':target>=x.quote*0.9?'待调价':'已驳回';tmSave();notify('核价结果：'+x.id+' → '+x.status+'（平台目标价 '+tmMoney(target)+'）');render()},
+ quoteAccept(d){const x=pkById(temuDb.quotes,d.key);if(!x)return;if(x.shop!=null&&!tmInScope(x.shop))return notify('对象已不在授权范围');if(x.status!=='待调价')return notify('只有「待调价」的报价单可以接受目标价');x.quote=x.target;x.status='已通过';tmSave();notify('已接受目标价，报价单 '+x.id+' 通过核价（供货价 '+tmMoney(x.quote)+'）');render()},
+ actJoin(d){const a=pkById(temuDb.activities,d.key);if(!a)return;if(a.shop!=null&&!tmInScope(a.shop))return notify('对象已不在授权范围');modal('报名平台活动 · '+esc(a.name),`<p class="muted">${esc(a.from)} ~ ${esc(a.to)} · 让利要求 ≥ ${a.discount}% · ${esc(a.note)}</p><div class="actions">${tmBtn('actJoinDo','确认报名','','primary')}</div>`,true);tmS().editKey=a.id},
+ actJoinDo(){const a=pkById(temuDb.activities,tmS().editKey);if(!a)return;if(a.shop!=null&&!tmInScope(a.shop))return notify('对象已不在授权范围');a.status='已报名';tmSave();dialog.close();notify('已报名活动：'+a.name);render()},
+ prodPrice(d){const p=pkById(temuDb.products,d.key);if(!p)return;if(p.shop!=null&&!tmInScope(p.shop))return notify('对象已不在授权范围');modal('改价 · '+esc(p.name),`<div class="pkRow">${tmInput('tmPPrice','售价 (¥)','',p.price,'number')}</div><div class="actions">${tmBtn('prodPriceDo','提交改价','','primary')}</div>`,true);tmS().editKey=p.id},
+ prodPriceDo(){const p=pkById(temuDb.products,tmS().editKey);if(!p)return;if(p.shop!=null&&!tmInScope(p.shop))return notify('对象已不在授权范围');const v=+pkVal('tmPPrice');if(!(v>0))return notify('售价必须大于 0');p.price=v;tmSave();dialog.close();notify('已改价：'+p.name+' → '+tmMoney(v));render()},
+ prodStock(d){const p=pkById(temuDb.products,d.key);if(!p)return;if(p.shop!=null&&!tmInScope(p.shop))return notify('对象已不在授权范围');modal('改库存 · '+esc(p.name),`<div class="pkRow">${tmInput('tmPStock','可售库存','',p.stock,'number')}</div><div class="actions">${tmBtn('prodStockDo','提交库存','','primary')}</div>`,true);tmS().editKey=p.id},
+ prodStockDo(){const p=pkById(temuDb.products,tmS().editKey);if(!p)return;if(p.shop!=null&&!tmInScope(p.shop))return notify('对象已不在授权范围');const raw=pkVal('tmPStock'),v=Number(raw);if(!/^\d+$/.test(raw)||!Number.isSafeInteger(v))return notify('库存必须为非负整数');p.stock=v;const st=temuDb.stocks.find(x=>x.sku===p.sku);if(st)st.available=v;tmSave();dialog.close();notify('已更新库存：'+p.name+' → '+v);render()},
+ prodOn(d){const p=pkById(temuDb.products,d.key);if(!p)return;if(p.shop!=null&&!tmInScope(p.shop))return notify('对象已不在授权范围');p.status='在售';tmSave();notify('已上架 '+p.name);render()},
+ prodOff(d){const p=pkById(temuDb.products,d.key);if(!p)return;if(p.shop!=null&&!tmInScope(p.shop))return notify('对象已不在授权范围');p.status='下架';tmSave();notify('已下架 '+p.name);render()},
+ taskQuery(d){const t=pkById(temuDb.tasks,d.key);if(!t||!tmInScope(t.shop)||!['处理中','待核实'].includes(t.status))return notify('只有当前店铺的处理中或待核实任务可查询');t.status='成功';t.failReason='';t.errorCode='';const p=temuDb.products.find(x=>x.name===t.name&&x.shop===t.shop);if(p)p.status='在售';tmSave();notify('查询结果：'+t.id+' 上架成功');render()},
+ taskRetry(d){const t=pkById(temuDb.tasks,d.key);if(!t||!tmInScope(t.shop)||t.errorCode==='RESULT_UNKNOWN')return notify('请先核实店铺和原任务结果');if(t.status!=='失败')return notify('只有「失败」的发布任务可以重新发布');t.status='处理中';t.failReason='';t.errorCode='';t.submittedAt=pkDay(0);tmSave();notify('已重新提交发布任务 '+t.id);render()},
+ tplToggle(d){const t=pkById(temuDb.templates,d.key);if(!t)return;if(t.shop!=null&&!tmInScope(t.shop))return notify('对象已不在授权范围');t.status=t.status==='启用'?'停用':'启用';tmSave();notify('模板 '+t.name+' → '+t.status);render()},
  supplyNew(){const full=tmScoped().filter(s=>s.mode==='全托管');if(!full.length)return notify('当前范围没有全托管店铺，无法创建备货单');modal('新建备货单',`<div class="pkRow">${tmSelF('tmSPShop','店铺',full.map(x=>[x.i,x.name]),full[0].i)}${tmSelF('tmSPProd','商品',temuDb.products.filter(p=>tmInScope(p.shop)).map(p=>[p.id,p.name+'（'+p.sku+'）']))}${tmInput('tmSPQty','备货数量','200','200','number')}${tmSelF('tmSPWh','目的仓',temuDb.warehouses.filter(w=>w.kind==='平台仓').map(w=>[w.name,w.name]),'US 美西仓（平台仓）')}</div><div class="actions">${tmBtn('supplyNewDo','创建备货单','','primary')}</div>`,true)},
  supplyNewDo(){const shop=+pkVal('tmSPShop'),pid=pkVal('tmSPProd'),qty=Math.round(+pkVal('tmSPQty')||0),wh=pkVal('tmSPWh')||'US 美西仓（平台仓）';const p=pkById(temuDb.products,pid);if(!p)return notify('请选择商品');if(!(qty>0))return notify('备货数量必须大于 0');temuDb.supplies.unshift({id:'TMSP-'+(++temuDb.seq.supply),shop,name:p.name,sku:p.sku,qty,wh,status:'待确认',date:pkDay(0),tracking:'—'});tmSave();dialog.close();notify('已创建备货单，待确认后进入发货');render()},
- supplyNext(d){const x=pkById(temuDb.supplies,d.key);if(!x)return;const next={'待确认':'待发货','待发货':'运输中','运输中':'已入库'}[x.status];if(!next)return notify('备货单 '+x.id+' 当前状态：'+x.status);x.status=next;if(next==='待发货')x.tracking=x.tracking==='—'?'TM'+String(8300000+Math.floor(pkRand(x.id.length*3)*90000)):x.tracking;tmSave();notify('备货单 '+x.id+' → '+next+(next==='已入库'?'（入库后库存回补）':''));render()},
- supplyCancel(d){const x=pkById(temuDb.supplies,d.key);if(!x)return;if(x.status!=='待确认')return notify('只有「待确认」的备货单可以取消');x.status='已取消';tmSave();notify('已取消备货单 '+x.id);render()},
- whCutoff(d){const w=pkById(temuDb.warehouses,d.key);if(!w)return;modal('修改截单时间 · '+esc(w.name),`<div class="pkRow">${tmInput('tmWTime','截单时间 (HH:MM)','14:00',w.cutoff)}</div><div class="actions">${tmBtn('whCutoffDo','保存','','primary')}</div>`);tmS().editKey=w.id},
- whCutoffDo(){const w=pkById(temuDb.warehouses,tmS().editKey);if(!w)return;const t=pkVal('tmWTime');if(!/^\d{2}:\d{2}$/.test(t))return notify('请填写 HH:MM 格式的截单时间');w.cutoff=t;tmSave();dialog.close();notify('已更新截单时间：'+w.name+' → '+t);render()},
- ordShip(d){const o=pkById(temuDb.orders,d.key);if(!o)return;if(o.status!=='待发货')return notify('该订单不是待发货状态');o.status='已发货';o.tracking='TM'+String(930000+Math.floor(pkRand(o.id.length*7)*90000));tmSave();notify('订单 '+o.id+' 已发货 · 运单 '+o.tracking);render()},
- ordBulkShip(){const sc=tmScope(),pg=pkPaged(TM,temuDb.orders.filter(o=>sc.has(o.shop)&&o.status==='待发货')),hit=pg.rows.map(o=>o.id);if(!hit.length)return notify('当前页没有待发货订单');hit.forEach(id=>{const o=pkById(temuDb.orders,id);o.status='已发货';o.tracking='TM'+String(930000+Math.floor(pkRand(id.length)*90000))});tmSave();notify('已批量发货 '+hit.length+' 单');render()},
- retAccept(d){const r=pkById(temuDb.returns,d.key);if(!r)return;r.status='已同意';tmSave();const o=pkById(temuDb.orders,r.orderId);if(o&&o.status==='已发货')o.status='已退款';notify('已同意退货 '+r.id);render()},
- retRefuse(d){const r=pkById(temuDb.returns,d.key);if(!r)return;r.status='已拒绝';tmSave();notify('已拒绝退货 '+r.id);render()},
- reconDo(d){const x=pkById(temuDb.recon,d.key);if(!x)return;if(x.status!=='待核销')return notify('该对账记录已核销');x.status='已核销';tmSave();notify('已核销 '+x.id);render()}
+ supplyNext(d){const x=pkById(temuDb.supplies,d.key);if(!x||!tmInScope(x.shop))return;const next={'待确认':'待发货','待发货':'运输中','运输中':'已入库'}[x.status];if(!next)return notify('备货单 '+x.id+' 当前状态：'+x.status);const patch={status:next}
+  if(next==='运输中')patch.tracking='TM-DEMO-'+x.id
+  if(next==='已入库')patch.received=x.qty
+  if(pkFulCommit(tmFlow,[[x,patch]])){notify('备货单 '+x.id+' → '+next+(next==='已入库'?' · 模拟全量签收，可售库存等待仓库同步':''));render()}},
+ supplyCancel(d){const x=pkById(temuDb.supplies,d.key);if(!x)return;if(x.shop!=null&&!tmInScope(x.shop))return notify('对象已不在授权范围');if(x.status!=='待确认')return notify('只有「待确认」的备货单可以取消');x.status='已取消';tmSave();notify('已取消备货单 '+x.id);render()},
+ whCutoff(d){const w=pkById(temuDb.warehouses,d.key);if(!w)return;if(w.shop!=null&&!tmInScope(w.shop))return notify('对象已不在授权范围');modal('修改截单时间 · '+esc(w.name),`<div class="pkRow">${tmInput('tmWTime','截单时间 (HH:MM)','14:00',w.cutoff)}</div><div class="actions">${tmBtn('whCutoffDo','保存','','primary')}</div>`);tmS().editKey=w.id},
+ whCutoffDo(){const w=pkById(temuDb.warehouses,tmS().editKey);if(!w)return;if(w.shop!=null&&!tmInScope(w.shop))return notify('对象已不在授权范围');const t=pkVal('tmWTime');if(!/^\d{2}:\d{2}$/.test(t))return notify('请填写 HH:MM 格式的截单时间');w.cutoff=t;tmSave();dialog.close();notify('已更新截单时间：'+w.name+' → '+t);render()},
+ ...pkFulActions(tmFlow),
+ reconDo(d){if(roleOf()!=='管理员')return notify('仅管理员可核销');const x=pkById(temuDb.recon,d.key);if(!x)return;if(x.shop!=null&&!tmInScope(x.shop))return notify('对象已不在授权范围');if(x.status!=='待核销')return notify('该对账记录已核销');x.status='已核销';tmSave();notify('已核销 '+x.id);render()}
 }
 
 function tmPage(r){

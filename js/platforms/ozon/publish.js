@@ -134,8 +134,9 @@ function ozSkuModal(t){
  <div class="actions">${btn('关闭','draftCancel')}${busy&&write?btn('查询结果','ozTaskQuery',t.id,'primary'):retry?btn('仅重发勾选的失败项','ozSkuRetry',t.id,'primary'):''}</div></section>`,true,'ozSkuDialog')
 }
 function ozCreateCard(dr,row){
- const price=+row.price,kind=ozDraftWh(dr).kind
- ozDb.products.unshift(ozProductFull({offerId:row.offerId,sku:0,shop:dr.shop,name:dr.name,cat:dr.cat,brand:dr.brand,attrs:{...dr.attrs},desc:dr.desc||'',skus:row===dr?[]:[{...row}],weight:dr.weight,dim:{...dr.dim},price,oldPrice:Math.max(price,dr.oldPrice||0),minPrice:dr.minPrice||0,stocks:{[kind]:ozStockWritable(kind)?+row.stock:0},idx:0,audit:'审核中',images:dr.images.length,rating:0,reviews:0,share:0}))
+ const price=+row.price,kind=ozDraftWh(dr).kind,draftCost=+row.cost||+((dr.source||{}).cost)||0
+ // 草稿 / 货源带入的采购成本随建卡带入，在线商品「成本价 · 毛利」与财务对账可直接使用；无成本时由 ozProductFull 回退演示值
+ ozDb.products.unshift(ozProductFull({offerId:row.offerId,sku:0,shop:dr.shop,name:dr.name,cat:dr.cat,brand:dr.brand,attrs:{...dr.attrs},desc:dr.desc||'',skus:row===dr?[]:[{...row}],weight:dr.weight,dim:{...dr.dim},price,oldPrice:Math.max(price,dr.oldPrice||0),minPrice:dr.minPrice||0,stocks:{[kind]:ozStockWritable(kind)?+row.stock:0},idx:0,audit:'审核中',images:dr.images.length,rating:0,reviews:0,share:0,cost:draftCost,costSrc:draftCost>0?'draft':undefined}))
 }
 function ozPubSettle(t,queried=false){
  const now=nowStr().slice(5,16)

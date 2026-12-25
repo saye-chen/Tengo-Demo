@@ -174,7 +174,7 @@ function autoEval(rule,allScope){
    const base={shop:si.shopIdx,target:si.name,tid:String(si.itemId),reason:`在售库存 ${stock} ≤ 安全线 ${thr}`}
    if(acts.includes('adjust_stock')&&stock<thr){
     const to=thr*2
-    push({...base,act:`补货 ${stock} → ${to} 件`,actKey:'adjust_stock',api:'global_product.update_stock / product.update_stock',plan:{kind:'stock',shopIdx:si.shopIdx,itemId:si.itemId,to},detail:`按安全线 2 倍补货（共享仓 +${to-stock} 件）`})
+    push({...base,act:`补货 ${stock} → ${to} 件`,actKey:'adjust_stock',api:'global_product.update_stock / product.update_stock',plan:{kind:'stock',shopIdx:si.shopIdx,itemId:si.itemId,from:stock,to,modelId:si.models?.[0]?.modelId},detail:`按安全线 2 倍补货（共享仓 +${to-stock} 件）`})
    }
    if(single&&acts.includes('pause_ad')){
     push({...base,act:`暂停广告计划 ${single.id}`,actKey:'pause_ad',api:single.type==='shop_gmv_max'?'v2.ads.edit_gms_product_campaign':'v2.ads.edit_manual_product_ads',plan:{kind:'pause_ad',campaignId:single.id},detail:`${single.name} · 商品级计划（items 仅含本商品）`})
@@ -239,6 +239,7 @@ function autoEval(rule,allScope){
     const raw=ci.cost/(1-mg.rate-line)*fx
     const to=dec===0?Math.ceil(raw):Math.ceil(raw*100)/100
     const base={shop:si.shopIdx,target:`${si.name} · ${m.label||'默认'}`,tid:si.itemId+':'+m.modelId,reason:`毛利率 ${pct(mg.pct)} < 最低 ${thr}% · 成本 ¥${ci.cost.toFixed(2)}（${siCostSrcTxt[ci.src]||ci.src}）`}
+    if(s.sip==='附属店')return push({...base,act:'核对主店价格',plan:null,guard:'SIP 附属店不直接执行自动定价'})
     if(to<s.priceLimit[0]||to>s.priceLimit[1]){
      if(acts.includes('unlist_item'))push({...base,act:'下架商品',actKey:'unlist_item',api:'product.unlist_item',plan:{kind:'unlist',shopIdx:si.shopIdx,itemId:si.itemId},detail:`保底价 ${fmtCur(to,cur)} 超出 price_limit（${fmtPriceRange(s)}），按规则转下架，避免亏损出单`})
      else push({...base,act:'按保底价改价',actKey:'reprice',api:'product.update_price',plan:null,guard:`保底价 ${fmtCur(to,cur)} 超出站点 price_limit（${fmtPriceRange(s)}），需人工定价`})
@@ -296,6 +297,7 @@ function autoApply(st,rule){
  }
  if(p.kind==='reprice'){
   const si=db.shopItems.find(x=>x.shopIdx===p.shopIdx&&x.itemId===p.itemId),m=si&&(si.models||[]).find(x=>x.modelId===p.modelId),s=stores[p.shopIdx]
+  if(s?.sip==='附属店')return {result:'跳过',reason:'SIP 附属店请回主店核对定价'}
   if(!si||!m||!s)return {result:'跳过',reason:'商品或 SKU 不存在'}
   const cur=siteCurrency[s.code],prev=+m.price
   if(!(p.to>=s.priceLimit[0]&&p.to<=s.priceLimit[1]))return {result:'跳过',reason:'目标价超出 price_limit'}
@@ -307,7 +309,7 @@ function autoApply(st,rule){
  if(p.kind==='retry_publish'){
   const t=db.publishTasks.find(x=>x.taskId===p.taskId)
   if(!t)return {result:'跳过',reason:'发布任务不存在'}
-  if(t.status!=='失败')return {result:'跳过',reason:`任务当前为「${t.status}」，不是确认失败状态`}
+  if(!pkTaskAllowed(t,shTaskPolicy,'retry'))return {result:'跳过',reason:`任务当前为「${t.status}」，不是确认失败状态`}
   const prev={status:t.status,attempt:+t.attempt||1,failReason:t.failReason||'',errorCode:t.errorCode||'',itemId:t.itemId||null}
   t.status='待发布';t.failReason='';t.errorCode='';t.updatedAt=nowStr();t.itemId=null;t.operator=state.user;t.attempt=(+t.attempt||1)+1
   const d=getDraft(t.draftId),tgt=d&&(d.targets||[]).find(x=>x.taskId===t.taskId)
@@ -338,7 +340,9 @@ function autoApply(st,rule){
   const si=db.shopItems.find(x=>x.shopIdx===p.shopIdx&&x.itemId===p.itemId),m=si&&(si.models||[])[0]
   if(!si||!m)return {result:'跳过',reason:'商品或 SKU 不存在'}
   if(si.status!=='在售')return {result:'跳过',reason:`商品当前为「${si.status}」，不在售不补货`}
+  if(stores[si.shopIdx].sip==='附属店'||m.shopeeStock||si.models.length!==1||p.modelId!==m.modelId||!st.verified||roleOf()!=='管理员'||st.verified!==p.to)return {result:'跳过',reason:'需按 SKU 与卖家仓核实实物库存，请至在线商品调整'}
   const cur=(si.models||[]).reduce((n,x)=>n+(+x.stock||0),0)
+  if(cur!==p.from)return {result:'跳过',reason:'库存快照已变化，请重新试算'}
   if(cur>=p.to)return {result:'跳过',reason:`当前库存 ${cur} 已达目标（幂等跳过）`}
   const wh=Object.keys(m.locStocks||{})[0]
   if(!wh||Object.keys(m.locStocks).length!==1)return {result:'跳过',reason:'需人工指定卖家仓'}
@@ -386,7 +390,8 @@ function autoExec(rule,opts){
   else if(st.reportResult){
    o.result=st.reportResult;o.detail=st.detail||''
    if(!seed&&st.plan&&st.plan.kind==='notify')autoApply(o,rule)
-  }else if(seed==='confirm'||(!seed&&rule.mode==='confirm')){o.result='待确认';o.detail=st.detail||''}
+  }else if(st.plan?.kind==='stock'&&!seed&&rule.mode!=='notify'){o.result='待确认';o.detail='仅为建议，盘点后方可同步'}
+  else if(seed==='confirm'||(!seed&&rule.mode==='confirm')){o.result='待确认';o.detail=st.detail||''}
   else if(st.plan&&st.plan.kind==='notify'){o.result='成功';if(!seed)autoApply(o,rule);o.detail=st.detail||''}
   else if(seed){o.result='仅判定'}
   else{const ap=autoApply(o,rule);o.result=ap.result;if(ap.snap)o.snap=ap.snap;if(ap.detail)o.detail=ap.detail;if(ap.reason)o.detail=ap.reason}
@@ -396,7 +401,18 @@ function autoExec(rule,opts){
  return autoMakeRun(rule,steps,ev.scanned,{id,at:opts.at||nowStr(),by:opts.by||state.user,dry,seed,trigger:opts.trigger||autoRunTriggerTxt(rule)})
 }
 function autoRecalc(run){const r=autoMakeRun({id:run.ruleId},run.steps,run.scanned,{id:run.id,at:run.at,by:run.by,dry:run.dry,trigger:run.trigger});run.status=r.status;run.stats=r.stats}
+function shStockReview(run){
+ const stock=run.steps.filter(s=>s.result==='待确认'&&s.plan?.kind==='stock')
+ if(!stock.length)return autoApproveRun(run)
+ const rows=stock.map((s,i)=>{
+  const p=s.plan,si=getShopItem(p.shopIdx,p.itemId),m=si?.models?.[0],wh=Object.keys(m?.locStocks||{})
+  const ok=si?.models.length===1&&wh.length===1&&m.modelId===p.modelId&&p.from===m.stock&&!m.shopeeStock
+  return '<p>'+esc(stores[p.shopIdx]?.name)+' · '+esc(si?.name||s.target)+' · '+esc(m?.sku||'')+' · '+esc(wh.join('/'))+'</p>'+(ok?`<label>建议 ${p.to} 件 · 盘点可售数 <input type="number" min="0" id="shCount${i}" placeholder="留空跳过"></label>`:'多规格、平台库存或旧快照，请在在线商品逐仓核对，本次跳过')
+ })
+ modal('核实卖家仓库存','<p>仅在实盘数等于建议量时同步。其他待确认动作同时执行。</p>'+rows.join('')+btn('确认执行','autoStockConfirm',run.id,'primary'))
+}
 function autoApproveRun(run){
+ if(roleOf()!=='管理员')return notify('仅管理员可审批')
  const A=autoDb(),rule=A.rules.find(r=>r.id===run.ruleId)||{id:run.ruleId,name:run.ruleName}
  run.steps.forEach(st=>{
   if(st.result!=='待确认')return
@@ -804,6 +820,12 @@ function autoAction(d){
  if(act==='autoApprove'){
   if(roleOf()!=='管理员')return notify('当前角色（'+roleOf()+'）无权审批自动化动作，请切换到管理员')
   const run=A.runs.find(r=>r.id===key);if(!run)return
+  dialog.close();return shStockReview(run)
+ }
+ if(act==='autoStockConfirm'){
+  const run=A.runs.find(r=>r.id===key)
+  if(!run||roleOf()!=='管理员')return
+  run.steps.filter(s=>s.result==='待确认'&&s.plan?.kind==='stock').forEach((s,i)=>s.verified=Number($('#shCount'+i)?.value)||0)
   dialog.close();return autoApproveRun(run)
  }
  if(act==='autoReject'){

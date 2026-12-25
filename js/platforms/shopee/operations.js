@@ -1,6 +1,6 @@
 // 经营中心：全部专题从同一份店铺日汇总派生，金额以人民币计。
-const ops={topic:'销售',rank:'成交额',dimension:'店铺',severity:'全部',stage:'全部',person:'全部',psort:'成交额',adm:'广告成交额'}
-const topics=['销售','订单','商品','流量','利润','营销']
+const ops={topic:'销售',rank:'成交额',dimension:'店铺',severity:'全部',stage:'全部',person:'全部',pSort:'成交额',pFilter:'all',pPage:1,biQ:'',adm:'广告成交额',spMarket:'',spScopeShop:''}
+const topics=['销售','订单','利润']
 const pct=x=>(100*x).toFixed(1)+'%'
 const money=x=>(x<0?'−':'')+rates[state.currency][0]+number(Math.abs(x)*rates[state.currency][1])
 const signed=x=>(x>0?'+':'')+pct(x)
@@ -87,12 +87,6 @@ function report(shops){
  const now=aggregate(daily.slice(n)),prev=aggregate(daily.slice(0,n))
  return {now,prev,daily,shops}
 }
-function overviewInsight(shops){
- const {now:a,prev:b}=report(shops)
- const issues=diagnostics()
- return hint(`成交额 ${growth(a.sales,b.sales)}，支付单量 ${growth(a.paid,b.paid)}，客单价 ${growth(a.aov,b.aov)}，广告 ROAS ${a.roas.toFixed(2)}，退款率 ${pct(a.refundRate)}。当前有 <b>${issues.length}</b> 项指标触发诊断规则。`,
- link('经营中心/经营分析','拆解变化 →')+link('经营中心/经营诊断','查看诊断 →'))
-}
 const questions={
  '经营分析':'成交和利润为什么变化？按五个专题逐层拆解。',
  '店铺对比':'哪些店铺贡献增长，哪些店铺需要优先复盘？',
@@ -108,9 +102,6 @@ function operations(name){
 }
 function analysisView(){
  const {now:a,prev:b,daily}=report(scoped())
- if(ops.topic==='商品')return prodAnalysis(a,b)
- if(ops.topic==='流量')return trafficAnalysis(a,b)
- if(ops.topic==='营销')return marketingAnalysis(a,b)
  const data={
   销售:['成交额由多少订单和多高的客单价带来？','sales',money,[['成交额','sales',money],['支付订单','paid',number],['客单价','aov',money],['支付转化率','cvr',pct]]],
   订单:['下单后有多少完成支付，支付后有多少退款？','paid',number,[['下单量','placed',number],['支付订单','paid',number],['退款订单','refunds',number],['退款扣减','refundCost',money]]],
@@ -132,190 +123,6 @@ function analysisView(){
  const line=daily.map(d=>d[key])
  return `<div class="opsBar">${current.detail?choose('topic',topics):""}<small>${question}</small></div><div class="stats">${cards}</div>`+
  byTopic[ops.topic]()+section(fields[0][0]+'趋势',trend(line.slice(state.days),line.slice(0,state.days),fmt),'<small>紫色 本期　·　虚线 上期</small>')
-}
-const opStat=(label,val,prev,cur,prv)=>`<div class="card stat"><small>${label}</small><strong>${val}</strong><small>上期 ${prev}　${growth(cur,prv)}</small></div>`
-// —— 经营概览 · 商品分析：曝光 → 点击 → 访客 → 加购 → 支付，逐商品定位卡点并给优化落点 ——
-function prodAnalysis(a,b){
- const rows=prodRows(a,b)
- const imp=pSum(rows.map(r=>r.imp)),clicks=pSum(rows.map(r=>r.clicks)),pv=pSum(rows.map(r=>r.pv)),carts=pSum(rows.map(r=>r.carts)),paid=pSum(rows.map(r=>r.units))
- const pimp=pSum(rows.map(r=>r.pimp)),pclicks=pSum(rows.map(r=>r.pclicks)),ppv=pSum(rows.map(r=>r.ppv)),pcarts=pSum(rows.map(r=>r.pcarts)),ppaid=pSum(rows.map(r=>r.punits))
- const ctr=pctOr(clicks,imp),pctr=pctOr(pclicks,pimp),cvr=pctOr(paid,pv),pcvr=pctOr(ppaid,ppv)
- const stats=[
-  opStat('曝光量',fmtN(imp),fmtN(pimp),imp,pimp),
-  opStat('点击量',fmtN(clicks),fmtN(pclicks),clicks,pclicks),
-  opStat('点击率 CTR',pct(ctr),pct(pctr),ctr,pctr),
-  opStat('商品访客',fmtN(pv),fmtN(ppv),pv,ppv),
-  opStat('加购人数',fmtN(carts),fmtN(pcarts),carts,pcarts),
-  opStat('支付转化率',pct(cvr),pct(pcvr),cvr,pcvr),
-  opStat('成交额',money(a.sales),money(b.sales),a.sales,b.sales)
- ].join('')
- const sortOf={成交额:r=>r.sales,曝光:r=>r.imp,点击率:r=>r.ctr,转化率:r=>r.cvr}[ops.psort]||(r=>r.sales)
- const trs=rows.filter(r=>r.imp>0||r.sales>0).sort((x,y)=>sortOf(y)-sortOf(x)).map(r=>{
-  const iss=prodIssues(r)
-  return [`<div class="prodCell"><b>${esc(r.p.name)}</b><br><small>${esc(r.p.category)}</small></div>`,
-   fmtN(r.imp),fmtN(r.clicks),pct(r.ctr),fmtN(r.pv),fmtN(r.carts),fmtN(r.units),pct(r.cvr),
-   `${money(r.sales)}<br><small>占比 ${pct(r.share)}</small>`,
-   growth(r.sales,r.psales),
-   iss.length?iss.map(x=>status(x.tag,true)).join(' '):status('正常',false),
-   opButton('prodDrill',r.i,'分析 →')]
- })
- return `<div class="opsBar">${current.detail?choose('topic',topics):''}<small>哪些商品卡在漏斗的哪一环？曝光 → 点击 → 访客 → 加购 → 支付，定位到具体商品并给出优化落点。</small></div>`+
-  `<div class="stats">${stats}</div>`+
-  section('转化漏斗 · 当前范围合计',funnelHTML([['曝光',imp],['点击',clicks],['访客',pv],['加购',carts],['支付订单',paid]],'CTR = 点击 ÷ 曝光；访客→加购、加购→支付为演示模拟。官方 Open API 暂无流量数据源，曝光 / 点击为演示模拟数据。'),'<small>Σ商品 = 店铺合计</small>')+
-  section('商品贡献 · 漏斗与诊断',table(['商品','曝光','点击','CTR','访客','加购','支付订单','转化率','成交额','环比','诊断','操作'],trs),`<div>${choose('psort',['成交额','曝光','点击率','转化率'])}</div>`)
-}
-// —— 经营概览 · 流量分析：曝光 → 支付漏斗 + 渠道 CTR + 商品流量 TOP ——
-function trafficAnalysis(a,b){
- const imp=pSum(a.cimp||[]),clicks=pSum(a.cclicks||[]),pimp=pSum(b.cimp||[]),pclicks=pSum(b.cclicks||[])
- const ctr=pctOr(clicks,imp),pctr=pctOr(pclicks,pimp),cvr=pctOr(a.paid,a.visits),pcvr=pctOr(b.paid,b.visits)
- const stats=[
-  opStat('曝光量',fmtN(imp),fmtN(pimp),imp,pimp),
-  opStat('点击量',fmtN(clicks),fmtN(pclicks),clicks,pclicks),
-  opStat('点击率 CTR',pct(ctr),pct(pctr),ctr,pctr),
-  opStat('访客',fmtN(a.visits),fmtN(b.visits),a.visits,b.visits),
-  opStat('加购人数',fmtN(a.carts),fmtN(b.carts),a.carts,b.carts),
-  opStat('支付订单',fmtN(a.paid),fmtN(b.paid),a.paid,b.paid),
-  opStat('支付转化率',pct(cvr),pct(pcvr),cvr,pcvr)
- ].join('')
- const AUD_SITE={0:{nw:.62,f:.58,age:[.24,.36,.25,.15]},1:{nw:.70,f:.61,age:[.27,.37,.23,.13]},2:{nw:.57,f:.66,age:[.21,.35,.27,.17]},3:{nw:.60,f:.52,age:[.18,.33,.28,.21]},4:{nw:.66,f:.57,age:[.25,.36,.24,.15]},5:{nw:.74,f:.68,age:[.30,.38,.21,.11]}}
- const audienceRows=a=>{
-  const ss=scoped().map(s=>({s,x:report([s]).now})),tv=ss.reduce((n,o)=>n+o.x.visits,0)||1
-  const mix=fn=>ss.reduce((n,o)=>n+o.x.visits*fn(o.s),0)/tv
-  const nw=mix(s=>AUD_SITE[s.i]?.nw??.6),fm=mix(s=>AUD_SITE[s.i]?.f??.55)
-  const ages=[0,1,2,3].map(k=>mix(s=>AUD_SITE[s.i]?.age?.[k]??.25))
-  const seg=(name,share,aovK,advice)=>[name,pct(share),fmtN(a.paid*share),money(a.sales*share*aovK),advice]
-  const ageName=['18–24 岁','25–34 岁','35–44 岁','45 岁以上']
-  const siteRows=ss.map(o=>[o.s.code+' · '+o.s.market,pct(o.x.visits/tv),fmtN(o.x.paid),money(o.x.sales),o.s.name])
-  return {segRows:[seg('新客（首单）',nw,.86,'首单券 / 新客限定折扣，主投自然搜索与付费广告'),seg('老客（复购）',1-nw,1.24,'关注礼 / 会员券 / 加购优惠，主推内容推荐与直接访问'),
-    seg('女性',fm,1,'服饰 / 美妆 / 家居内容种草'),seg('男性',1-fm,1,'数码 / 配件 / 户外场景素材')],
-   ageRows:ages.map((sh,i)=>['年龄 · '+ageName[i],pct(sh),fmtN(a.paid*sh),money(a.sales*sh*(i<2?.92:1.08)),i<2?'短视频 / 直播 / 校园与通勤场景':'子女代买 / 大促囤货，侧重满减与套装']),siteRows}
- }
- const chRows=CH_NAMES.map((label,j)=>{
-  const ci=a.cimp?.[j]||0,cc=a.cclicks?.[j]||0,v=a.traffic?.[j]||0,o=a.orders?.[j]||0
-  return [label,fmtN(ci),fmtN(cc),pct(pctOr(cc,ci)),fmtN(v),pct(pctOr(v,a.visits)),growth(v,b.traffic?.[j]||0),fmtN(o),pct(pctOr(o,v))]
- })
- const top=prodRows(a,b).filter(r=>r.imp>0).sort((x,y)=>y.pv-x.pv).slice(0,6).map(r=>[`<b>${esc(r.p.name)}</b><br><small>${esc(r.p.category)}</small>`,fmtN(r.imp),fmtN(r.clicks),pct(r.ctr),fmtN(r.pv),pct(r.cvr),opButton('prodDrill',r.i,'分析 →')])
- return `<div class="opsBar">${current.detail?choose('topic',topics):''}<small>曝光 → 点击 → 访客 → 加购 → 支付：哪个渠道的点击率高、哪个渠道更容易成交、流量最终落到哪些商品？</small></div>`+
-  `<div class="stats">${stats}</div>`+
-  section('曝光→支付 转化漏斗',funnelHTML([['曝光',imp],['点击',clicks],['访客',a.visits],['加购',a.carts],['支付订单',a.paid]]),'<small>演示模拟 · 官方 Open API 暂无流量数据源</small>')+
-  section('流量来源 · 渠道 CTR 与转化',table(['渠道','曝光','点击','CTR','访客','访客占比','访客环比','支付订单','支付转化率'],chRows),'<small>单一来源归因 · 演示模拟</small>')+
-  section('商品流量 · TOP 6 访客',table(['商品','曝光','点击','CTR','访客','支付转化率','操作'],top),link('经营概览/商品分析','查看全部商品 →'))+
-  (()=>{const A=audienceRows(a);return section('人群画像 · 新老客 / 性别 / 年龄 / 地区',
-   '<div class="panels duo">'+table(['人群','访客占比','估算支付订单','估算成交额','运营建议'],A.segRows)+table(['年龄','访客占比','估算支付订单','估算成交额','运营建议'],A.ageRows)+'</div>'+
-   table(['地区（站点）','访客占比','支付订单','成交额','店铺'],A.siteRows),
-   '<small>演示模拟 · 官方 Open API 不提供买家画像数据 · 占比按各站点访客加权</small>')})()
-}
-// —— 经营概览 · 营销分析：广告（类型 / 计划 / 商品 / 店铺）+ 平台活动 + 店铺营销工具，多维度看投入与产出 ——
-const ADM_TABS=[['gmv','广告成交额'],['spend','广告花费'],['roas','ROAS'],['ctr','点击率 CTR'],['cpc','点击成本 CPC'],['orders','广告订单'],['impressions','广告曝光'],['clicks','广告点击']]
-const admCard=(label,val,prev,cur,prv)=>`<div class="card stat"><small>${label}</small><strong>${val}</strong><small>上期 ${prev}　${growth(cur,prv)}</small></div>`
-function marketingAnalysis(a,b){
- const days=state.days,sc=scoped()
- const cs=typeof adCampaigns==='function'?adCampaigns():[]
- if(!cs.length)return `<div class="opsBar">${current.detail?choose('topic',topics):''}<small>当前范围没有广告投放数据。</small></div>`+hint('当前范围没有广告计划，或广告模块未加载。')
- const cur=adAgg(cs,days),prev=adPrevAgg(cs,days),M=AD_METRICS
- const live=cs.filter(c=>c.status==='投放中'||c.status==='学习期')
- // 1) 广告 KPI（广告投放模块 · 近 N 天计划样本）
- const stats=[
-  admCard('广告花费',money(cur.spend),money(prev.spend),cur.spend,prev.spend),
-  admCard('广告成交额',money(cur.gmv),money(prev.gmv),cur.gmv,prev.gmv),
-  admCard('ROAS',cur.roas.toFixed(2),prev.roas.toFixed(2),cur.roas,prev.roas),
-  admCard('ACOS',pct(cur.acos),pct(prev.acos),cur.acos,prev.acos),
-  admCard('广告曝光',fmtN(cur.impressions),fmtN(prev.impressions),cur.impressions,prev.impressions),
-  admCard('广告点击',fmtN(cur.clicks),fmtN(prev.clicks),cur.clicks,prev.clicks),
-  admCard('点击率 CTR',pct(cur.ctr),pct(prev.ctr),cur.ctr,prev.ctr),
-  admCard('点击成本 CPC',cur.clicks?adMoney2(cur.cpc):'—',prev.clicks?adMoney2(prev.cpc):'—',cur.cpc,prev.cpc)
- ].join('')
- // 2) 类型维度
- const byType={}
- cs.forEach(c=>{(byType[c.type]=byType[c.type]||[]).push(c)})
- const typeRows=Object.keys(byType).map(t=>({t,list:byType[t],x:adAgg(byType[t],days)})).sort((p,q)=>q.x.spend-p.x.spend)
- const totSpend=cur.spend||1
- const isLive=st=>st==='投放中'||st==='学习期'
- const typeTrs=typeRows.map(({t,list,x})=>[
-  `<b>${esc(adType(t).short)}</b><small>${esc(adType(t).group)} · ${t}</small>`,
-  `${list.length}<small>在投 ${list.filter(c=>isLive(c.status)).length}</small>`,
-  fmtN(x.impressions),fmtN(x.clicks),x.impressions?pct(x.ctr):'—',x.clicks?adMoney2(x.cpc):'—',
-  money(x.spend),money(x.gmv),x.orders,x.spend?x.roas.toFixed(2):'—',x.gmv?pct(x.acos):'—',pct(x.spend/totSpend)
- ])
- typeTrs.push([`<b>合计</b>`,`${cs.length}<small>在投 ${live.length}</small>`,fmtN(cur.impressions),fmtN(cur.clicks),cur.impressions?pct(cur.ctr):'—',cur.clicks?adMoney2(cur.cpc):'—',money(cur.spend),money(cur.gmv),cur.orders,cur.spend?cur.roas.toFixed(2):'—',cur.gmv?pct(cur.acos):'—','100.0%'])
- // 3) 计划维度 TOP 8（按花费）
- const plans=cs.map(c=>({c,x:adAgg([c],days)})).filter(r=>r.x.spend>0||r.x.gmv>0).sort((p,q)=>q.x.spend-p.x.spend)
- const planTrs=plans.slice(0,8).map(({c,x})=>[
-  `<b>${esc(c.name)}</b><small>${c.id} · 日预算 ${c.dailyBudget>0?money(c.dailyBudget):'不限'}</small>`,
-  esc(adType(c.type).short),storeLabel(stores[c.shop]),adState(c.status),
-  fmtN(x.impressions),fmtN(x.clicks),x.impressions?pct(x.ctr):'—',money(x.spend),money(x.gmv),x.spend?x.roas.toFixed(2):'—',x.gmv?pct(x.acos):'—',
-  `<div class="between">${opButton('adPlan',c.id,'详情')}${opButton('adOpt',c.id,'优化 →')}</div>`
- ])
- // 4) 商品维度 TOP 8（按广告成交额；仅商品级计划有 items）
- const byItem={}
- cs.forEach(c=>(c.items||[]).forEach(id=>{(byItem[id]=byItem[id]||[]).push(c)}))
- const itemTrs=Object.keys(byItem).map(id=>({id:+id,x:adAgg(byItem[id],days),n:byItem[id].length})).filter(r=>r.x.spend>0||r.x.gmv>0).sort((p,q)=>q.x.gmv-p.x.gmv).slice(0,8).map(r=>{
-  const si=db.shopItems.find(s=>s.itemId===r.id),pi=si&&si.sourceProduct!=null?si.sourceProduct:-1
-  return [`<b>${esc(si?si.name:adItemName(r.id))}</b><small>item_id ${r.id}</small>`,r.n,fmtN(r.x.impressions),pct(r.x.ctr),money(r.x.spend),money(r.x.gmv),r.x.spend?r.x.roas.toFixed(2):'—',r.x.gmv?pct(r.x.acos):'—',pi>=0?opButton('prodDrill',pi,'商品分析 →'):'—']
- })
- // 5) 店铺维度
- const shopTrs=sc.map(s=>({s,list:cs.filter(c=>c.shop===s.i)})).filter(r=>r.list.length).map(r=>{const x=adAgg(r.list,days);return {s:r.s,list:r.list,x}}).sort((p,q)=>q.x.spend-p.x.spend).map(({s,list,x})=>[
-  storeLabel(s)+`<small>${s.code}</small>`,list.filter(c=>isLive(c.status)).length+'<small>共 '+list.length+'</small>',
-  fmtN(x.impressions),fmtN(x.clicks),x.impressions?pct(x.ctr):'—',
-  money(x.spend),money(x.gmv),x.orders,x.spend?x.roas.toFixed(2):'—',x.gmv?pct(x.acos):'—',x.clicks?adMoney2(x.cpc):'—'
- ])
- // 6) 平台活动（报名与活动效果）
- const regs=typeof mktRegs==='function'?mktRegs().filter(x=>sc.some(s=>s.i===x.shopIdx)):[]
- const regCnt={}
- regs.forEach(r=>{regCnt[r.status]=(regCnt[r.status]||0)+1})
- const effRegs=regs.filter(r=>r.effect)
- const effTot=effRegs.reduce((o,r)=>{const e=r.effect;o.exp+=e.exposure;o.clk+=e.clicks;o.ord+=e.orders;o.cny+=localToCny(e.gmv,stores[r.shopIdx].code);return o},{exp:0,clk:0,ord:0,cny:0})
- const regTrs=regs.map(r=>{
-  const c=typeof mktCamp==='function'?(mktCamp(r.campaignId)||{}):{},si=db.shopItems.find(s=>s.itemId===r.itemId&&s.shopIdx===r.shopIdx),e=r.effect,s=stores[r.shopIdx]
-  return [`<b>${esc(c.name||r.campaignId)}</b><small>${r.id} · ${esc(c.kind||'—')} · ${c.site||''}</small>`,storeLabel(s),esc(si?si.name:adItemName(r.itemId)),mktP(r.price,r.shopIdx)+`<small>库存 ${r.stock}</small>`,mktTag(r.status),
-   e?fmtN(e.exposure):'—',e?fmtN(e.clicks):'—',e?`${e.orders}<small>${e.clicks?pct(e.orders/e.clicks):'—'} 转化</small>`:'—',e?money(localToCny(e.gmv,s.code)):'—']
- })
- // 7) 店铺营销工具维度（折扣 / 秒杀 / 套装 / 加购 / 优惠券 / 关注礼）
- const byTool={}
- if(typeof mktAllPromos==='function'&&typeof mktPromoStat==='function')mktAllPromos().forEach(({tool,label,r})=>{
-  if(!sc.some(s=>s.i===r.shopIdx))return
-  const e=mktPromoStat(tool,r);if(!e)return
-  const t=byTool[label]=byTool[label]||{n:0,exp:0,clk:0,ord:0,cny:0}
-  t.n++;t.exp+=e.exposure;t.clk+=e.clicks;t.ord+=e.orders;t.cny+=localToCny(e.gmv,stores[r.shopIdx].code)
- })
- const toolArr=Object.entries(byTool).sort((p,q)=>q[1].cny-p[1].cny)
- const toolTot=toolArr.reduce((o,[,t])=>{o.n+=t.n;o.exp+=t.exp;o.clk+=t.clk;o.ord+=t.ord;o.cny+=t.cny;return o},{n:0,exp:0,clk:0,ord:0,cny:0})
- const toolTrs=toolArr.map(([label,t])=>[`<b>${label}</b>`,t.n,fmtN(t.exp),fmtN(t.clk),t.exp?pct(t.clk/t.exp):'—',fmtN(t.ord),t.clk?pct(t.ord/t.clk):'—',money(t.cny),toolTot.cny?pct(t.cny/toolTot.cny):'—'])
- toolTrs.push([`<b>合计</b>`,toolTot.n,fmtN(toolTot.exp),fmtN(toolTot.clk),toolTot.exp?pct(toolTot.clk/toolTot.exp):'—',fmtN(toolTot.ord),toolTot.clk?pct(toolTot.ord/toolTot.clk):'—',money(toolTot.cny),'100.0%'])
- // 8) 营销洞察（自动生成结论）
- const bestType=typeRows.filter(r=>r.x.spend>0).slice().sort((p,q)=>q.x.roas-p.x.roas)[0]
- const worstPlan=plans.filter(p=>p.x.spend>0).slice().sort((p,q)=>p.x.roas-q.x.roas)[0]
- const bestPlan=plans.filter(p=>p.x.spend>0).slice().sort((p,q)=>q.x.roas-p.x.roas)[0]
- const pendingRegs=regs.filter(r=>['需改价','待确认','待审核','已报价'].includes(r.status))
- const topTool=toolArr[0]
- const learn=cs.filter(c=>c.status==='学习期').length,paused=cs.filter(c=>c.status==='已暂停').length
- const insights=[
-  `近 ${days} 天广告花费 ${money(cur.spend)}，带来广告成交 ${money(cur.gmv)}，ROAS ${cur.roas.toFixed(2)}、ACOS ${pct(cur.acos)}；${live.length} 个计划在投（学习期 ${learn} 个、已暂停 ${paused} 个）。`,
-  bestType?`按类型看，「${adType(bestType.t).short}」ROAS 最高（${bestType.x.spend?bestType.x.roas.toFixed(2):'—'}）；${bestPlan?`计划里「${esc(bestPlan.c.name)}」（${bestPlan.c.id}）ROAS 最高（${bestPlan.x.roas.toFixed(2)}）`:''}${worstPlan&&worstPlan.x.roas<2.5&&worstPlan.c.id!==bestPlan.c.id?`，「${esc(worstPlan.c.name)}」（${worstPlan.c.id}）最低（${worstPlan.x.roas.toFixed(2)}），建议点「优化 →」调整预算 / 目标 ROAS`:'，整体计划效率均衡'}。`:'',
-  regs.length?`平台活动报名 ${regs.length} 条（${Object.entries(regCnt).map(([k,v])=>k+' '+v).join('、')}）${pendingRegs.length?`，其中 ${pendingRegs.length} 条待处理（${Object.entries(pendingRegs.reduce((o,r)=>{o[r.status]=(o[r.status]||0)+1;return o},{})).map(([k,v])=>k+' '+v).join('、')}）`:''}；有活动效果的 ${effRegs.length} 条，带来曝光 ${fmtN(effTot.exp)}、成交 ${money(effTot.cny)}。`:'当前范围暂无平台活动报名。',
-  topTool?`店铺营销工具里「${topTool[0]}」成交额最高（${money(topTool[1].cny)}，${topTool[1].n} 个活动）${toolTot.exp?`，全部工具合计带来曝光 ${fmtN(toolTot.exp)}、成交 ${money(toolTot.cny)}`:''}。`:''
- ].filter(Boolean).join('<br>')
- // 9) 趋势
- const admKey=(ADM_TABS.find(x=>x[1]===ops.adm)||ADM_TABS[0])[0],admFmt=(M[admKey]||M.gmv).fmt
- const series=adMetricSeries(cs,days,admKey)
- return `<div class="opsBar">${current.detail?choose('topic',topics):''}<small>钱花在哪些广告类型、计划、商品、店铺和活动上？谁的 ROAS 高该加码、谁在烧钱该优化？</small></div>`+
-  hint('<b>营销洞察</b><br>'+insights)+
-  `<div class="stats">${stats}</div>`+
-  section('广告转化漏斗 · 曝光 → 点击 → 广告订单',funnelHTML([['曝光',cur.impressions],['点击',cur.clicks],['广告订单',cur.orders]],`CTR ${pct(cur.ctr)}　·　点击成本 CPC ${cur.clicks?adMoney2(cur.cpc):'—'}　·　点击→订单转化率 ${cur.clicks?pct(cur.cvr):'—'}`),'<small>广告投放模块 · 近 '+days+' 天</small>')+
-  section('广告指标趋势',(typeof adChart==='function'?adChart({w:1080,height:300,aria:`${(M[admKey]||M.gmv).label}趋势 · 近 ${days} 天`,gid:'mk',yFmt:admFmt,labels:adDayLabels(days),series:[
-   {name:(M[admKey]||M.gmv).label+'（本期）',values:series.now,type:'line',color:'#6454ea',area:true,fmt:admFmt},
-   {name:(M[admKey]||M.gmv).label+'（上期）',values:series.prev,type:'line',color:'#b4bcd1',dash:true,fmt:admFmt}
-  ]}):trend(series.now,series.prev,admFmt)),`<div class="between"><small>近 ${days} 天 · 实线 本期 · 虚线 上期${days*2>AD_DAYS?'（演示推算）':''} · 悬停看每日明细</small><div>${choose('adm',ADM_TABS.map(x=>x[1]))}</div></div>`) +
-  section('广告类型表现',table(['类型','计划数','曝光','点击','CTR','CPC','花费','广告成交额','订单','ROAS','ACOS','花费占比'],typeTrs),link('广告投放','广告投放 →'))+
-  section('广告计划 TOP 8 · 按花费',table(['计划','类型','店铺','状态','曝光','点击','CTR','花费','成交额','ROAS','ACOS','操作'],planTrs),`<small>近 ${days} 天 · 点「详情 / 优化 →」打开广告投放模块的计划弹窗</small>`)+
-  section('推广商品 TOP 8 · 按广告成交额',table(['商品','计划数','曝光','点击率','花费','广告成交额','ROAS','ACOS','操作'],itemTrs),'<small>仅统计带商品明细的计划；点「商品分析 →」看该商品经营漏斗</small>')+
-  section('店铺广告投放对比',table(['店铺','在投计划','曝光','点击','CTR','花费','广告成交额','订单','ROAS','ACOS','CPC'],shopTrs),'<small>按店铺拆分 · 近 '+days+' 天</small>')+
-  section('平台活动 · 报名与活动效果',table(['活动','店铺','商品','活动价 · 库存','报名状态','活动曝光','活动点击','活动订单 · 转化','活动成交额'],regTrs),
-   `<div class="between"><small>共 ${regs.length} 条报名 · 有活动效果 ${effRegs.length} 条：曝光 ${fmtN(effTot.exp)} · 成交 ${money(effTot.cny)}</small>${link('活动营销/平台活动','平台活动 →')}</div>`)+
-  section('店铺营销工具效果 · 按工具',table(['工具','活动数','曝光','点击','CTR','订单','点击转化率','成交额（CNY）','成交占比'],toolTrs),
-   `<div class="between"><small>折扣 / 秒杀 / 套装 / 加购 / 优惠券 / 关注礼 活动效果（演示数据，与「店铺营销 → 活动效果」同口径）</small>${link('活动营销/营销总览','营销总览 →')}</div>`)+
-  hint(`其他营销渠道有各自的效果分析，独立演示样本、未并入本表：${link('联盟营销','联盟营销 →')}　${link('内容运营/内容分析','内容分析 →')}　${link('内容运营/直播管理','直播管理 →')}　${link('内容运营/短视频管理','短视频管理 →')}`)+
-  `<p class="hintTxt">口径：广告数据为「广告投放」模块近 ${days} 天计划样本（与经营看板按成交额模拟的广告费 / 广告成交额为独立样本，不相加）；活动效果、店铺营销工具效果为活动营销模块演示数据（成交额按站点汇率折 CNY）。ROAS = 广告成交额 ÷ 广告花费；ACOS = 广告花费 ÷ 广告成交额；CPC = 广告花费 ÷ 点击。</p>`
 }
 function openProdModal(pi){
  const p=products[pi];if(!p)return
@@ -423,6 +230,8 @@ function taskView(){
  '<small>仅在本机保存，未向成员发送消息。完成任务不会自动解除指标告警。</small>',link('经营中心/经营诊断','查看诊断 →'))
 }
 function handleOps({op,value}){
+ if(op==='spMarket'){state.owner='';state.market=state.market===value?'':value;state.shop='';return render()}
+ if(op==='spScopeShop'){state.shop=state.shop===value?'':value;return render()}
  if(Object.hasOwn(ops,op)){ops[op]=value;return render()}
  if(op==='info')return modal('统计口径',`<p>固定演示基准日 2026-12-16，本期为截至基准日的近 7/14/30 天，上期为紧邻本期、长度相同的日期区间。人民币基准，按固定演示汇率折算，变化率按上期计算。</p><p>成交额为退款前支付金额。客单价 = 成交额 / 支付单量。转化率按一人一单模拟，退款率 = 退款订单 / 支付订单，取消率 = 1 − 支付订单 / 下单量。访客按日、按店累加，跨天不去重。</p><p>费用正向计算：采购成本按商品加价率加权，物流费按站点单均成本，平台费用 = 平台佣金（MY 12% / PH 10.5% / TH 11% / SG 13% / VN 9%）+ 交易手续费 2% + 服务费 2.5%，均按成交额扣除退款后的净额计算。预估利润 = 成交额 − 退款 − 采购 − 物流 − 平台费用 − 广告。利润为模拟经营贡献，非实际结算。</p><p>广告成交额按 30% 渠道归因模拟；流量与商品分摊为演示模拟数据，官方 Open API 暂无流量数据源。订单中心与经营看板同源，取近 3 天支付订单样本。断开授权后仍显示历史样本。</p><p><b>商品漏斗</b>：曝光 → 点击 → 访客 → 加购 → 支付订单逐级递减；CTR = 点击 ÷ 曝光，支付转化率 = 支付订单 ÷ 商品访客，加购率 = 加购人数 ÷ 访客。商品只分摊该店铺在线在架的商品（Σ商品 = Σ渠道 = 店铺合计）。商品级诊断（演示阈值）：CTR &lt; 1.5% → 点击率低；支付转化率 &lt; 2.5% → 转化偏低；曝光占比 &lt; 5% → 曝光不足。</p><p><b>营销分析</b>：广告花费 / 广告成交额 / 曝光 / 点击 / 订单来自「广告投放」模块近 7 / 14 / 30 天计划样本（30 天窗口的上期为演示推算），与看板按成交额模拟的广告费为独立样本、不相加；ROAS = 广告成交额 ÷ 广告花费，ACOS = 广告花费 ÷ 广告成交额，CPC = 广告花费 ÷ 点击，点击→订单转化率 = 广告订单 ÷ 点击。平台活动与店铺营销工具效果来自「活动营销」模块演示数据，成交额按站点汇率折 CNY；联盟营销、内容运营为独立模块，未并入。</p>`)
  if(op==='rules')return modal('演示诊断规则',rules.map(r=>'<p>店铺级 · '+r[1]+' · '+r[5]+' · '+r[7]+'优先级</p>').join('')+PROD_RULES.map(r=>'<p>商品级 · '+r.tag+' · 预警线 '+r.limit+' · 落点：'+(r.to==='online'?'在线商品':'平台活动 / 广告投放')+'</p>').join(''))
@@ -452,8 +261,11 @@ function handleOps({op,value}){
  if(['shopDrill','marketDrill','inspect'].includes(op)){
    const s=stores[task?task.shop:+value]
    state.market=s.market;state.shop=op==='marketDrill'?'':s.name
-   ops.topic=task?.topic||'销售'
-   if(task&&task.product!=null){ops.topic='商品';state.owner='';go('经营概览/商品分析');return setTimeout(()=>openProdModal(task.product),80)}
+   if(task&&task.product!=null){state.owner='';go('经营概览/商品分析');return setTimeout(()=>openProdModal(task.product),80)}
+   // 商品 / 流量两条诊断专题已独立成 BI 页，直接跳转对应页；其余专题仍进经营分析
+   if(task&&task.topic==='流量')return go('经营概览/流量分析')
+   if(task&&task.topic==='商品')return go('经营概览/商品分析')
+   ops.topic=['销售','订单','利润'].includes(task?.topic)?task.topic:'销售'
    return go('经营中心/经营分析')
  }
  if(!task)return

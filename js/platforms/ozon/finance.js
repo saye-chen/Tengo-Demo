@@ -113,7 +113,7 @@ function ozFinFlow(k,pf){
  <div class="between"><h3>钱去哪了 · 从成交额到预估利润</h3><small>近 ${ozFinDays()} 天 · 条宽 = 占成交额比 · 点击任一项查看明细</small></div>
  <div class="ozFinFlowBar" role="img" aria-label="成交额去向构成">${parts.map(([key,label,v,col])=>v>0?`<i style="width:${(100*v/g).toFixed(2)}%;background:${col}" title="${label} · ${ozFinMoney(v)} · 占成交额 ${ozPct(v/g)}"></i>`:'').join('')}</div>
  <div class="ozFinFlowLegs">${parts.map(([key,label,v,col])=>`<button type="button" class="ozFinFlowLeg" data-act="ozFinDrill" data-key="${key}"><i style="background:${col}"></i><span>${label}</span><b class="${v<0?'ozFinMinus':''}">${ozFinMoney(v)}</b><small>${ozPct(v/g)}</small></button>`).join('')}</div>
- <div class="ozFinFlowEq"><span>成交额 <b>${ozFinMoney(k.gmv)}</b></span><i>−</i><span>退款本金 + 六类费用 <b>${ozFinMoney(k.refund+k.fees)}</b></span><i>=</i><span>应计净额 <b>${ozFinMoney(k.revenue)}</b></span><i>−</i><span>广告花费 <b>${ozFinMoney(k.adSpend)}</b></span><i>−</i><span>采购成本 <b>${ozFinMoney(pf.cogs)}</b></span><i>=</i><span class="key">预估利润 <b>${ozFinMoney(pf.profit)}</b></span></div>
+ <div class="ozFinFlowEq"><span>成交额 <b>${ozFinMoney(k.gmv)}</b></span><i>−</i><span>退款本金 + 六类费用 <b>${ozFinMoney(k.refund+k.fees)}</b></span><i>=</i><span>应计净额 <b>${ozFinMoney(k.revenue)}</b></span><i>−</i><span>广告花费 <b>${ozFinMoney(k.adSpend)}</b></span><i>−</i><span>采购成本 <b>${ozFinMoney(pf.cogs)}</b></span><span class="key ozFinFlowKey"><i>=</i>预估利润 <b>${ozFinMoney(pf.profit)}</b></span></div>
  </article>`
 }
 function ozFinTrendCard(daily,prevDaily){

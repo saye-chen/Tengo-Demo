@@ -1440,6 +1440,8 @@ dialog.finDlg h4.formSec{margin:16px 0 8px}
 .finStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
 .finStats>.card{margin:0}
 .finStats.finStats3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.spBizKpis.finProfitKpis{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px}
+@media(max-width:1180px){.spBizKpis.finProfitKpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .finTbl td{white-space:nowrap}
 .finTbl td .finWrw{white-space:normal;min-width:150px}
 @media(max-width:1100px){.finStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -2823,7 +2825,7 @@ body.ovBig #page{padding:0;max-width:none}
 .autoSecHead>.text,.autoSecHead>button{flex:0 0 auto}
 .autoScope{font-size:11.5px;color:var(--sub);background:#f4f5fb;border-radius:999px;padding:4px 10px;white-space:nowrap}
 .autoGrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);gap:14px;align-items:start}
-@media(max-width:1180px){.autoGrid{grid-template-columns:1fr}}
+@media(max-width:1420px){.autoGrid{grid-template-columns:1fr}}
 .autoOps{display:flex;flex-wrap:wrap;gap:5px}
 .autoOps button{padding:4px 9px;font-size:12px;border-radius:8px;border:1px solid var(--line);background:#fff;white-space:nowrap}
 .autoOps button:hover{background:#f4f5fb}
@@ -3433,3 +3435,268 @@ dialog .hintTxt code{background:#f1effa;border-radius:5px;padding:1px 5px;font-s
 .autoScopePick small{display:block;margin-top:6px;color:#8a94a6}
 .autoShopPick{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px}
 .autoShopPick label{display:inline-flex;align-items:center;gap:5px;font-weight:400;margin:0}
+
+/* ===== Shopee 经营概览 BI（spBiz* · 借 Ozon 经营总览结构，沿用 Shopee 紫） ===== */
+.spBiz{display:flex;flex-direction:column;gap:14px}
+.spBiz .card{padding:16px 18px}
+.spBiz h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;margin:0}
+.spBiz h3 small{font-weight:400;font-size:11.5px;color:#8a93a8}
+.spAdH{display:inline-grid;place-items:center;width:24px;height:24px;flex:none;border-radius:8px;background:color-mix(in srgb,var(--c,#6454ea) 12%,#fff);color:var(--c,#6454ea);font-style:normal}
+.spBizSignal>div{flex:1 1 320px;line-height:1.65;font-size:13px}
+.spBizSignal b{color:#32289f}
+.spBizSignal .text{white-space:nowrap;color:#4b3fd0;font-weight:600}
+.spClearScope{white-space:nowrap;flex:none}
+.spBizRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+.spBizRow--geo{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.spBizCol{display:flex;flex-direction:column;min-width:0}
+.spBizCol>.card{flex:1 1 auto;display:flex;flex-direction:column}
+/* KPI 卡（主卡 / 辅卡 / 分组小卡） */
+.spBizKpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.spBizKpi{position:relative;display:flex;flex-direction:column;gap:4px;padding:13px 15px 12px 17px;border-radius:14px;background:linear-gradient(180deg,#fff,#fbfbfe);border:1px solid var(--line,#e8eaf2);box-shadow:0 1px 2px #14235008;text-align:left;font-family:inherit;color:inherit;overflow:hidden;transition:.15s;min-width:0}
+.spBizKpi::before{content:'';position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--c,#6454ea)}
+button.spBizKpi{cursor:pointer}
+button.spBizKpi:hover{border-color:#c9c2f7;box-shadow:0 4px 14px #6051df14;transform:translateY(-1px)}
+button.spBizKpi.chosen{border-color:#8d7ff0;background:linear-gradient(180deg,#f7f5ff,#efeaff);box-shadow:0 0 0 2px #6051df22}
+.spBizKpi.big{padding:15px 18px 14px 20px}
+.spBizKpiHead{display:flex;align-items:center;gap:7px;min-width:0}
+.spBizIco{display:inline-grid;place-items:center;width:24px;height:24px;flex:none;border-radius:8px;background:color-mix(in srgb,var(--c,#6454ea) 12%,#fff);color:var(--c,#6454ea)}
+.spBizKpiHead small{flex:1 1 auto;min-width:0;font-size:12px;color:#6b7489;font-weight:540;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spBizKpi strong{font-size:24px;font-weight:680;letter-spacing:-.5px;line-height:1.15;color:#1a2339;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spBizKpi.big strong{font-size:28px}
+.spBizSub{font-size:11px;color:#98a1b5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spBizPill{font-style:normal;font-size:11px;font-weight:650;border-radius:6px;padding:1px 6px;flex:none;white-space:nowrap;background:#eef0f6;color:#7a8498}
+.spBizPill.up{background:#e4f6ed;color:#0e7a56}
+.spBizPill.down{background:#fdeaea;color:#c2372b}
+.spBizPill.flat{color:#8a93a8}
+.spBizGroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.spBizGroup{padding:13px 14px 14px!important}
+.spBizGroupH{display:flex;align-items:center;gap:7px;margin-bottom:9px;min-width:0;white-space:nowrap}
+.spBizGroupH b{font-size:13px;color:#1a2339}
+.spBizGroupH small{margin-left:auto;font-size:11px;color:#8a93a8;overflow:hidden;text-overflow:ellipsis}
+.spBizMinis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.spBizMinis--4{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.spBizMini{display:flex;flex-direction:column;gap:3px;padding:9px 10px 9px 13px;border-radius:11px;background:#fff;border:1px solid var(--line,#e8eaf2);text-align:left;font-family:inherit;color:inherit;min-width:0;position:relative;overflow:hidden;transition:.15s}
+.spBizMini::before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:2.5px;border-radius:0 3px 3px 0;background:var(--c,#6454ea);opacity:.75}
+button.spBizMini{cursor:pointer}
+button.spBizMini:hover{border-color:#c9c2f7;background:#fbfaff}
+button.spBizMini.chosen{border-color:#8d7ff0;background:#f6f3ff;box-shadow:0 0 0 2px #6051df1f}
+.spBizMini .spBizKpiHead small{font-size:11.5px}
+.spBizMini .spBizIco{width:20px;height:20px;border-radius:7px}
+.spBizMini strong{font-size:18px;font-weight:660;letter-spacing:-.3px;color:#1a2339;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.spBizMini .spBizSub{font-size:11px}
+/* 表格与占比条 */
+.spBizTbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.spBizTbl th{text-align:left;font-weight:600;color:#6b7489;white-space:nowrap;padding:8px;border-bottom:1px solid #e9ecf4;background:#fafbfe}
+.spBizTbl td{padding:9px 8px;border-bottom:1px solid #f0f2f8;vertical-align:middle;line-height:1.4}
+.spBizTbl td small{display:block;color:#8a93a8;font-size:11px;line-height:1.45}
+.spBizTbl th.num,.spBizTbl .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.spBizTbl tbody tr:hover td{background:#fbfbff}
+.spBizTbl tfoot td{background:#f7f8fd;font-weight:600;border-top:1px solid #e3e7f2;border-bottom:0}
+.spBizTbl tfoot td small{font-weight:400}
+.spBar{display:block;height:5px;border-radius:99px;background:#eef1f8;overflow:hidden;margin-top:4px;min-width:52px}
+.spBar i{display:block;height:100%;border-radius:99px}
+.spTag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:6px;background:#eef0f7;color:#5c6880;white-space:nowrap}
+.spTag.bad{background:#fdeaea;color:#c2372b}
+.spTag.warn{background:#fff4e0;color:#a96500}
+.spTag.ok{background:#e6f6ee;color:#17864a}
+.spHealth{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;white-space:nowrap}
+.spHealth i{width:7px;height:7px;border-radius:50%;background:#1fa97a;box-shadow:0 0 0 3px #1fa97a1c}
+.spHealth.ok{color:#0e7a56}
+.spHealth.warn{color:#b45309}
+.spHealth.warn i{background:#e69324;box-shadow:0 0 0 3px #e693241c}
+.spHealth.bad{color:#c2372b}
+.spHealth.bad i{background:#d54b59;box-shadow:0 0 0 3px #d54b591c}
+.spShopLink{border:0;background:none;padding:0;font-family:inherit;font-size:12.5px;font-weight:600;color:#2f2a7a;cursor:pointer;text-align:left}
+.spShopLink:hover{color:#6454ea;text-decoration:underline}
+/* 站点摘要 */
+.spBizMarkets{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.spBizMarket{padding:11px 12px;border:1px solid #e8eaf2;border-radius:12px;background:linear-gradient(180deg,#fff,#fbfbfe);min-width:0}
+.spBizMarket.chosen{border-color:#8d7ff0;background:#f7f5ff;box-shadow:0 0 0 2px #6051df1f}
+.spBizMarketH{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:0;cursor:pointer;font-family:inherit;color:inherit;text-align:left;min-width:0}
+.spBizMarketH b{font-size:13px;color:#1a2339;white-space:nowrap}
+.spBizMarketH small{flex:1 1 auto;font-size:10.5px;color:#8a93a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spBizMarketH svg{flex:none;color:#b3b9c9}
+.spFlag{font-style:normal;font-size:10px;font-weight:700;color:#4b3fd0;background:#eeebff;border-radius:5px;padding:1px 5px;flex:none}
+.spBizMarketVal{display:flex;align-items:center;gap:6px;margin:7px 0 3px}
+.spBizMarketVal strong{font-size:18px;font-weight:680;letter-spacing:-.3px;color:#1a2339;font-variant-numeric:tabular-nums}
+.spBizMarketMeta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;margin:9px 0 0}
+.spBizMarketMeta div{min-width:0}
+.spBizMarketMeta dt{font-size:10.5px;color:#98a1b5}
+.spBizMarketMeta dd{margin:0;font-size:12px;font-weight:600;color:#1a2339;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* 小倍数走势 */
+.spBizTrends{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.spBizTrend{display:flex;flex-direction:column;gap:5px;padding:10px 12px;border:1px solid #e8eaf2;border-radius:12px;background:#fff;text-align:left;font-family:inherit;color:inherit;cursor:pointer;min-width:0;transition:.15s}
+.spBizTrend:hover{border-color:#c9c2f7;box-shadow:0 4px 12px #6051df12}
+.spBizTrend.chosen{border-color:#8d7ff0;background:#f7f5ff;box-shadow:0 0 0 2px #6051df1f}
+.spBizTrendH{display:flex;align-items:baseline;gap:5px;min-width:0}
+.spBizTrendH b{font-size:12px;color:#1a2339;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spBizTrendH small{font-size:10.5px;color:#98a1b5;flex:none}
+.spSpark{display:block;width:100%;height:34px}
+.spBizTrendF{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.spBizTrendF b{font-size:13.5px;font-weight:660;color:#1a2339;font-variant-numeric:tabular-nums}
+.spBizFnFoot{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px;color:#6b7489}
+.spBizFnFoot b{color:#1a2339;font-variant-numeric:tabular-nums}
+/* 告警 */
+.spBizAlerts{display:flex;flex-direction:column;gap:8px}
+.spBizAlert{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;border:1px solid #f0d9d6;background:#fef6f5;min-width:0}
+.spBizAlert.warn{border-color:#f3e2c7;background:#fffaf1}
+.spBizAlert.info{border-color:#dbe6f7;background:#f5f9ff}
+.spBizAlert.ok{border-color:#cdebd9;background:#f4fbf7}
+.spBizAlertIco{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;border-radius:8px;background:#fbe1df;color:#c2372b;font-style:normal}
+.spBizAlertIco.warn,.spBizAlert.warn .spBizAlertIco{background:#fbeed7;color:#b45309}
+.spBizAlertIco.info,.spBizAlert.info .spBizAlertIco{background:#e1ecfb;color:#2b5fd9}
+.spBizAlertIco.ok,.spBizAlert.ok .spBizAlertIco{background:#dff3e8;color:#0e7a56}
+.spBizAlert>div{flex:1 1 auto;min-width:0}
+.spBizAlert b{display:block;font-size:12.5px;color:#1a2339}
+.spBizAlert small{display:block;font-size:11px;color:#7a8498;line-height:1.45}
+.spBizAlertOp{border:1px solid #d8def0;background:#fff;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;color:#3a3770;cursor:pointer;font-family:inherit;white-space:nowrap;flex:none}
+.spBizAlertOp:hover{border-color:#8d7ff0;color:#4b3fd0}
+/* 诊断 / 待优化清单 */
+.spBizDx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.spBizDx--2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.spBizDx h4{display:flex;align-items:baseline;gap:6px;font-size:12.5px;color:#1a2339;margin:0 0 2px}
+.spBizDx h4 small{font-weight:400;font-size:11px;color:#8a93a8}
+.spBizDxRow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f0f2f8;min-width:0}
+.spBizDx h4+.spBizDxRow{border-top:0;padding-top:2px}
+.spBizDxNo{display:inline-grid;place-items:center;width:20px;height:20px;flex:none;border-radius:6px;font-style:normal;font-size:11px;font-weight:700;background:#eef0f7;color:#6b7489}
+.spBizDxNo.bad{background:#fdeaea;color:#c2372b}
+.spBizDxNo.warn{background:#fff4e0;color:#a96500}
+.spBizDxMain{flex:1 1 auto;min-width:0}
+.spBizDxMain b{display:block;font-size:12.5px;color:#1a2339;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spBizDxMain small{display:block;font-size:11px;color:#8a93a8;line-height:1.45}
+.spBizDxAmt{font-size:12.5px;font-weight:660;color:#1a2339;white-space:nowrap;font-variant-numeric:tabular-nums}
+.spBizDxEmpty{padding:10px 0;font-size:12px;color:#7a8498;margin:0}
+.spBizDxEmpty.ok{color:#0e7a56}
+/* 帕累托图 */
+.spParetoLeg{display:flex;gap:14px;font-size:11px;color:#6b7489}
+.spParetoLeg span{display:inline-flex;align-items:center;gap:5px}
+.spParetoLeg i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.spParetoLeg em.ln{display:inline-block;width:14px;border-top:2px solid #6454ea}
+.spParetoSvg{display:block;width:100%;height:auto;max-height:290px}
+/* 工具栏 / 分页 / 折叠详情 */
+.spBizBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.spBizBar .segment{margin:0}
+.spBizSort{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#8a93a8;white-space:nowrap}
+.spBizBar .q{flex:1 1 180px;min-width:150px;max-width:280px;margin-left:auto}
+.spPager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.spPager small{font-size:11.5px;color:#8a93a8}
+.spPager button{font-size:12px}
+.spPager button[disabled]{opacity:.4;cursor:default}
+.spDetails{padding:0!important;overflow:hidden}
+.spDetails>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 18px;cursor:pointer;list-style:none}
+.spDetails>summary::-webkit-details-marker{display:none}
+.spDetails>summary b{font-size:14px;color:#1a2339}
+.spDetails>summary small{display:block;font-size:11.5px;color:#8a93a8;margin-top:2px;font-weight:400}
+.spDetails>summary svg{flex:none;color:#8a93a8;transition:.15s}
+.spDetails[open]>summary svg{transform:rotate(180deg)}
+.spDetails[open]>summary{border-bottom:1px solid #eef0f6}
+.spDetails>.wrap{padding:10px 18px 14px}
+.spDetails>.panels{padding:14px 18px 0}
+.spBizToolWrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:start}
+/* 营销总览 促销结果条：活动效果一行摘要 */
+.spMkEff{display:flex;align-items:center;gap:18px;padding:13px 18px!important}
+.spMkEffTitle{display:flex;flex-direction:column;gap:4px;flex:0 0 auto;max-width:250px;padding-right:18px;border-right:1px solid #eef0f6}
+.spMkEffTitle .t{display:flex;align-items:center;gap:6px}
+.spMkEffTitle b{font-size:13px;color:#1a2339}
+.spMkEffTitle small{font-size:11px;color:#8a93a8;line-height:1.45}
+.spMkEffItems{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.spMkEffItems>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.spMkEffItems small{font-size:11.5px;color:#6b7489;white-space:nowrap}
+.spMkEffItems b{font-size:21px;font-weight:680;letter-spacing:-.4px;line-height:1.2;color:#1a2339}
+.spMkEffItems>div:first-child b{color:#0e7a56}
+.spMkEffItems em{font-style:normal;font-size:11px;color:#98a1b5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){
+ .spMkEff{flex-direction:column;align-items:stretch;gap:10px}
+ .spMkEffTitle{max-width:none;padding:0 0 8px;border-right:0;border-bottom:1px solid #eef0f6}
+ .spMkEffItems{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:1180px){
+ .spBizRow,.spBizRow--geo{grid-template-columns:1fr}
+ .spBizKpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .spBizGroups{grid-template-columns:1fr}
+ .spBizMinis--4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .spBizDx,.spBizDx--2,.spBizToolWrap{grid-template-columns:1fr}
+}
+
+/* 经营概览细节收敛：排序筛选不换行、诊断按钮不折行、半栏表格不横向溢出 */
+.spBizSort{flex:none}
+.spBizSort .segment{display:inline-flex}
+.spBizSort .segment button{flex:none;padding:6px 10px;font-size:12px}
+.spBizBar .q{flex:1 1 140px}
+.spBizDxRow>.text,.spBizDxRow>.spBizAlertOp{white-space:nowrap;flex:none}
+.mk2HBar>em{flex:0 0 60px;white-space:nowrap}
+.spBizRow .spBizTbl{font-size:12px}
+.spBizRow .spBizTbl th,.spBizRow .spBizTbl td{padding-left:5px;padding-right:5px}
+.spBizRow .spBizTbl th:first-child,.spBizRow .spBizTbl td:first-child{padding-left:0}
+.spBizRow .spBizTbl th:last-child,.spBizRow .spBizTbl td:last-child{padding-right:0}
+.spBizRow .spBar{min-width:40px}
+.spDetails .panels.duo{grid-template-columns:1fr}
+.spBizRow .spBizTbl th{font-size:11.5px}
+@media(max-width:1360px){.spBizRow,.spBizRow--geo{grid-template-columns:1fr}}
+
+/* 经营概览：站点摘要改行式表、费用环图图例收敛 */
+.spBiz .adDonutLeg{flex:1 1 180px;max-width:330px}
+.spBiz .adDonutLeg small{flex:0 0 78px}
+.spMktTbl tbody tr.chosen td{background:#f6f4ff}
+.spMktTbl .spFlag{margin-right:2px}
+.spMktTbl td .spBar{margin-top:3px}
+.spMktTbl tfoot td .spBar{display:none}
+
+/* 同行卡片被对侧撑高时：条形列表 / 漏斗 / 营销面板条形均匀撑满，不留底部空白 */
+.spBizRow .spBizCol>.card>.adHBar{flex:1 1 auto;justify-content:space-between}
+.spBizRow .spBizCol>.card>.adFunnel{flex:1 1 auto;justify-content:space-around}
+.mk2OvGrid>.mk2Panel{display:flex;flex-direction:column}
+.mk2OvGrid>.mk2Panel>.mk2HBars{flex:1 1 auto;justify-content:space-between}
+.spChannelFoot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;margin-top:10px}
+/* 环图卡片（费用构成 / 类目成交额结构 / 广告花费结构）：卡片够宽时环图放大、图例改指标瓦片铺满；按视口断点切换，不依赖容器查询 */
+.spDonutWrap{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
+.spDonutWrap .adDonutBox{flex-wrap:nowrap;gap:14px;align-items:center;justify-content:center}
+.spDonutWrap .adDonutSvg{width:152px;height:152px;flex:0 0 152px}
+.spDonutWrap .adDonutLeg{flex:1 1 170px;max-width:300px;gap:7px}
+.spDonutWrap .adDonutLeg>div{min-width:0;max-width:100%}
+.spDonutWrap .adDonutLeg b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (min-width:1900px){
+ .spDonutWrap .adDonutBox{gap:16px;align-items:center;justify-content:space-between}
+ .spDonutWrap .adDonutSvg{width:176px;height:176px;flex:0 0 176px}
+ .spDonutWrap .adDonutLeg{flex:1 1 auto;max-width:none;display:grid;grid-template-columns:repeat(var(--sp-cols,4),minmax(0,1fr));gap:8px;align-items:stretch;align-content:center}
+ .spDonutWrap .adDonutLeg>div{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:3px 6px;align-items:center;min-width:0;padding:8px 9px;margin:0;border:1px solid #e9ecf6;border-radius:10px;background:#fafbff}
+ .spDonutWrap .adDonutLeg>div:hover,.spDonutWrap .adDonutLeg>div.on{background:#f4f2ff;border-color:#d9d3fb}
+ .spDonutWrap .adDonutLeg i{grid-area:1/1}
+ .spDonutWrap .adDonutLeg span{grid-area:1/2;flex:none;font-size:12px;color:#5b6478}
+ .spDonutWrap .adDonutLeg b{grid-area:2/1;font-size:14.5px;line-height:1.25;letter-spacing:-.2px}
+ .spDonutWrap .adDonutLeg small{grid-area:2/2;flex:none;text-align:right;font-size:11.5px}
+ .spDonutWrap .adDonutLeg>div:last-child:nth-child(4n+3){grid-column:span 2}
+}
+@media (min-width:1150px) and (max-width:1360px){
+ .spDonutWrap .adDonutBox{gap:22px;align-items:center;justify-content:space-between}
+ .spDonutWrap .adDonutSvg{width:216px;height:216px;flex:0 0 216px}
+ .spDonutWrap .adDonutLeg{flex:1 1 auto;max-width:none;display:grid;grid-template-columns:repeat(var(--sp-cols,4),minmax(0,1fr));gap:10px 12px;align-items:stretch;align-content:center}
+ .spDonutWrap .adDonutLeg>div{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:4px 8px;align-items:center;min-width:0;padding:12px 14px;margin:0;border:1px solid #e9ecf6;border-radius:12px;background:#fafbff}
+ .spDonutWrap .adDonutLeg>div:hover,.spDonutWrap .adDonutLeg>div.on{background:#f4f2ff;border-color:#d9d3fb}
+ .spDonutWrap .adDonutLeg i{grid-area:1/1}
+ .spDonutWrap .adDonutLeg span{grid-area:1/2;flex:none;font-size:12.5px;color:#5b6478}
+ .spDonutWrap .adDonutLeg b{grid-area:2/1;font-size:20px;line-height:1.25;letter-spacing:-.2px}
+ .spDonutWrap .adDonutLeg small{grid-area:2/2;flex:none;text-align:right;font-size:12px}
+ .spDonutWrap .adDonutLeg>div:last-child:nth-child(4n+3){grid-column:span 2}
+}
+/* 营销总览 · 平台活动报名效果（左指标 + 报名漏斗 / 右 TOP 活动） */
+.spMkCampGrid{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:20px;margin-top:8px;align-items:start}
+.spMkCampL .mk2StatRow{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+.spMkFn{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.spMkFnRow{display:grid;grid-template-columns:112px minmax(0,1fr) 96px;align-items:center;gap:10px}
+.spMkFnRow>small{font-size:12px;color:#5b6478;white-space:nowrap}
+.spMkFnRow>i{display:block;height:8px;border-radius:99px;background:#eef0f6;overflow:hidden;font-style:normal}
+.spMkFnRow>i>em{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#a79bf7,#6051df)}
+.spMkFnRow.b>i>em{background:linear-gradient(90deg,#8fb1ff,#2b5fd9)}
+.spMkFnRow.c>i>em{background:linear-gradient(90deg,#4fd1a5,#12805c)}
+.spMkFnRow>b{font-size:12.5px;text-align:right;color:#1a2339;white-space:nowrap}
+.spMkFnRow>b small{font-size:11px;color:#98a1b5;margin-left:5px;font-weight:500}
+.spMkCampR h4{margin:2px 0 6px;font-size:12.5px;color:#5b6478;font-weight:600}
+@media(max-width:1180px){
+ .spMkCampGrid{grid-template-columns:1fr}
+ .spMkCampR{margin-top:4px}
+}
+/* 经营概览 BI · 商品明细标题行搜索框（与营销 2.0 搜索框同款：圆角 + 放大镜图标） */
+.spBizQ{flex:0 0 auto;width:220px;max-width:40vw;height:32px;padding:0 12px 0 31px;border:1px solid #d3d8e6;border-radius:10px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a93a8' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px 50%;font-size:12.5px;color:var(--ink)}
+.spBizQ::placeholder{color:#98a1b5}
+.spBizQ:focus{outline:0;border-color:#a99df5;box-shadow:0 0 0 3px #6554ee14}

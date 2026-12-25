@@ -384,7 +384,10 @@ function ozRplCfgDo(){
  const lead=val('ozRplLead'),safe=val('ozRplSafe')
  if(!/^\d+$/.test(lead)||+lead>60)return bad('ozRplLead','备货提前期需为 0–60 的整数')
  if(!/^\d+$/.test(safe)||+safe>60)return bad('ozRplSafe','安全天数需为 0–60 的整数')
- ozDb.restockCfg={lead:+lead,safe:+safe};ozSave();dialog.close();notify('已保存补货参数：备货提前期 '+lead+' 天 · 安全天数 '+safe+' 天');return render()
+ const before=ozDb.restockCfg
+ ozDb.restockCfg={lead:+lead,safe:+safe}
+ if(!ozSave()){ozDb.restockCfg=before;return notify('保存失败，已保留原参数')}
+ dialog.close();notify('已保存补货参数：备货提前期 '+lead+' 天 · 安全天数 '+safe+' 天');return render()
 }
 function ozSupFill(){
  const els=[...document.querySelectorAll('[data-ozsq]')]

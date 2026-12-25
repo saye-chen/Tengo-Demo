@@ -5,6 +5,10 @@ const orderViews={
  物流追踪:['全部物流','待揽收','运输中','物流异常','已签收'],
  售后管理:['待处理','争议处理','售后记录']
 }
+function shDispatchSummary(){
+ const pkgs=orders.filter(o=>!ordDisabled(o)&&ordStatus(o)==='待发货').flatMap(ordPackages)
+ return {count:pkgs.filter(o=>stage(o)===shipping[0]).length,unit:'包',label:'待安排出货',route:'订单管理/批量发货'}
+}
 const ordBtn=(label,key,cls='text')=>btn(label,'ord',key,cls)
 // 列表分页 / 排序 / 下单日筛选 / 跨页勾选（勾选按包裹号存 Set，翻页、切 tab 不丢）
 let ordSize=12,ordSort='',ordDay='',ordPicked=new Set(),ordRankSize=5
@@ -17,7 +21,7 @@ const ordCase=o=>o.after?(db.orderCases?.[o.number]||'待处理'):''
 const ordExtra=stores.flatMap(shop=>['待付款','已取消'].map((status,i)=>({
  shop,status,number:'SP261216'+String(shop.i+1).padStart(2,'0')+(9901+i),product:products[i].name,amount:89+i*10
 })))
-const ordPackages=o=>!o.parent&&o.status==='待发货'&&ordIndex(o)===5?[o,{...o,parent:o.number,number:o.number+'-2'}]:[o]
+const ordPackages=o=>!o.parent&&o.status==='待发货'&&(ordIndex(o)===5||db.unitSplits?.[o.number])?[o,{...o,parent:o.number,number:o.number+'-2'}]:[o]
 const ordSN=o=>o.parent||o.number
 const ordCode=o=>'PK'+ordSN(o).slice(2)+(o.parent?'B':'A')
 const ordTrack=o=>ordMeta(o).tracking||'SPX'+o.number.slice(2)
@@ -212,7 +216,7 @@ function transactions(name){
    [['详情','detail:'+n]]
   return [...(batch?[check(n,ordPicked.has(n),blocked(o))]:[]),ordBtn(primary,'detail:'+n)+`<small>${secondary}</small>`,
    `<div class="ordProduct"><i>${icon(p.icon,19)}</i><div>${esc(o.product)}${!pack&&odQty(o)>1?' × '+odQty(o):''}<small>${esc(li.sku)}${li.label?' · '+esc(li.label):''} · ${esc(o.shop.name)}</small></div></div>`,
-   after?money(ordAmount(o))+'<small>'+(ordIndex(o)%2?'仅退款':'退货退款')+'</small>':pack?o.shop.code+' · '+(o.parent?'包裹 2/2':ordPackages(o).length>1?'包裹 1/2':'单包裹'):money(odQty(o)?odValue(o):o.amount),
+   after?money(ordAmount(o))+'<small>'+(ordIndex(o)%2?'仅退款':'退货退款')+'</small>':pack?o.shop.code+' · '+(o.parent?'包裹 2/2':ordPackages(o).length>1?'包裹 1/2':'单包裹')+' · '+odPackQty(o)+' 件':money(odQty(o)?odValue(o):o.amount),
    ordBadge(mark,['物流异常','待处理','待交接','待发货','争议处理','取消申请','面单失败'].includes(mark))+`<small>${sub}</small>`,infoCell,'<div class="odRowActions">'+ops.map(([l,k])=>ordBtn(l,k)).join('')+(!pack&&!after&&!off&&odCanCancel(o)?ordBtn('取消订单','seller:'+n,'odCancelLink'):'')+'</div>']
  })
  const sortOpts=after?[['','默认（今日需响应优先）'],['amount','申请金额从高到低']]
@@ -243,7 +247,7 @@ function ordExportCsv(name,rows){
   if(name==='批量发货')return [ordCode(o),ordSN(o),o.shop.name,o.shop.code,o.product,li.sku,ordStep(o),ordDoc(o),ordMeta(o).method||'SPX Express',ordDeadline(o),ordMeta(o).tracking||ordTrack(o)]
   if(name==='物流追踪')return [ordTrack(o),ordCode(o),ordSN(o),o.shop.name,o.shop.code,o.product,li.sku,ordTransit(o),ordTransit(o)==='物流异常'?'派送失败 · 待跟进':ordMeta(o).carrier||'SPX Express']
   if(name==='售后管理')return [ordReturn(o),ordSN(o),o.shop.name,o.product,li.sku,ordIndex(o)%2?'仅退款':'退货退款',ordAmount(o).toFixed(2),ordCase(o),ordReason(o)]
-  return [ordSN(o),ordDate(o),o.shop.name,o.shop.code,o.product,li.sku,pk.length>1?pk.length:odQty(o),(odQty(o)?odValue(o):o.amount).toFixed(2),st,st==='待发货'?ordStep(o):ordTransit(o)||ordCase(o)||'']
+  return [ordSN(o),ordDate(o),o.shop.name,o.shop.code,o.product,li.sku,odQty(o),(odQty(o)?odValue(o):o.amount).toFixed(2),st,st==='待发货'?ordStep(o):ordTransit(o)||ordCase(o)||'']
  }
  const blob=new Blob(['\ufeff'+[head,...rows.map(line)].map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'})
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Tengo-'+name+'-20261216.csv'
@@ -313,6 +317,7 @@ function orderDetail(o){
  if(topShip)primary.push(ordBtn(ordAction(topShip),'ship:'+topShip.number,'primary'))
  if(st==='取消申请'){rest.push(ordBtn('拒绝取消','reject:'+n));primary.push(ordBtn('同意取消','accept:'+n,'primary'))}
  if(cs==='待处理'){rest.push(ordBtn('提交争议','dispute:'+n));primary.push(ordBtn('核对退款 '+money(ordAmount(o)),'refund:'+n,'primary'))}
+ if(!v.pack&&odMaySplit(o)&&roleOf()!=='只读')rest.push(ordBtn('按件拆包','split:'+n))
  if(!v.pack&&odCanCancel(o))rest.push(ordBtn('卖家取消订单','seller:'+n,'odCancelLink'))
  rest.push(ordBtn('导出订单明细','csv:'+n))
  const actions=[...primary,...rest]
@@ -341,7 +346,7 @@ function orderDetail(o){
   if(t==='物流异常'&&!db.orderFollow?.[x.number])buttons.push(ordBtn('记录物流跟进','follow:'+x.number,'primary'))
   if(st==='待发货'&&!ordScanned(x)&&(!topShip||x.number!==topShip.number))buttons.push(ordBtn(ordAction(x),'ship:'+x.number,'primary'))
   if(!m.tracking&&x.status==='待发货'&&shipping.indexOf(stage(x))>=2)buttons.push(ordBtn('补打面单','reprint:'+x.number))
-  return `<section class="ordParcel"><div class="between"><b>${ordCode(x)}</b>${status(x.status==='待发货'?ordStep(x):t,t==='物流异常'||ordDoc(x)==='FAILED')}</div>
+  return `<section class="ordParcel"><div class="between"><b>${ordCode(x)} · ${odPackQty(x)} 件</b>${status(x.status==='待发货'?ordStep(x):t,t==='物流异常'||ordDoc(x)==='FAILED')}</div>
   <small>${t?esc(m.carrier||'SPX Express')+' · '+esc(ordTrack(x)):'等待安排出货'} · <code class="odCode">${odLogisticsEn(x)}</code>${st==='待发货'&&!ordScanned(x)?' · '+ordDeadline(x)+' 前发货':''}${stage(x)!==shipping[0]||m.method?' · 寄件方式：'+(m.channel?odChannel[m.channel]:'SPX 自寄'):''}</small>
   ${ordDoc(x)==='FAILED'?'<p class="ordRisk">面单生成失败 · 服务超时，请重试</p>':''}
   <div class="ordLine">${steps.reverse().map(s=>'<p>'+esc(s)+'</p>').join('')}</div><div class="actions">${buttons.join('')}</div></section>`
@@ -392,6 +397,7 @@ function orderAction(key){
  }
  const o=(v.pack?v.visible:v.visible.flatMap(ordPackages)).find(x=>x.number===n)
  if(!o)return
+ if(act==='split')return odSplit(o)
  if(act==='detail')return orderDetail(o)
  if(act==='csv')return ordExportCsv('我的订单',[o])
  if(act==='remind'){

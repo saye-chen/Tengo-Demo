@@ -8,33 +8,46 @@ Object.assign(API_DOCS, {
     auth: '无直接 Open API · 只读汇总',
     note: '指标全部来自本机同源数据：成交 / 订单 / 退款 / 利润由 dayData() / report() 汇总，广告花费取广告模块 adShopDay()，与订单、财务、广告模块口径一致。',
     items: [
-      { f: 'KPI 分组块（1 主块 + 3 辅块 16 格）', apis: [], d: 'report() / dayData() 派生，点击 data-metric 切换下方趋势图。' },
-      { f: '趋势大图（近 7 / 14 / 30 天）', apis: [], d: 'dayData() 日序列，图表复用 ads.js 的 adChart / adDonut / adHBar。' },
-      { f: '每日支付订单与退款 / 费用构成 / 排行', apis: [], d: 'dayData()、report()；费用 = 平台佣金 + 交易手续费 + 服务费（站点费率正向计算）。' },
+      { f: '结论条（spInsight）', apis: [], d: 'report() 汇总出 3 条结论 + 拆解 / 诊断入口，按当前范围与周期自动生成。' },
+      { f: 'KPI 主卡 4 + 辅卡 3 组 × 4 格', apis: [], d: 'report() 派生，主卡带环比胶囊、辅卡带分组图标与强调色；点击 data-metric 切换趋势图。' },
+      { f: '成交总额趋势大图（近 7 / 14 / 30 天）', apis: [], d: 'dayData() 日序列，柱 = 当日成交额，线 = 上期成交额与支付订单（右轴）；图表复用 ads.js 的 adChart / adHBar / adDonut。' },
+      { f: '店铺经营矩阵（10 家 × 8 指标）', apis: [], d: 'report([shop]) 按店拆分；含占比条、健康度（诊断阈值）、合计行与「分析 →」下钻（按店铺筛选并进入经营分析对应主题）。' },
+      { f: '各店成交额走势（小倍数图）', apis: [], d: 'dayData() 按店取日序列，点击单店只看该店。' },
+      { f: '站点经营摘要（按市场可下钻）', apis: [], d: 'report() 按市场聚合，点市场卡切换顶部市场范围。' },
+      { f: '经营漏斗 / 费用构成 / 每日订单与退款', apis: [], d: '漏斗取 report() 的曝光 → 点击 → 访客 → 加购 → 支付订单；费用 = 平台佣金 + 交易手续费 + 服务费（站点费率正向计算）。' },
+      { f: '商品成交额排行 / 值得关注 / 店铺与利润率排行 / 商品表现', apis: [], d: 'prodRows()、diagnostics()、report()；告警点击直达诊断、待办、采集箱、商品分析等页面。' },
       { f: '广告花费口径', apis: ['v2.ads.get_all_cpc_ads_daily_performance'], d: '看板侧取 adShopDay()，与广告投放模块 adAgg(adCampaigns(), 14) 同源，需保持等式严格相等。' }
     ],
-    local: ['dayData(shop, t) / report(shops) / adShopDay()：跨模块唯一口径来源。']
+    local: ['dayData(shop, t) / report(shops) / adShopDay() / prodRows() / diagnostics()：跨模块唯一口径来源；公共组件 spInsight / spStat / spBar / spBizTbl 定义在 dashboard.js。']
   },
   '经营概览/商品分析': {
     title: '商品分析',
     auth: '无直接 Open API · 只读分析',
     note: '按商品维度展示 曝光 → 点击 → 访客 → 加购 → 支付订单 漏斗，并联动诊断、在线商品、广告、平台活动。',
     items: [
-      { f: '商品漏斗与 CTR / 转化率', apis: [], d: '本地模拟曝光、点击、访客数据；CTR = 点击 ÷ 曝光，支付转化率 = 支付订单 ÷ 商品访客。' },
-      { f: '商品级诊断标签', apis: [], d: 'PROD_RULES：点击率低（<1.5%）/ 转化偏低（<2.5%）/ 曝光不足（<5%）。' },
-      { f: '商品下钻弹窗', apis: [], d: '聚合该商品的在线商品、广告计划、平台活动，可直达在线商品编辑 / 新建广告 / 报名平台活动。' }
+      { f: 'KPI 4 卡 + 洞察条', apis: [], d: 'prodRows() 汇总有成交商品数、TOP10 成交额贡献、点击率低与转化偏低 / 曝光不足商品数。' },
+      { f: '类目成交额结构（环形图）', apis: [], d: 'prodRows() 按类目聚合；悬停看占比与金额。' },
+      { f: '商品成交额帕累托图', apis: [], d: 'TOP10 商品成交额柱 + 累计占比线（右轴）；纯 SVG 本地绘制（spPareto）。' },
+      { f: '店铺 × 类目成交额矩阵', apis: [], d: 'prodRows() 按店铺 × 类目聚合，占比条 = 占该店成交额；标注主力类目；合计行。' },
+      { f: '商品体检 TOP5', apis: [], d: 'prodIssues()（PROD_RULES：点击率低 <1.5% / 转化偏低 <2.5% / 曝光不足 <5%），按严重度与成交额排序。' },
+      { f: '商品明细表', apis: [], d: '筛选标签（全部 / 点击率低 / 转化偏低 / 曝光不足 / 正常）、排序、搜索（ops.biQ）、分页（每页 10 条）；下钻弹窗 openProdModal()。' }
     ],
-    local: ['prodRows() / prodIssues() / openProdModal()（operations.js）。']
+    local: ['spProductAnalysis()（overview-bi.js）；prodRows() / prodIssues() / openProdModal()（operations.js）。']
   },
   '经营概览/流量分析': {
     title: '流量分析',
     auth: '无直接 Open API · 演示模拟',
     note: '流量与渠道归因数据标注为演示模拟，不与真实 Shopee 流量接口对齐。',
     items: [
-      { f: '曝光 → 支付漏斗', apis: [], d: '本地样本汇总。' },
-      { f: '渠道 CTR 与商品流量 TOP', apis: [], d: '本地样本按渠道聚合。' }
+      { f: 'KPI 4 卡 + 洞察条', apis: [], d: 'report() 派生曝光、点击、访客、支付转化率与环比。' },
+      { f: '曝光与点击趋势（柱 + 线双轴）', apis: [], d: 'dayData() 日序列（cimp / cclicks），adChart 绘制。' },
+      { f: '曝光 → 点击 → 访客 → 加购 → 支付 转化漏斗', apis: [], d: 'report() 当前范围汇总；各环节环比与点击→访客 / 访客→加购 / 加购→支付转化。' },
+      { f: '各店铺流量表现', apis: [], d: 'report([shop]) 按店拆分；点店铺名只显示该店（ops.spScopeShop）。' },
+      { f: '渠道流量结构', apis: [], d: 'CH_NAMES 渠道（自然搜索 / 付费广告 / 内容推荐 / 直接访问）按访客聚合，含访客占比与环比。' },
+      { f: '商品流量 TOP10 / 流量诊断', apis: [], d: 'prodRows() 按访客排序；流量诊断列高曝光低点击、高访客低转化各前 2。' },
+      { f: '人群画像（折叠详情）', apis: [], d: '本地模拟新老客 / 性别 / 年龄 / 地区占比，按站点访客加权；官方 Open API 不提供买家画像数据。' }
     ],
-    local: ['trafficAnalysis()（operations.js）。']
+    local: ['spTrafficAnalysis()（overview-bi.js）；report() / pSum() / prodRows() / PROD_RULES（operations.js）。']
   },
   '经营概览/营销分析': {
     title: '营销分析',
@@ -43,9 +56,13 @@ Object.assign(API_DOCS, {
     items: [
       { f: '广告 KPI（花费 / 成交额 / ROAS / ACOS / 曝光 / 点击 / CTR / CPC）', apis: ['v2.ads.get_all_cpc_ads_daily_performance', 'v2.ads.get_product_campaign_daily_performance', 'v2.ads.get_gms_campaign_performance'], d: '由 adAgg() / adCampaigns() 同源计算，带环比。' },
       { f: '广告转化漏斗 / 指标趋势 / 计划 TOP 8', apis: [], d: 'adAgg() 日序列；计划详情跳广告投放模块弹窗。' },
-      { f: '平台活动报名与活动效果', apis: ['v2.offer.accept_offer'], d: '报名与效果样本取 db.marketing；Open API 仅 accept_offer，其余在 CNSC 卖家中心。' },
-      { f: '店铺营销工具效果', apis: [], d: '折扣 / 秒杀 / 套装 / 加购 / 优惠券 / 关注礼 按工具汇总 CTR 与成交。' }
-    ]
+      { f: '广告转化漏斗 / 花费结构 / 广告类型表现', apis: [], d: 'adAgg() 派生；类型表现含计划数、花费、成交额、ROAS / ACOS / 花费占比与合计行。' },
+      { f: '广告计划 TOP8 / 推广商品 TOP8 / 店铺广告投放对比', apis: [], d: 'adCampaigns() 聚合；可直达广告投放「详情 / 优化」与商品分析。' },
+      { f: '待优化清单', apis: [], d: '低 ROAS 计划（< 2.5）按花费列前 3 + 平台活动待处理报名 + 学习期 / 已暂停计划提醒；「优化 →」打开广告投放的优化弹窗（adOpt）。' },
+      { f: '平台活动报名与活动效果', apis: ['v2.offer.accept_offer'], d: '报名与效果样本取 db.marketing（mktRegs() / mktCampStatus()）；Open API 仅 accept_offer，其余在 CNSC 卖家中心。' },
+      { f: '店铺营销工具效果', apis: [], d: '折扣 / 秒杀 / 套装 / 加购 / 优惠券 / 关注礼 等按工具汇总曝光、点击、CTR、成交额与占比条。' }
+    ],
+    local: ['spMarketingAnalysis()（overview-bi.js）；广告部分取 adAgg() / adPrevAgg() / adCampaigns() / AD_METRICS（ads.js），活动部分取 mktRegs() / mktPromoStat()（marketing.js）。']
   },
   '经营中心/经营分析': {
     title: '经营分析',
@@ -53,7 +70,7 @@ Object.assign(API_DOCS, {
     note: '按主体 / 市场 / 店铺与周期（7 / 14 / 30 天）汇总经营指标。',
     items: [
       { f: '经营概览指标 / 趋势', apis: [], d: 'report(shops) / dayData()，与看板同源。' },
-      { f: '结论 / 洞察', apis: [], d: 'overviewInsight() 基于当前范围数据自动生成。' }
+      { f: '主题切换与拆解（销售 / 订单 / 利润）', apis: [], d: 'analysisView() 按 report() / dayData() 派生指标卡、变动拆解与日明细；各概览页的结论条由 spInsight() 生成（dashboard.js）。' }
     ]
   },
   '经营中心/店铺对比': {
@@ -160,10 +177,15 @@ Object.assign(API_DOCS, {
     auth: '无直接 Open API · 汇总活动 / 店铺营销 / 策略',
     note: '汇总平台活动、店铺营销 9 种工具与批量活动策略；营销数据存在 db.marketing。',
     items: [
-      { f: 'KPI / 待处理提醒', apis: [], d: 'mkPendingCount() 统计平台活动待处理报名。' },
-      { f: '快捷新建 9 种营销工具', apis: [], d: '调 mktOpenNewAny() → 各工具表单（接口见「店铺营销」）。' },
-      { f: '批量活动策略（ST3001–ST3014）', apis: [], d: '本地轮询模拟；价格与成本规则联动（成本 + 最低毛利 vs 平台上限取高者）。' }
-    ]
+      { f: 'KPI 3 组 × 4 格（促销结果 / 进行中 / 待处理与提醒）', apis: [], d: 'mktPromoStat() 活动带动成交 / 订单 / 曝光 / 点击（折 CNY）；mktStatus() 统计进行中 / 即将开始 / 已停用 / 已结束；mkPendingCount() 统计平台活动待处理报名。' },
+      { f: '待办与提醒（可点击直达）', apis: [], d: '平台活动待处理（mktGoPending）、48 小时内结束、即将开始、平台活动报名中；data-go 直达店铺营销 / 平台活动。' },
+      { f: '店铺营销表现（BI 表）', apis: [], d: '10 家店铺 × 活动带动成交 / 订单 / 曝光 / 点击率 / 进行中 / 即将开始 / 平台活动中 / 待处理，含占比条、合计行、每页 5 家；「看活动 →」（mktOvShop）把范围切到该店并进入店铺营销。' },
+      { f: '未来 14 天营销节奏 / 活动成交 TOP5 / 按营销工具分布', apis: [], d: '由店铺营销活动起止时间与 mktPromoStat() 本地聚合（演示效果）。' },
+      { f: '快捷新建 9 种营销工具 + 全球商品折扣', apis: [], d: '调 mktNew / mktNewPick → 各工具表单（接口见「店铺营销」）。' },
+      { f: '营销日历 / 进行中列表 / API 能力矩阵', apis: [], d: '自建活动开始与结束、平台活动报名截止与开始；矩阵汇总 8 个店铺营销工具官方接口与校验要点（本地静态说明）。' },
+      { f: '批量活动策略（ST3001–ST3014）', apis: [], d: '本地轮询模拟；已并入「活动营销/平台活动」页签，营销总览不再单列。' }
+    ],
+    local: ['mktOverview()（marketing.js）；活动效果 mktPromoStat()、报名 mktRegs() / mktCampStatus() / mkPendingCount()。']
   },
   '活动营销/平台活动': {
     title: '活动营销 · 平台活动',
@@ -180,7 +202,7 @@ Object.assign(API_DOCS, {
     auth: '店铺级 v2.* 营销工具 API（8 个工具）+ 全球商品折扣本地模拟',
     note: '新建 / 修改 / 结束 / 删除对应接口见下方；全球商品折扣的公开接口待核对，当前仅在 CNSC 本地模拟。',
     items: [
-      { f: '折扣促销', apis: ['v2.discount.add_discount', 'v2.discount.update_discount', 'v2.discount.end_discount', 'v2.discount.delete_discount'], d: '折后价按 item × model 设置，折扣幅度 ≤90%。' },
+      { f: '折扣促销', apis: ['v2.discount.add_discount', 'v2.discount.update_discount', 'v2.discount.end_discount', 'v2.discount.delete_discount'], d: '新建折扣至少提前 1 小时，时长至少 1 小时且不足 180 天。折后价按 item × model 设置，折扣幅度 ≤90%。' },
       { f: '店铺秒杀', apis: ['v2.shop_flash_sale.get_time_slot_id', 'v2.shop_flash_sale.create_shop_flash_sale', 'v2.shop_flash_sale.update_shop_flash_sale', 'v2.shop_flash_sale.delete_shop_flash_sale', 'v2.shop_flash_sale.delete_shop_flash_sale_items'], d: '指定未来 2 周内场次时段。' },
       { f: '套装优惠', apis: ['v2.bundle_deal.add_bundle_deal', 'v2.bundle_deal.update_bundle_deal', 'v2.bundle_deal.end_bundle_deal', 'v2.bundle_deal.delete_bundle_deal'], d: '任选 N 件固定套装价 / 折扣 / 立减。' },
       { f: '加购优惠', apis: ['v2.add_on_deal.add_add_on_deal', 'v2.add_on_deal.update_add_on_deal', 'v2.add_on_deal.end_add_on_deal', 'v2.add_on_deal.delete_add_on_deal'], d: '主商品 + 加购商品（可设 0 作赠品）。' },
@@ -239,7 +261,7 @@ Object.assign(API_DOCS, {
     auth: '店铺级 v2.livestream.*',
     note: '页面「策划直播 / 模拟开播 / 结束场次 / 管理商品队列 / 互动区」对应下列接口；真实接入需轮询或接推送。',
     items: [
-      { f: '直播场次', apis: ['v2.livestream.upload_image', 'v2.livestream.create_session', 'v2.livestream.update_session', 'v2.livestream.start_session', 'v2.livestream.end_session', 'v2.livestream.get_session_detail'], d: '创建（封面、标题、描述、type）、修改、开播、结束、查详情（含推流地址）。' },
+      { f: '直播场次', apis: ['v2.livestream.upload_image', 'v2.livestream.create_session', 'v2.livestream.update_session', 'v2.livestream.start_session', 'v2.livestream.end_session', 'v2.livestream.get_session_detail'], d: '创建需标题与封面 URL，标题及可选描述各不超过 200 字符，测试标志 is_test 可选、修改、开播、结束、查详情（含推流地址）。' },
       { f: '直播商品与讲解', apis: ['v2.livestream.add_item_list', 'v2.livestream.delete_item_list', 'v2.livestream.update_item_list', 'v2.livestream.get_item_list', 'v2.livestream.get_item_count', 'v2.livestream.get_show_item', 'v2.livestream.update_show_item', 'v2.livestream.delete_show_item', 'v2.livestream.apply_item_set', 'v2.livestream.get_item_set_list', 'v2.livestream.get_item_set_item_list'], d: '管理商品队列、开始 / 停止讲解、商品集。' },
       { f: '直播互动', apis: ['v2.livestream.get_latest_comment_list', 'v2.livestream.post_comment', 'v2.livestream.ban_user_comment', 'v2.livestream.unban_user_comment'], d: '评论、禁言 / 解除禁言；页面评论为本地模拟。' },
       { f: '直播复盘', apis: ['v2.livestream.get_session_metric', 'v2.livestream.get_session_item_metric'], d: '场次级与商品级表现。' }
@@ -289,7 +311,7 @@ Object.assign(API_DOCS, {
     auth: '店铺级 order.* / v2.order.*（只读汇总 + 查询接口）',
     note: '按 7 / 14 / 30 天查看支付订单、成交金额、客单价、支付率与退款率，支持上期对比、店铺排名与待办跳转；待办使用近三天明细快照。',
     items: [
-      { f: '订单 / 包裹查询', apis: ['get_order_list', 'get_order_detail', 'get_package_detail', 'split_order'], d: '按订单查包裹列表与发货期限；一单多包按 package_number 区分。' },
+      { f: '订单 / 包裹查询', apis: ['get_order_list', 'get_order_detail', 'get_package_detail', 'split_order'], d: '按订单查包裹列表与发货期限；一单多包按 package_number 区分。按件拆分需市场白名单，安装服务不可按件拆。仅店铺 600001 模拟单 SKU 两包，整单数量守恒。' },
       { f: 'KPI / 趋势 / 店铺排名', apis: [], d: '本地订单样本聚合（ordAggregate / ordTrend）。' }
     ]
   },
@@ -340,7 +362,7 @@ Object.assign(API_DOCS, {
     note: '对齐卖家中心「我的收入 My Income」口径：订单结算金额（含待结算）= Σ escrow_amount（Released + To Release + Pending）；跨境走拨款单，本土走钱包流水。',
     items: [
       { f: '资金三段（待结算 / 待放款 / 已放款）', apis: ['v2.payment.get_income_overview', 'v2.payment.get_income_detail', 'v2.payment.get_escrow_detail'], d: '收入状态：CB 0 To Release / 1 Released / 2 Pending；仅 Released 用 date_from / date_to（≤14 天）。' },
-      { f: '拨款 / 钱包摘要', apis: ['v2.payment.get_payout_detail', 'v2.payment.get_wallet_transaction_list'], d: '跨境店 CB 走拨款单，本土店 Local 走钱包流水。' },
+      { f: '拨款 / 钱包摘要', apis: ['v2.payment.get_payout_detail', 'v2.payment.get_wallet_transaction_list'], d: '跨境店 CB 走拨款单，本土店 Local 走钱包流水。两个接口查询窗口各不超过 15 天，长周期要分窗并翻页。' },
       { f: '趋势 / 预测 / 店铺汇总', apis: [], d: '本地同源聚合（finAgg / finTrendSvg / finForecast）。' }
     ]
   },

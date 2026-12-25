@@ -208,6 +208,7 @@ function ozCsAct(d){
   input.dispatchEvent(new Event('input',{bubbles:true}))
   return input.focus()
  }
+ const persist=ozCheckpoint([x])
  const advance=!chat&&d.act==='ozCsNext'
  if(rv&&d.act==='ozCsHandle')x.handled=!x.handled
  else if(chat&&d.act==='ozCsRead')x.unread=false
@@ -223,10 +224,13 @@ function ozCsAct(d){
    if(!dialog.open||dialog.querySelector('[data-act="ozCsSend"]')?.dataset.key!==d.key||!ozCsEditable(x)||input.dataset.csDraft!==ozCsDraftKey(x))return notify('请重新核实记录')
    x[rv?'reply':'answer']=t
    x.status=rv?'已回复':'已回答'
-   dialog.close()
   }
-  ozCsDraft.delete(ozCsDraftKey(x))
  }else return
+ if(!persist())return
+ if(d.act==='ozCsSend'||advance){
+  if(!chat)dialog.close()
+  ozCsDraft.delete(ozCsDraftKey(x))
+ }
  // 标为已读或回复后，避免筛选变化将编辑器切换到另一位买家。
  if(chat){
   state.ozCsChat=d.key
@@ -237,7 +241,6 @@ function ozCsAct(d){
   }
   state.ozPg=1+Math.floor(list.indexOf(x)/ozPage(list).size)
  }
- ozSave()
  render()
  notify('已更新本地演示记录 · '+x.id)
  const target=advance&&next()

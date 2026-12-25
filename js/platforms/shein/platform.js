@@ -1,6 +1,6 @@
 // SHEIN 平台描述符：托管供货型菜单树 —— 供款与上新、备货与库存为核心，另有活动报名 / 调价；无广告 / 联盟 / 内容
 (window.TENGO_PLAT=window.TENGO_PLAT||{}).shein={
- key:'shein',
+ key:'shein',dispatchSummary:()=>pkFulSummary(shFlow),
  nav:[
   ['ChartNoAxesCombined','经营概览','经营看板 商品表现','经营看板'],
   ['Sparkles','供款与上新','供款提报 选款结果 上新计划','供款提报'],

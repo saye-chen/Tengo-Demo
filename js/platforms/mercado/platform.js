@@ -1,6 +1,6 @@
 // 美客多平台描述符：多店运营型菜单树 —— 经营概览含卖家信誉，客户运营（问答 / 评价 / 会话）是一级模块
 (window.TENGO_PLAT=window.TENGO_PLAT||{}).mercado={
- key:'mercado',
+ key:'mercado',dispatchSummary:()=>pkFulSummary(mlFlow),
  nav:[
   ['ChartNoAxesCombined','经营概览','经营看板 商品分析 流量分析 卖家信誉','经营看板'],
   ['Box','商品管理','采集箱 在线商品 发布记录 模板管理','采集箱'],

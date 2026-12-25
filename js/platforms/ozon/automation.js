@@ -7,7 +7,7 @@ const ozAutoNow=()=>{const m=String(nowStr()).match(/(\d{1,2}:\d{2}(?::\d{2})?)/
 const OZ_AUTO_TRIG={
  ad:{label:'广告表现',desc:'未结束广告活动 ROAS 低于下限（按 14 天累计）',thrLabel:'ROAS 下限（14 天）',unit:'',thr:2.8,max:3,defName:'广告止损',defDesc:'ROAS 低于下限的运行中广告活动：可暂停投放、下调周预算 20% 或生成提醒；已暂停 / 已结束活动不处理。',defMode:'confirm',acts:['pause_ad','edit_budget','notify'],src:'广告投放（Performance API /api/client/statistics）'},
  ad_scale:{label:'广告放量',desc:'广告活动 ROAS 达标（运行中可上调预算，已暂停可恢复投放）',thrLabel:'ROAS 达标线（≥ 14 天）',unit:'',thr:4,max:3,defName:'广告放量扩投',defDesc:'ROAS ≥ 达标线的广告活动：运行中上调周预算 20%，已暂停可恢复投放；确认后生效。',defMode:'confirm',acts:['edit_budget','notify'],src:'广告投放（Performance API /api/client/statistics）'},
- stock:{label:'库存阈值',desc:'卖家仓 / 合作仓可售库存低于安全线',thrLabel:'库存安全线（≤）',unit:'件',thr:20,max:5,defName:'低库存补货',defDesc:'卖家仓（FBS）与合作仓（FBP / rFBS）库存低于安全线时，按安全线 2 倍补货并提醒；FBO 仓库存由平台管理不可改，只提醒改用 FBO 补货。',defMode:'confirm',acts:['adjust_stock','notify'],src:'在线商品（/v2/products/stocks）'},
+ stock:{label:'库存阈值',desc:'卖家仓 / 合作仓可售库存低于安全线',thrLabel:'库存安全线（≤）',unit:'件',thr:20,max:5,defName:'低库存补货',defDesc:'卖家仓（FBS / rFBS）库存低于安全线时，按安全线 2 倍补货并提醒；FBO 仓库存由平台管理不可改，只提醒改用 FBO 补货。',defMode:'confirm',acts:['adjust_stock','notify'],src:'在线商品（/v2/products/stocks）'},
  fbo:{label:'FBO 补货',desc:'FBO 仓库存低于安全线，生成供货单草稿',thrLabel:'FBO 安全线（≤）',unit:'件',thr:30,max:5,defName:'FBO 低库存补货',defDesc:'FBO 仓库存低于安全线的在售商品卡，生成 FBO 供货单草稿（待预约时间窗），由人工确认送货；已有草稿的不重复生成。',defMode:'confirm',acts:['supply_draft','notify'],src:'仓储与供货（/v2/draft/create/info）'},
  cover:{label:'可售天数',desc:'按近 14 天日均销量算现货可售天数（不含在途）低于阈值，按销速补货',thrLabel:'可售天数（≤）',unit:'天',thr:7,max:5,defName:'按可售天数补货',defDesc:'可售天数 = 渠道现货 ÷ 近 14 天日均销量，≤ 阈值的在售商品：平台仓（FBO / FBP）按 日均 ×（备货提前期 + 安全天数）− 库存 − 在途 生成供货单草稿（已有草稿幂等跳过）；卖家仓（FBS / rFBS）把该仓库存补到目标值；需确认后落库。',defMode:'confirm',acts:['supply_draft','adjust_stock','notify'],src:'经营看板 · 仓储与供货（/v1/analytics/turnover/stocks · /v1/analytics/stocks · /v3/supply-order/list）'},
  price:{label:'价格指数',desc:'价格指数处于不利区间，售价高于市场',thrLabel:'价格指数下限（≥）',unit:'',thr:1.3,max:10,defName:'价格指数守护',defDesc:'价格指数 ≥ 下限的在售商品卡，按当前售价下调 8%（取整到 10₽），不得低于促销限制 minPrice；已接近最低价转人工。',defMode:'confirm',acts:['reprice','notify'],src:'在线商品（/v1/product/info/price-index · /v1/product/import/prices）'},
@@ -217,7 +217,7 @@ function ozAutoRunTriggerTxt(r){
  return t[r.trig]||'定时巡检 · 每 30 分钟'
 }
 const ozAutoCampRoas=c=>c.spend>0?c.revenue/c.spend:0
-const ozAutoSellerKeys=p=>Object.keys(p.stocks||{}).filter(k=>k!=='FBO')
+const ozAutoSellerKeys=p=>Object.keys(p.stocks||{}).filter(k=>['FBS','rFBS'].includes(k))
 const ozAutoSellerStock=p=>ozAutoSellerKeys(p).reduce((n,k)=>n+(+p.stocks[k]||0),0)
 // 演示日 2026-12-16 15:00 为「现在」：折扣申请等待时长、距活动开始 / 凭证到期天数都按这个基准算
 const OZ_AUTO_AT=Date.UTC(2026,11,16,15,0)
@@ -293,7 +293,7 @@ function ozAutoActPlan(k,h,rule){
   const pd=c.prod;if(!pd)return {guard:'该对象不是商品卡，无法补货'}
   if(!c.adjustWh||c.adjustTo==null)return {guard:'该对象没有可补货的卖家仓 / 合作仓（FBO 仓库存由平台管理，请改用「生成供货单草稿」）'}
   if(c.adjustTo<=c.adjustFrom)return {guard:`库存 ${c.adjustFrom} 已达目标 ${c.adjustTo} 件（幂等跳过）`}
-  return {act:`补货 ${c.adjustFrom} → ${c.adjustTo} 件（${c.adjustWh}）`,plan:{kind:'stock',shop:pd.shop,offerId:pd.offerId,wh:c.adjustWh,to:c.adjustTo},detail:c.adjustDetail||''}
+  return {act:`补货 ${c.adjustFrom} → ${c.adjustTo} 件（${c.adjustWh}）`,plan:{kind:'stock',shop:pd.shop,offerId:pd.offerId,wh:c.adjustWh,from:c.adjustFrom,to:c.adjustTo},detail:c.adjustDetail||''}
  }
  if(k==='supply_draft'){
   const pd=c.prod;if(!pd)return {guard:'该对象不是商品卡，无法生成供货单草稿'}
@@ -384,7 +384,7 @@ function ozAutoEval(rule,allScope){
    const total=ozAutoSellerStock(p);if(total>thr)return
    const wh=keys.sort((a,b)=>(+p.stocks[b]||0)-(+p.stocks[a]||0))[0]
    const factor=ozAutoParam(rule,'adjust_stock'),to=Math.round(thr*factor)
-   hits.push({shop:p.shop,target:`${p.name}（${p.offerId}）`,tid:ozPk(p),reason:`卖家仓可售库存 ${total} ≤ 安全线 ${thr}（${keys.map(k=>k+' '+p.stocks[k]).join(' · ')}）`,ctx:{prod:p,adjustWh:wh,adjustFrom:total,adjustTo:to,adjustDetail:`按安全线 × ${factor} 倍补到 ${wh} 仓（${to} 件，+${to-total} 件）`,notice:`补货提醒：${esc(p.name)}（${esc(p.offerId)}）卖家仓库存 ${total} ≤ 安全线 ${thr}`}})
+   hits.push({shop:p.shop,target:`${p.name}（${p.offerId}）`,tid:ozPk(p),reason:`卖家仓可售库存 ${total} ≤ 安全线 ${thr}（${keys.map(k=>k+' '+p.stocks[k]).join(' · ')}）`,ctx:{prod:p,adjustWh:wh,adjustFrom:+p.stocks[wh],adjustTo:+p.stocks[wh]+to-total,adjustDetail:`按安全线 × ${factor} 倍补到 ${wh} 仓（${to} 件，+${to-total} 件）`,notice:`补货提醒：${esc(p.name)}（${esc(p.offerId)}）卖家仓库存 ${total} ≤ 安全线 ${thr}`}})
   })
  }else if(rule.trig==='fbo'){
   const items=prods().filter(p=>'FBO' in p.stocks);out.scanned=items.length
@@ -411,7 +411,7 @@ function ozAutoEval(rule,allScope){
     if(dup)return hits.push({...base,guard:`已有该商品的 ${r.whKind} 供货单草稿（幂等跳过），请到「仓储与供货 / FBO供货单」转供货单并预约时间窗`})
     hits.push({...base,ctx:{prod:p,supplyWh:r.whId,supplyKind:r.whKind,supplyUnits:Math.max(1,r.suggest),supplyDetail:`按 日均 ${r.daily.toFixed(1)} 件 ×（备货 ${cfg.lead} 天 + 安全 ${cfg.safe} 天）− 库存 ${r.stock} − 在途 ${r.transit} 计算，草稿 ${Math.max(1,r.suggest)} 件待预约时间窗`,notice}})
    }else{
-    hits.push({...base,ctx:{prod:p,adjustWh:r.stockKey,adjustFrom:r.stock,adjustTo:Number(p.stocks[r.stockKey])+r.suggest,adjustDetail:`按 日均 ${r.daily.toFixed(1)} 件 ×（备货 ${cfg.lead} 天 + 安全 ${cfg.safe} 天）− 当前 ${r.stockKey} 库存 ${r.stock}，补 ${r.suggest} 件`,notice}})
+    hits.push({...base,ctx:{prod:p,adjustWh:r.stockKey,adjustFrom:Number(p.stocks[r.stockKey]),adjustTo:Number(p.stocks[r.stockKey])+r.suggest,adjustDetail:`按 日均 ${r.daily.toFixed(1)} 件 ×（备货 ${cfg.lead} 天 + 安全 ${cfg.safe} 天）− 当前 ${r.stockKey} 库存 ${r.stock}，补 ${r.suggest} 件`,notice}})
    }
   })
  }else if(rule.trig==='price'){
@@ -553,10 +553,13 @@ function ozAutoApply(st,rule){
  if(p.kind==='stock'){
   const pd=ozDb.products.find(x=>x.shop===p.shop&&x.offerId===p.offerId)
   if(!pd)return {result:'跳过',reason:'商品卡不存在'}
+  if(!ozAutoSellerKeys(pd).includes(p.wh)||pd.audit!=='已上架')return {result:'跳过',reason:'仅允许已上架的 FBS / rFBS 卖家仓，平台仓请创建供货单'}
+  if(!st.verified||roleOf()!=='管理员'||st.verified!==p.to||p.from!==Number(pd.stocks[p.wh]))return {result:'跳过',reason:'未核实实盘数量或仓位库存已变，未同步'}
   if(!(p.wh in pd.stocks))return {result:'跳过',reason:'商品没有 '+p.wh+' 仓位'}
   const prev=+pd.stocks[p.wh]||0
   if(prev>=p.to)return {result:'跳过',reason:`库存 ${prev} 已达目标（幂等跳过）`}
-  pd.stocks[p.wh]=p.to;ozSave()
+  pd.stocks[p.wh]=p.to
+  if(!ozSave()){pd.stocks[p.wh]=prev;return {result:'失败',reason:'保存失败，库存已恢复'}}
   return {result:'成功',snap:{prev},detail:`${p.wh} 仓库存已补到 ${p.to} 件（/v2/products/stocks）`}
  }
  if(p.kind==='supply_draft'){
@@ -652,6 +655,7 @@ function ozAutoExec(rule,opts){
   const o={shop:st.shop,target:st.target,tid:st.tid,cond:st.reason,act:st.act,actKey:st.actKey||'',api:st.api||'—',plan:st.plan||null,guard:st.guard||'',detail:st.detail||'',result:'',snap:null}
   if(st.guard){o.result='跳过';o.detail=st.guard}
   else if(dry){o.result='仅判定';o.detail=st.detail||''}
+  else if(st.plan?.kind==='stock'&&!seed&&rule.mode!=='notify'){o.result='待确认';o.detail='仅为建议，按仓盘点后方可同步'}
   else if(seed==='confirm'||(!seed&&rule.mode==='confirm')){o.result='待确认';o.detail=st.detail||''}
   else if(rule.mode==='notify'&&st.plan&&st.plan.kind!=='notify'){o.result='仅判定';o.detail=(st.detail||'')+'（仅提醒模式只执行提醒动作，写动作不落库）'}
   else if(st.plan&&st.plan.kind==='notify'){o.result='成功';o.detail=st.detail||''}
@@ -688,7 +692,14 @@ function ozAutoSeed(){
  return {rules,runs:all,notices:[],seq:{rule:1021,run:seq,notice:100}}
 }
 function ozAutoRecalc(run){const r=ozAutoMakeRun({id:run.ruleId,name:run.ruleName},run.steps,run.scanned,{id:run.id,at:run.at,by:run.by,dry:run.dry,trigger:run.trigger});run.status=r.status;run.stats=r.stats;run.matched=r.matched}
+function ozStockReview(run){
+ const stock=run.steps.filter(s=>s.result==='待确认'&&s.plan?.kind==='stock')
+ if(!stock.length)return ozAutoApproveRun(run)
+ const rows=stock.map(({plan:p},i)=>`<p>${esc(ozShop(p.shop).name)} · ${esc(p.offerId)} · ${esc(p.wh)} 仓</p><label>建议 ${esc(p.to)} 件 · 盘点可售数 <input type="number" min="0" id="ozCount${i}" placeholder="留空跳过"></label>`)
+ modal('复核卖家仓可售数','<p>实盘数与建议一致才能同步，平台仓请走供货单。其余待确认动作同时执行。</p>'+rows.join('')+btn('确认执行','ozAStockConfirm',run.id,'primary'))
+}
 function ozAutoApproveRun(run){
+ if(roleOf()!=='管理员')return notify('仅管理员可审批')
  const A=ozAutoDb(),rule=A.rules.find(r=>r.id===run.ruleId)||{id:run.ruleId,name:run.ruleName}
  run.steps.forEach(st=>{
   if(st.result!=='待确认')return
@@ -1112,7 +1123,13 @@ function ozAutoAct(d){
  if(d.act==='ozARunDetail'){ozAutoRunDetail(k);return true}
  if(d.act==='ozAApprove'){
   if(roleOf()!=='管理员'){notify('当前角色（'+roleOf()+'）无权审批自动化动作，请切换到管理员');return true}
-  const run=A.runs.find(r=>r.id===k);if(!run)return true;dialog.close();ozAutoApproveRun(run);return true
+  const run=A.runs.find(r=>r.id===k);if(!run)return true;dialog.close();ozStockReview(run);return true
+ }
+ if(d.act==='ozAStockConfirm'){
+  const run=A.runs.find(x=>x.id===k)
+  if(!run||roleOf()!=='管理员')return true
+  run.steps.filter(s=>s.result==='待确认'&&s.plan?.kind==='stock').forEach((s,i)=>s.verified=Number($('#ozCount'+i)?.value)||0)
+  dialog.close();ozAutoApproveRun(run);return true
  }
  if(d.act==='ozAReject'){
   if(roleOf()!=='管理员'){notify('当前角色（'+roleOf()+'）无权审批自动化动作，请切换到管理员');return true}

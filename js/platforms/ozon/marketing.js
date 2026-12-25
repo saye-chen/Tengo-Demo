@@ -1014,7 +1014,8 @@ function ozMktDo(kind){
   for(const {tr} of picks){
    const [sh,o]=tr.dataset.pk.split('|'),shop=+sh,p=ozDb.products.find(x=>x.shop===shop&&x.offerId===o)
    const price=Math.round(+((tr.querySelector('[data-ozp]')||{}).value||0)),stock=+((tr.querySelector('[data-ozs]')||{}).value||0)
-   if(!p)return notify('商品卡不存在：'+o)
+   if(!p||p.audit!=='已上架'||!ozInScope(shop)||roleOf()==='只读')return notify('请重新核对店铺与上架状态：'+o)
+   if(stock>ozStockOf(p))return notify(o+' 的活动库存超过当前可售数，请重新确认')
    if(!(price>0))return notify(o+' 的活动价必须大于 0')
    if(!a.clear&&price<p.minPrice)return notify(o+' 的活动价低于促销限制（最低价 '+ozMoney(p.minPrice)+'）')
    if(!Number.isFinite(stock)||stock<0||stock%1)return notify(o+' 的活动库存必须为非负整数')
@@ -1022,8 +1023,10 @@ function ozMktDo(kind){
    add.push({shop,offerId:o,price,stock:Math.min(stock,ozStockOf(p)),at:nowStr().slice(5,16)})
   }
   if(!add.length)return notify('所选商品都已在活动中')
+  const persist=ozCheckpoint([a])
   a.members=(a.members||[]).concat(add);a.autoAdd=(a.autoAdd||[]).filter(m=>!add.some(x=>x.shop===m.shop&&x.offerId===m.offerId))
-  ozSave();dialog.close();notify('已加入活动「'+a.name+'」'+add.length+' 个商品（/v1/actions/products/activate）');render();return
+  if(!persist())return
+  dialog.close();notify('已加入活动「'+a.name+'」'+add.length+' 个商品（/v1/actions/products/activate）');render();return
  }
  if(kind==='autoAdd'){
   const a=ozDb.actions.find(x=>x.id===val('ozAAS'));if(!a)return

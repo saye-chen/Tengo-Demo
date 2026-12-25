@@ -53,9 +53,10 @@ Object.assign(API_DOCS, {
   '公共/订单管理': {
     title: '公共订单管理',
     auth: '店铺级 order.* / logistics.* / returns.*',
-    note: '公共视角下的订单协作，接口范围与「订单管理」模块一致。',
+    note: '六平台履约入口从各工作台派生，明细和操作仅适用于 Shopee。',
     items: [
-      { f: '公共订单列表 / 详情 / 备注', apis: ['get_order_list', 'get_order_detail', 'get_package_detail'], d: '按订单号计数，另有未付款及超时关闭样本。' },
+      { f: '跨平台待办', apis: [], d: 'Shopee 按包，Ozon 按货件，其他平台按可操作订单。不合计异类对象。' },
+      { f: 'Shopee 订单列表 / 详情 / 备注', apis: ['get_order_list', 'get_order_detail', 'get_package_detail'], d: '按订单号计数，另有未付款及超时关闭样本。' },
       { f: '取消 / 发货 / 物流 / 售后', apis: ['v2.order.cancel_order', 'v2.order.handle_buyer_cancellation', 'get_shipping_parameter', 'ship_order', 'create_shipping_document', 'get_shipping_document_result', 'v2.logistics.get_tracking_info', 'get_return_list', 'get_return_detail'], d: '与订单管理各页共用同一套接口口径。' }
     ]
   },
