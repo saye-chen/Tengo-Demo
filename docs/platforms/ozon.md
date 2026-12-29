@@ -58,6 +58,12 @@ flowchart TD
 - 价格：改价走 `/v1/product/import/prices`（同商品每小时最多 10 次演示约束）；建议价不得低于促销最低价，划线价 ≥ 售价。
 - 模板：无「套用模板到已有草稿」；模板管理只做「按模板创建商品（生成新草稿）」与「草稿存为模板」；被引用模板删除受保护。
 
+#### 规格与分组核验
+
+草稿的 `tier` 定义维度，`skus` 保存组合、启停与独立报价。公共素材按序号分配，单行可覆盖主图。创建分组或加入已有分组时，先记录 `intendedModel`，在发布记录核验后才将型号写入 `model`。独立发布不加入分组。商家可在在线商品维护规格和媒体，通过变更记录查询或恢复。恢复是新的模拟变更，检测到后续修改时阻止覆盖。
+
+当前为离线演示，类目选项并非实时字典。对接时按 [Seller API](https://docs.ozon.ru/api/seller/en/) 读取类目、类型和可变特征，结合 [型号规则](https://docs.ozon.ru/global/zh-hans/products/upload/merging-products/intro/) 核实适用的合并属性。商品导入、审核和买家端结果分开判断。
+
 ### 3.2 其他关键流程
 
 - **营销**：平台活动（`/v1/actions*`）· 我的促销（`/v1/seller-actions/*`，5 种机制含促销码）· 促销码只读聚合（卖家码 + 平台活动码）；创建入口唯一（我的促销 → 新建促销 3 步向导）；批量策略为平台活动页内 tab，按 SKU 逐项校验后报名。
@@ -145,6 +151,9 @@ flowchart TD
 
 #### AI自动化（`ozon/AI自动化`）
 
+- **变体巡检** → Tengo 自研；Tengo 自研，与在线商品共用当前范围的缺失组合、重复规格、库存低于 10 件和最高售价超过最低售价 1.3 倍提示，仅提醒。搜索命中单件时按范围内完整分组计算。
+
+
 自动化 = 触发源扫描当前 ozDb → 条件判定 → 护栏 → 原子动作链（任意勾选、排序、组合，按序逐个执行）→ 全自动 / 需确认 / 仅提醒 → 执行记录 / 提醒中心，可撤销、可追溯；只编排 Ozon 各模块已有的原子能力：有接口的动作可全自动或审批后执行，只有卖家后台入口的动作只提醒或跳过并写明原因。每个演示日首次进入 Ozon 自动巡检一次（幂等）；与广告策略自动运行对同一活动当日互斥。
 
 - **自动化概览（6 个 KPI + 每日自动巡检条 + BI 看板（SVG 趋势 / 环形分布 / 规则效能 / 护栏拦截 TOP）+ 规则运行态 + 最近执行 + 最新提醒 + 护栏与能力边界）** → —（无直接接口）；KPI、近 7 天执行趋势（按天 × 结果）、动作结果分布、规则效能、护栏拦截原因全部由 ozDb.automation.runs 实时汇总；每日巡检：每个演示日首次进入 Ozon 时对「运行中且今日未巡检」的规则各执行一轮并落提醒（ozAutoTick，幂等）。执行记录时间统一落在演示日 2026-12-16。
@@ -178,7 +187,8 @@ Ozon 没有 Shopee 式的「全球商品」层：一店一 Client-Id、一店一
 - **从公共素材库 / 选品商城认领至 Ozon** → —（无直接接口）；自研：按勾选的 Ozon 店铺各生成一份草稿（一店一草稿），带入货源名称、建议售价（¥ → ₽ 折算）、成本与主图素材，类目按货源类目做演示映射。
 - **新建空白草稿 / 编辑草稿** → `/v1/description-category/tree`、`/v1/description-category/attribute`、`/v1/description-category/attribute/values`；类目经类目树选择，属性按类目必填项渲染；品牌来自品牌字典（非品牌填「Нет бренда」）。演示环境属性值为本地输入，正式接入需按字典值提交。
 - **发布预检（offer_id 唯一 / 类目必填属性 / 主图 / 价格与促销限制 / 发货仓 / 重量尺寸 / 品牌 / 服装鞋靴尺码表）** → `/v3/product/list`、`/v3/product/info/list`；本地校验：offer_id 不得与店铺商品卡或其他草稿重复；售价不得低于促销限制（最低价）。
-- **发布（单条 / 批量）→ 生成发布任务** → `/v3/product/import`；一份草稿 = 一条发布任务（PB-xxxx，字段 draftId / shop / offerId / status / audit / attempt / operator），提交后草稿进入「发布中」；Ozon 没有全球商品层，多规格按变体 offer_id 组成 items[]，本地模拟整批导入结果，不跨店合并。
+- **规格与变体、图片继承及分组预检** → `/v1/description-category/tree`、`/v1/description-category/attribute`、`/v1/description-category/attribute/values`、`/v3/product/import`；官方 API 已核验：按类目与商品类型识别 is_aspect、字典值及必填项。导入文档明确描述属性 9048 合卡条件，不能跨类目硬编码。Tengo 自研组合、批量定价、素材序号、包装覆盖、启停与货号生成；Demo 模拟类目和字典，1500 个组合为本地编辑上限。跨页批改仅作用于勾选行，重复条码定位到对应页。类目切换在保存草稿后生效。
+- **发布（单条 / 批量）→ 生成发布任务** → `/v3/product/import`；每份草稿每店一条本地任务。启用组合按 offer_id 分批，每批最多 100 个商品；确认失败才可重发，待核实只查询。
 - **已发布后「再发布」（同款上其他店铺 / 同店新货号）** → `/v3/product/import`；自研：已发布 / 部分成功的草稿选目标店铺（可多选）复制成新草稿，清空 taskId / pubState / productOfferId 并重映射发货仓；offer_id 在目标店未占用则沿用，同店或已有同货号自动顺延 -2、-3；新草稿仍需走预检 → 发布，不直接改原商品卡。
 - **存为模板 / 按模板创建** → —（无直接接口）；草稿编辑弹窗左栏「存为模板」：把当前草稿的名称 / 品牌 / 类目与属性 / 规格 SKU（采购成本）/ 主图 / 价格 / 物流与库存 / 尺码表 / 详情存成一份商品模板（适用类目 = 草稿类目，适用店铺 = 全部店铺，货号前缀取草稿 offer_id 前两段）；反向在「模板管理 → 商品模板 → 创建商品」选目标店铺生成草稿（来源「模板创建」，每店 1 份）。草稿不提供「套用模板」入口。
 - **尺码表（服装 / 鞋靴类目草稿）** → —（无直接接口）；服装 / T恤、鞋靴 / 运动鞋叶子类目的草稿编辑弹窗有「尺码表」区块：从启用中且类目 / 店铺匹配的尺码表模板中选择（ozDb.templates 中 type=sizechart），保存到草稿 sizeChartTplId；发布预检校验「尺码表（服装 / 鞋靴类目）」。
@@ -189,9 +199,11 @@ Ozon 没有 Shopee 式的「全球商品」层：一店一 Client-Id、一店一
 
 #### 在线商品（`ozon/商品管理/在线商品`）
 
-Ozon 没有全球商品层，导入（/v3/product/import）成功后生成的商品卡就是在售商品本体，以 offer_id（卖家货号）+ sku（平台分配）标识；页面分「商品资料 / 价格 / 库存」三个视图，操作同一批商品卡。
+Ozon 没有全球商品层，导入（/v3/product/import）成功后仍需核验审核及可售状态，以 offer_id（卖家货号）+ sku（平台分配）标识；页面分「商品资料 / 价格 / 库存」三个视图，操作同一批商品卡。
 
 - **【商品资料】列表 / 搜索 / 审核状态筛选** → `/v3/product/list`、`/v3/product/info/list`；已上架 / 审核中 / 被拒 / 草稿 / 归档（filter.visibility）；用 last_id 游标分页，limit ≤ 1000，按 offer_id / product_id 过滤时每次最多 1000 个且只能用一组标识符；总数字段为 total_items（原 total 已下线）。
+- **【商品资料】商品卡与变体管理** → `/v3/product/info/list`、`/v4/product/info/attributes`；官方 API 已核验：查询商品与属性，model_info 具体分组子字段待核验。Tengo 自研分组、默认展示项、价格区间、库存汇总、缺失组合补建、复制草稿及 SKU 成交下钻。评价和评分仅作模拟。从独立商品追加变体时保留来源货号，按同店、类目、品牌和型号复核原商品。
+- **【商品资料】合并、拆分、编辑与恢复** → `/v3/product/import`、`/v1/product/attributes/update`；全量更新需完整资料，局部更新不能删除已有属性。已入仓或售出的变体属性受限。官方能力待核验：存量合并值局部可写性、拆分和买家端结果。Demo 模拟提交、审核、分组核验与恢复，拆分保留真实规格，恢复前检查快照，不提供平台撤销承诺。拆分预览显示保留件数，修改合并条件后需重新确认。处理中保护关联商品，恢复时复核当前分组。
 - **【商品资料】商品卡详情** → `/v3/product/info/list`；ozProductModal()：左侧商品卡概况 / 价格（划线 / 促销限制 / 价格指数 / 建议价 / 成本价 · 毛利）/ 分仓库存 / 价格调整记录，右侧主图、基础信息、类目属性（按字典标注必填与缺失）、SKU 规格、商品详情、物流与包装（体积重 / 计费重）；审核被拒原因置顶；弹窗内可直达编辑商品、改价、改成本、改库存、查询审核结果、重新提交审核、归档。
 - **【商品资料】成本绑定（成本价 · 毛利列 / 改成本 / 批量改成本）** → —（Tengo 自研，无 Ozon 接口）；采购成本（CNY / 单件）是内部经营字段，不调用 Ozon API、不回写平台；列表展示成本价与毛利率，单卡弹窗 / 批量弹窗实时预览；草稿 / 货源成本随 `/v3/product/import` 建卡带入（`costSrc=draft`），用户保存后标「本店填写」，修改记录写入 `ozDb.costLog`（最近 200 条）；毛利率 =（售价折合人民币 − 平台费用 13.0% − 采购成本）÷ 售价折合人民币（佣金 11.5% + 收单 1.5% 演示费率，未扣物流、广告、退货）；修改成本不改变审核状态、不写价格调整记录，绑定后立即用于利润分析采购成本与 CSV 导出。
 - **【商品资料】编辑商品（名称 / 品牌 / 类目属性 / 价格 / 分仓库存）** → `/v3/product/import`、`/v1/product/import/prices`、`/v2/products/stocks`；本地换类目后需重新校验，已发布商品可变更范围待核对；类目属性按 /v1/description-category/attribute 必填项校验；资料变更后重新进入「审核中」，价格变更写价格调整记录，FBO 仓位只读。
@@ -206,11 +218,14 @@ Ozon 没有全球商品层，导入（/v3/product/import）成功后生成的商
 - **【库存】改库存 / 批量设置仓位库存** → `/v2/products/stocks`；每行 warehouse_id + offer_id + stock（单次最多 100 对，仅 FBS / rFBS 卖家仓）；FBO 平台仓只读、修改会被拒绝；具体限频待核对；批量按同一仓位写入相同数量。
 - **【库存】零库存补货提醒** → —（无直接接口）；列出可售库存为 0 的 offer_id；FBO 缺货跳转 FBO 供货单补货，卖家仓直接改库存。
 - **去采集箱发布** → `/v3/product/import`；新商品统一从采集箱走（认领 / 新建草稿 → 编辑完善 → 预检 → 发布）。
-- **自研 / 本地逻辑**：ozDb.products、ozDb.priceLog 与 ozDb.costLog 持久化于 localStorage tengo.ozon.v1；ozSuggestPrice()：售价 ÷ 指数 取整到 10 ₽（仅演示）；ozMinAge() 按 offer_id 稳定派生促销限制距今天数；审核状态本地模拟流转；采购成本绑定（ozCostModal / ozOlBulkCostModal / ozDo('cost') / ozDo('olBulkCost')）为 Tengo 自研。
+- **自研 / 本地逻辑**：ozDb.products、ozDb.priceLog 与 ozDb.costLog 持久化于 localStorage tengo.ozon.v1；ozSuggestPrice()：售价 ÷ 指数 取整到 10 ₽（仅演示）；ozMinAge() 按 offer_id 稳定派生促销限制距今天数；审核状态本地模拟流转；采购成本绑定（ozCostModal / ozOlBulkCostModal / ozDo('cost') / ozDo('olBulkCost')）为 Tengo 自研；共用商品卡（ozCardGroup / ozCardAgg / ozCardMergeModal / ozCardMergeApply / ozCardSplitModal / ozCardSplitApply / ozCardUndo，合并记录 ozDb.mergeLog）为本地模拟，类目变体特征表 OZ_VARIANT_ATTRS 见 data.js。
 
 #### 发布记录（`ozon/商品管理/发布记录`）
 
-一份草稿 = 一家店一次 /v3/product/import 提交 = 一条发布任务（PB-xxxx）；Ozon 没有「全球商品」层，因此没有跨店子任务。任务状态：处理中 / 成功 / 部分成功 / 失败 / 待核实（RESULT_UNKNOWN 查询超时）。具体限额待核对，参考 /v4/product/info/limit 查询。
+- **核验分组与商品变更记录** → `/v1/product/import/info`、`/v3/product/info/list`；导入结果与商品审核分开。Demo 模拟分组变更查询、失败重检和恢复，商品变更记录按操作类型筛选，平台买家端结果需另核对。导入结束后可将仍待分组的商品保留为独立展示，仅调整 Demo 分组意向，不清空平台属性。买家端展示由商家人工核对并记录差异，属于 Tengo 自研。
+
+
+一份草稿 = 一家店按需分批 /v3/product/import 提交 = 一条发布任务（PB-xxxx）；Ozon 没有「全球商品」层，因此没有跨店子任务。任务状态：处理中 / 成功 / 部分成功 / 失败 / 待核实（RESULT_UNKNOWN 查询超时）。具体限额待核对，参考 /v4/product/info/limit 查询。
 
 - **状态看板（全部 / 处理中 / 成功 / 失败 / 待核实）+ 近 7 天发布量折线** → —（无直接接口）；统计基于当前店铺范围；折线按任务 createdAt 的日期分桶。
 - **列表筛选（搜索 / 店铺 / 提交人 / 时间范围 / 状态 tab / 分页 10 条）** → —（无直接接口）；搜索任务ID / 商品 / offer_id / 草稿ID / 失败原因；勾选跨页保留，切换筛选后不可见项自动剔除。
@@ -222,6 +237,9 @@ Ozon 没有全球商品层，导入（/v3/product/import）成功后生成的商
 - **自研 / 本地逻辑**：ozDb.publishTasks（localStorage tengo.ozon.v1）；ozPubSettle()：逐货号模拟成功、部分成功、失败及待核实；已成功项保留原商品卡和审核状态；ozPubKick() 1.5 秒后模拟平台处理完成；旧缓存 imports 逐行迁移为 publishTasks。
 
 #### 模板管理（`ozon/商品管理/模板管理`）
+
+- **规格预设与素材复用** → Tengo 自研；按类目选择变体维度，复用矩阵、采购成本、启用标记、素材序号和包装覆盖。生成草稿后按店核对货号和型号。套用前检查类目和规格维度。
+
 
 四类本地模板：商品模板（TP-1xx）/ 物流模板（TP-2xx）/ 定价模板（TP-3xx）/ 尺码表模板（TP-4xx）。商品模板只存引用槽（logisticsTplId / pricingTplId / sizeChartTplId）不存副本；作用域 = 适用类目 × 适用店铺；模板是商品骨架，只能按模板「创建商品」生成采集箱草稿（每店 1 份），不回写已发布商品卡；反过来采集箱草稿可「存为模板」。
 
@@ -251,9 +269,12 @@ Ozon 没有全球商品层，导入（/v3/product/import）成功后生成的商
 - **分组 KPI（3 组 × 4 格：促销结果 / 进行中 / 待处理与自动化）** → `/v1/actions`、`/v1/seller-actions/list`；促销带动成交 / 促销订单 / 参与买家 / 覆盖商品取我的促销 stats；进行中促销 / 平台活动 / 已加入活动商品 / 生效中促销码；待处理折扣申请 / 3 天内结束促销 / 已暂停促销 / 运行中批量策略。每格可点直达对应页或页内 tab（ozMkGo）。
 - **店铺营销表现 BI 表（全部已授权店铺）** → `/v1/actions`、`/v1/seller-actions/list`、`/v2/actions/discounts-task/list`；按促销成交降序：占比条 + 占比%、促销订单、促销买家、客单价、进行中促销（待开始 / 共 N 个）、进行中平台活动（已加入 · 自动）、生效中促销码（核销）、待处理折扣申请；多店带合计行、单店范围隐藏合计；超过 5 家每页 5 家分页（ozMvPage，共 N 家 · 第 x / y 页 · 上一页 / 下一页）；「看促销 →」切到单店并直达我的促销（ozMvShop），单店范围可「查看全部店铺」（ozMvShopAll）；范围跟随顶部主体 / 市场 / 店铺。
 - **未来 14 天营销节奏 · 待办与提醒 · 成交 TOP 5 · 按机制分布 · 快捷新建** → `/v1/actions`、`/v1/seller-actions/list`；节奏柱图 = 每天生效中的我的促销（进行中 / 待开始）+ 平台活动（进行中 / 即将开始）；待办列折扣申请 / 3 天内结束促销 / 7 天内结束平台活动 / 可恢复的已暂停促销；TOP 5 按 stats.gmv 排序可点开促销详情；机制分布给出 5 机制促销数、进行中数、成交额；快捷新建 5 机制直接预选打开向导（ozPromoNewMech）+ 参加平台活动。
-- **自研 / 本地逻辑**：ozMktOverview() / ozMvCell / ozMvBlk / ozMdOfDay / ozEndLeft（marketing.js）；数据来源 ozDb.actions / ozDb.promos / ozCodeRows() / ozDb.discountTasks / ozDb.strategies；样式 ozMv*（css/ozon.css，第 110 轮）。
+- **自研 / 本地逻辑**：ozMktOverview() / ozMvCell / ozMvBlk / ozMdOfDay / ozEndLeft（marketing.js）；数据来源 ozDb.actions / ozDb.promos / ozCodeRows() / ozDb.discountTasks / ozDb.strategies；样式 ozMv*（css/ozon.css）。
 
 #### 平台活动（`ozon/营销活动/平台活动`）
+
+- **商品规格识别** → Tengo 自研；按店铺与货号关联本地变体属性，展示当前规格，保留原始业务关联。
+
 
 来自 Ozon 的促销（/v1/actions）：可手动报名或自动加入；活动价不得低于促销限制（库存清仓除外）；同期参加多个同类活动时买家端取最低价。机制分「折扣（大促 / 清仓）」与「促销码」两类：促销码活动由 Ozon 平台生成并统一发放促销码，卖家只能报名商品、不能改码。页内第 5 个 tab「批量策略」是 Tengo 自研编排（非平台 API）。
 
@@ -264,9 +285,12 @@ Ozon 没有全球商品层，导入（/v3/product/import）成功后生成的商
 - **自动加入清单（添加 / 取消）与活动级开关** → `/v1/actions/auto-add/products/candidates`、`/v1/actions/auto-add/products/update`、`/v1/actions/auto-add/products/delete`；只列价格指数有利 / 中等（< 1.30）的在售商品卡；自动加入价低于最低价不可选。
 - **折扣申请（待处理 / 已同意 / 已拒绝 / 已过期）· 同意 / 驳回** → `/v2/actions/discounts-task/list`、`/v1/actions/discounts-task/approve`、`/v1/actions/discounts-task/decline`；同意即按建议价改价并写调价记录，驳回需填原因。
 - **批量策略 tab（Tengo 自研，非平台 API）：策略列表（状态 chips / 搜索 / 分页）· 新建策略 / 试算 / 运行一轮 / 暂停恢复 / 详情 / 删除** → `/v1/actions/products/activate`、`/v1/seller-actions/products/add`；策略驱动：对指定 SKU 逐个校验「已上架 → 活动库存区间 → 活动价 ≥ 促销限制」，通过才提交；跳过原因写入轮次记录，不重复提交。试算只展示判定不改数据。
-- **自研 / 本地逻辑**：ozDb.actions（members / autoAdd / idx / clear；第 106 轮新增 ACT-6921 平台「促销码」机制活动，mech:'促销码' + pcode{code, discount, threshold, once, hidden, used, limit}）· ozDb.discountTasks · ozDb.strategies；ozActionPage / ozM2Info / ozM2Stats / ozM2Toolbar / ozM2CampGrid / ozM2Pager / ozActionCands / ozJoinModal / ozAutoAddModal / ozDiscountTab / ozStrategyBody（marketing.js）。
+- **自研 / 本地逻辑**：ozDb.actions（members / autoAdd / idx / clear；ACT-6921 平台「促销码」机制活动，mech:'促销码' + pcode{code, discount, threshold, once, hidden, used, limit}）· ozDb.discountTasks · ozDb.strategies；ozActionPage / ozM2Info / ozM2Stats / ozM2Toolbar / ozM2CampGrid / ozM2Pager / ozActionCands / ozJoinModal / ozAutoAddModal / ozDiscountTab / ozStrategyBody（marketing.js）。
 
 #### 我的促销（`ozon/营销活动/我的促销`）
+
+- **商品规格识别** → Tengo 自研；按店铺与货号关联本地变体属性，展示当前规格，保留原始业务关联。
+
 
 卖家自建促销（/v1/seller-actions/*）：折扣 / 订单总额折扣 / 促销码 / 多级满额 / 免息分期 5 种机制，独立于平台活动、可叠加；创建后约 12 小时在买家端生效；结束不可延长或重启，同一批商品与另一促销时间重叠会被平台拦截。页面骨架整套对齐 Shopee 店铺营销 UI（ozM2* 组件）：接口信息条 → 带占比的状态统计卡 → 统一筛选条（机制 / 排序 / 搜索 / 清空 / 数据范围 / 显示条数）→ 单列卡（Row1 状态徽标 + 名称 + ID + 机制 + 文字操作；Row2 店铺胶囊 + 起止日期 + 剩余天数 + 进度条；规则行；促销码票 / 商品行（促销价红字 + 划线原价 + –XX%）→ 事实行 → 分页）。
 
@@ -292,6 +316,9 @@ Ozon 没有全球商品层，导入（/v3/product/import）成功后生成的商
 | 广告投放 | `ozon/广告投放` | `js/platforms/ozon/ads.js` | Performance API · 独立广告账户密钥 · api-performance.ozon.ru |
 
 #### 广告投放（`ozon/广告投放`）
+
+- **商品规格识别** → Tengo 自研；按店铺与货号关联本地变体属性，展示当前规格，保留原始业务关联。
+
 
 官方确认支持统计、添加推广商品、优化出价，单账户每天最多 100,000 次请求。此处本机模拟，具体方法、版本、字段与报表配额待接入前核对。
 
@@ -354,6 +381,9 @@ Ozon 没有全球商品层，导入（/v3/product/import）成功后生成的商
 - **自研 / 本地逻辑**：汇总数字全部由 ozPostingVisible / ozSellerJob / ozReturnView 实时派生，不单独存一份；多店铺按顶部范围与店铺 chips 过滤；仅本地演示，接口版本、字段和限制接入前复核。；多店铺与批量处理：货件列表 / 发货交接 / 退货管理均带店铺 chips 筛选（跟随顶部范围）；货件列表勾选导出 CSV；发货交接按「店铺 × 下一步动作」批量执行（需逐件填运单号 / 标记码的自动跳过并列出）；退货管理仅 rFBS 待决策可批量接受 / 批量拒绝（拒绝必填原因）。只读角色不显示勾选列与批量条。
 
 #### 货件列表（`ozon/订单与履约/货件列表`）
+
+- **商品规格识别** → Tengo 自研；按店铺与货号关联本地变体属性，展示当前规格，保留原始业务关联。
+
 
 按店铺读取货件，FBP 与 rFBS 的适用范围待核对。
 

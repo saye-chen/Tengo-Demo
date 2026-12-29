@@ -1,6 +1,6 @@
 // Ozon 平台公共组件、页面分派与操作处理（页面模块：dashboard / products / publish / templates / orders / supplies / marketing / ads / finance / service）
 // 只读角色可用的 Ozon 动作（app.js 加载时并入 RO_ACTS）
-const OZON_RO_ACTS=['ozFinExport','ozFinClear','ozFinView','ozFinDrill','ozFinPayTab','ozFinReconSt','ozFinPTab','ozFinReconPickAll','ozFinReconClearPick','ozFulPick','ozFulGo','ozFulReset','ozCsOpen','ozCsClear','ozCsSelect','ozPg','ozFulPg','ozFilter','ozDetail','ozSort','ozOv','ozDMore','ozDSource','ozCatOpen','ozCatL1','ozCatClose','ozOECatOpen','ozOECatL1','ozOECatClose','ozDTierAdd','ozDTierDel','ozDTierOptAdd','ozDTierOptDel','ozDTierClear','ozDSkuGen','ozDSkuDel','ozPTab','ozPubClear','ozTaskDetail','ozTaskClearPick','ozTplTab','ozTplClear','ozTplClearPick','ozTplCalc','ozTplMore','ozCalcQuick','ozTfCatOpen','ozTfCatL1','ozTfCatClose','ozTfDescPreview','ozProdMore','ozATab','ozAClear','ozARuleDetail','ozARunDetail','ozAdTab','ozAdRange','ozAdExport','ozAdClear','ozMkTab','ozMkMore','ozBizScope','ozCopy','ozStDry','ozASDry','ozTaskBatchExport','ozTkChart','ozOvGo','ozOvShop','ozMkGo','ozMvPage','ozMvShop','ozMvShopAll']
+const OZON_RO_ACTS=['ozVView','ozVPage','ozVTasks','ozVTask','ozFinExport','ozFinClear','ozFinView','ozFinDrill','ozFinPayTab','ozFinReconSt','ozFinPTab','ozFinReconPickAll','ozFinReconClearPick','ozFulPick','ozFulGo','ozFulReset','ozCsOpen','ozCsClear','ozCsSelect','ozPg','ozFulPg','ozFilter','ozDetail','ozSort','ozOv','ozDMore','ozDSource','ozCatOpen','ozCatL1','ozCatClose','ozOECatOpen','ozOECatL1','ozOECatClose','ozDTierAdd','ozDTierDel','ozDTierOptAdd','ozDTierOptDel','ozDTierClear','ozDSkuGen','ozDSkuDel','ozPTab','ozPubClear','ozTaskDetail','ozTaskClearPick','ozTplTab','ozTplClear','ozTplClearPick','ozTplCalc','ozTplMore','ozCalcQuick','ozTfCatOpen','ozTfCatL1','ozTfCatClose','ozTfDescPreview','ozProdMore','ozATab','ozAClear','ozARuleDetail','ozARunDetail','ozAdTab','ozAdRange','ozAdExport','ozAdClear','ozMkTab','ozMkMore','ozBizScope','ozCopy','ozStDry','ozASDry','ozTaskBatchExport','ozTkChart','ozOvGo','ozOvShop','ozMkGo','ozMvPage','ozMvShop','ozMvShopAll','ozGrpMode','ozGrpToggle']
 
 const OZ_BADGE={'部分成功':'warn','待组装':'warn','待交运':'warn','待审核':'info','配送中':'info','已送达':'ok','已取消':'bad','已退货':'warn','已接受':'ok','已拒绝':'bad','待决策':'warn','待处理':'warn','已同意':'ok','已过期':'','已入库':'ok','已退款':'info','已完成':'ok','部分失败':'warn','处理中':'info','成功':'ok','待核实':'warn','失败':'bad','已上架':'ok','审核中':'info','被拒':'bad','草稿':'','归档':'','已归档':'','编辑中':'warn','待发布':'info','发布中':'info','发布失败':'bad','已发布':'ok','运行中':'ok','已暂停':'warn','已结束':'','进行中':'ok','即将开始':'info','待开始':'info','等待付款':'warn','已付款':'ok','需 Premium 订阅':'warn','可下载':'ok','未回复':'warn','已回复':'ok','未回答':'warn','已回答':'ok','待回复':'warn','待预约时间窗':'warn','已预约':'info','运输中':'info','已交接':'ok','售罄':'bad'}
 const ozBadge=s=>`<span class="ozTag ${OZ_BADGE[s]??'info'}">${esc(s)}</span>`
@@ -24,7 +24,7 @@ const ozP=k=>{const s=String(k??''),i=s.indexOf('|');if(i>0){const sh=+s.slice(0
 // 审核通过（/v3/product/info/list）：分配 SKU 并上架；在线商品「查询审核结果」与发布记录「查询审核结果 / 批量重查」共用
 function ozCardAuditApprove(p){
  if(!p||p.audit!=='审核中')return false
- p.audit='已上架';p.sku=p.sku||(1620115000+Math.floor(ozSeed(p.offerId.length*17+13)*800));p.idx=p.idx||1.0;p.share=p.share||0;p.updatedAt=nowStr()
+ p.audit='已上架';p.sku=p.sku||Math.max(1620115000,...ozDb.products.map(x=>+x.sku||0))+1;p.idx=p.idx||1.0;p.share=p.share||0;p.updatedAt=nowStr()
  return true
 }
 function ozPage(list,size=10){
@@ -33,7 +33,7 @@ function ozPage(list,size=10){
  return {pg,pages,total:list.length,rows:list.slice((pg-1)*sz,pg*sz),size:sz}
 }
 function ozPager(r){
- if(r.pages<=1)return ''
+ if(!r.total)return ''
  const opts=[10,20,50].map(n=>`<option value="${n}" ${r.size===n?'selected':''}>${n}</option>`).join('')
  return `<div class="pager"><small>共 ${r.total} 条 · 每页 <select data-ozps aria-label="每页条数">${opts}</select> 条 · 第 ${r.pg} / ${r.pages} 页</small><button type="button" class="text" data-act="ozPg" data-key="${r.pg-1}" ${r.pg<=1?'disabled':''}>上一页</button><button type="button" class="text" data-act="ozPg" data-key="${r.pg+1}" ${r.pg>=r.pages?'disabled':''}>下一页</button></div>`
 }
@@ -350,10 +350,11 @@ function ozDo(kind){
   dialog.close();notify('已提交库存更新：'+p.offerId+' · '+wh+' = '+qty+'（/v2/products/stocks，本地模拟）');render();return
  }
  if(kind==='draftSave'){
-  const d=ozDraftById(val('ozDId'));if(!d)return
+  const original=ozDraftById(val('ozDId'));if(!original||!ozInScope(original.shop))return
+  const d={...original,...(ozEditSnap?.id===original.id?ozEditSnap:{}),history:[...(original.history||[])]};ozEditTiers=ozTierRead()
   if(ozDraftLocked(d))return notify('发布中或已发布的草稿不可修改')
   if(!Number.isSafeInteger(+val('ozDStock'))||+val('ozDStock')<0)return notify('库存须为非负整数')
-  if(ozEditTiers.length&&ozSkuRead().some(x=>!x.offerId||!Number.isSafeInteger(x.stock)||x.stock<0))return notify('请补齐变体货号，库存须为非负整数')
+  if(ozEditTiers.length&&!ozMatrixReview(true))return
   const price=+val('ozDPrice')||0,old=+val('ozDOld')||0,min=+val('ozDMin')||0
   if([price,old,min].some(v=>v<0))return notify('价格不能为负')
   if(old&&price&&old<price)return notify('划线价不能低于售价')
@@ -363,15 +364,35 @@ function ozDo(kind){
   const attrs={};if(d.cat){const keep=(d.attrs||{});ozCatAttrs(d.cat).forEach(([n],ix)=>{const el=document.getElementById('ozDA_'+ix);attrs[n]=n==='品牌'?d.brand:n==='名称'?d.name:(el?el.value.trim():(keep[n]||''))})}
   d.attrs=attrs
   d.price=price;d.oldPrice=old;d.minPrice=min;d.stock=Math.round(+val('ozDStock')||0)
-  d.warehouseId=val('ozDWh')||d.warehouseId;d.weight=+val('ozDWeight')||0;d.dim={l:+val('ozDL')||0,w:+val('ozDW')||0,h:+val('ozDH')||0}
+  d.warehouseId=val('ozDWh')||d.warehouseId;if(!ozStockWritable(ozDraftWh(d)?.kind))d.stock=0;d.weight=+val('ozDWeight')||0;d.dim={l:+val('ozDL')||0,w:+val('ozDW')||0,h:+val('ozDH')||0}
   d.images=[...ozEditImgs]
-  d.desc=val('ozDDesc');d.sizeChartTplId=ozCatNeedsSizeChart(d.cat)?(val('ozDSc')||''):'';d.skuName='';d.tier=ozEditTiers.map(t=>({name:t.name,options:[...t.options]}));d.skus=ozEditTiers.length?ozSkuRead().filter(x=>x.offerId):[]
-  ozEditSkusId=''
+  d.desc=val('ozDDesc');d.sizeChartTplId=ozCatNeedsSizeChart(d.cat)?(val('ozDSc')||''):'';d.skuName='';d.tier=ozEditTiers.map(t=>({name:t.name,options:[...t.options]}))
+  const tnames=d.tier.map(t=>t.name)
+  d.skus=ozEditTiers.length?ozSkuRead().map(x=>({...x,variantAttrs:Object.fromEntries(tnames.map((n,i)=>[n,(x.tiers||[])[i]||'']))})):[]
+  d.groupMode=val('ozVMode')||'create'
+  d.model=d.groupMode==='solo'?'':d.groupMode==='join'?val('ozVTarget'):val('ozDModel')
+  if(ozEditTiers.length&&!d.skus.length)return notify('请先生成规格组合')
+  if(d.groupMode==='join'&&!d.skus.length)return notify('请先添加目标组规格')
+  // 多 SKU（共用商品卡）：类目必须有变体特征、规格名必须来自类目变体特征、型号名称必填，否则不保存
+  if(d.skus.length){
+   const va=ozCatVariantAttrs(d.cat)
+   if(!va.length){return notify('「'+(d.cat||'未选类目')+'」没有平台预设的变体特征，不能开启商品规格 / 合并为一张商品卡')}
+   const bad=d.tier.find(t=>!t.name||!va.includes(t.name))
+   if(bad){return notify('请从类目变体特征（'+va.join(' / ')+'）中选择规格名称')}
+   if(d.groupMode!=='solo'&&!String(d.model||'').trim()){return notify('请填写「型号名称（合并为一张卡片）」：同店同类目同品牌且型号完全一致的变体才会合并为一张商品卡')}
+  }
+  if(d.skus.length){
+   const issue=ozMatrixIssue(d);if(issue)return notify(issue)
+   if(!ozStockWritable(ozDraftWh(d)?.kind))d.skus.forEach(x=>x.stock=0)
+   d.stock=ozOfferRows(d).reduce((n,x)=>n+x.stock,0)
+  }
   if(d.stock<0)return notify('库存不能为负')
   if(d.pubState==='发布失败'){d.pubState='';d.failReason='';d.taskId=null}
   d.updatedAt=nowStr().slice(5,16);const errs=ozDraftErrors(d)
+  const snapshot={...original,history:[...(original.history||[])]}
   ozDraftHistory(d,errs.length?'保存草稿（仍待完善 '+errs.length+' 项）':'保存草稿，校验通过待发布')
-  ozSave();dialog.close();ozEditImgsId='';ozEditSnap=null;ozCatPick={open:false,l1:null};notify(errs.length?'已保存草稿：仍待完善 '+errs.length+' 项（'+errs[0].label+'）':'已保存草稿：校验通过，可以发布');render();return
+  Object.assign(original,d);if(!ozSave()){ozRestorePublish(original,snapshot);return notify('本地保存失败，请重试')}
+  ozEditSkusId='';dialog.close();ozEditImgsId='';ozEditSnap=null;ozCatPick={open:false,l1:null};notify(errs.length?'已保存草稿：仍待完善 '+errs.length+' 项（'+errs[0].label+'）':'已保存草稿：校验通过，可以发布');render();return
  }
  if(kind==='draftBpPrice'){
   const pl=ozDraftBpPricePlan()
@@ -479,6 +500,7 @@ function ozonAct(d,b){
  if(d.act?.startsWith('ozFin'))return ozFinAct(d)
  if(d.act?.startsWith('ozCs'))return ozCsAct(d)
  const k=d.key||''
+ if(d.act?.startsWith('ozV')&&ozVariantAct(d))return
  if(ozPubAct(d))return
  if(ozTplAct(d))return
  if(ozAutoAct(d))return
@@ -489,6 +511,20 @@ function ozonAct(d,b){
  if(d.act==='ozFilter'){state[d.f]=state[d.f]===k?'':k;state.ozPg=1;return render()}
  if(d.act==='ozSort'){state[d.f]=k;state.ozPg=1;return render()}
  if(d.act==='ozOv'){if(state.ozOv===k)return;state.ozOv=k;state.ozQ='';state.ozPg=1;state.ozAu='';state.ozPIdx='';state.ozStkF='';state.ozPfSort='';state.ozPick=[];return render()}
+ // 共用商品卡：列表视角切换（只读白名单）、展开变体（只读白名单）、合并 / 拆分 / 撤销（写操作，只读被拦截）
+ if(d.act==='ozGrpMode'){if(state.ozGrpMode===k)return;state.ozGrpMode=k;state.ozGrpExp=[];state.ozPg=1;state.ozPick=[];return render()}
+ if(d.act==='ozGrpToggle'){const s=new Set(state.ozGrpExp||[]);s.has(k)?s.delete(k):s.add(k);state.ozGrpExp=[...s];return render()}
+ if(d.act==='ozCardMerge')return ozCardMergeModal(k)
+ if(d.act==='ozCardMergeDo')return ozCardMergeApply()
+ if(d.act==='ozCardSplit')return ozCardSplitModal(k)
+ if(d.act==='ozCardSplitDo')return ozCardSplitApply()
+ if(d.act==='ozCardUndo')return ozCardUndo(k)
+ if(d.act==='ozDupMerge'){
+  let s='';try{s=decodeURIComponent(k)}catch(_){s=k}
+  const [sh,cat,nm]=s.split('|'),g=ozDupGroups(ozDb.products.filter(p=>ozInScope(p.shop))).find(x=>x[0].shop===+sh&&x[0].cat===cat&&ozNormName(x[0].name)===nm)
+  if(!g||g.length<2)return notify('疑似重复商品卡已不存在')
+  return ozCardMergeModal(ozPk(g[0]),g.slice(1).map(ozPk))
+ }
  if(d.act==='ozDetail'){
   const kind=d.kind
   if(kind==='posting')return ozPostingModal(k)
@@ -526,7 +562,7 @@ function ozonAct(d,b){
   const dr=ozDraftById(k);if(!dr)return
   ozEditSkus=ozSkuRead();ozEditTiers=ozTierRead()
   ozEditSnap=ozDraftFormSnap(dr)
-  if(d.act==='ozCatOpen'){const rec=ozCategoryAttr.find(c=>c.cat===dr.cat);ozCatPick={open:!ozCatPick.open,l1:rec?rec.cat.split(' / ')[0]:null}}
+  if(d.act==='ozCatOpen'){const rec=ozCategoryAttr.find(c=>c.cat===ozEditSnap.cat);ozCatPick={open:!ozCatPick.open,l1:rec?rec.cat.split(' / ')[0]:null}}
   else if(d.act==='ozCatL1'){ozCatPick={open:true,l1:d.l1||k}}
   else ozCatPick={...ozCatPick,open:false}
   return ozDraftEditModal(dr.id)
@@ -549,20 +585,30 @@ function ozonAct(d,b){
   state.ozOESnap=snap;state.ozOECat=sel;state.ozOECatOpen=false;return ozOnlineEditModal(k)
  }
   const dr=ozDraftById(k);if(!dr)return
-  const snap=ozDraftFormSnap(dr),changed=sel!==dr.cat
+  const snap=ozDraftFormSnap(dr),changed=sel!==snap.cat
   ozEditSkus=ozSkuRead();ozEditTiers=ozTierRead()
-  if(changed){dr.cat=sel;snap.attrs={'名称':snap.name||'','品牌':snap.brand||''};ozDraftHistory(dr,'切换 Ozon 类目为「'+sel+'」，属性随类目重新加载')}
-  Object.assign(dr,snap);dr.updatedAt=nowStr().slice(5,16)
-  ozEditSnap=null;ozCatPick={open:false,l1:null};ozSave();notify(changed?'已切换类目为「'+sel+'」，类目属性已按新类目重新加载':'已收起类目选择');ozDraftEditModal(dr.id);return
+  if(changed){
+   const va=ozCatVariantAttrs(sel)
+   const clear=!va.length||ozEditTiers.some(t=>!va.includes(t.name))
+   if(snap.cat&&!confirm('切换类目会重置公共属性、型号关联和尺码表。'+(clear?'不适用的规格和组合也会清除。':'保留兼容规格，请核对字典值。')+'保存后生效，继续？'))return
+   Object.assign(snap,{cat:sel,attrs:{名称:snap.name,品牌:snap.brand},anchorOffer:'',model:'',groupMode:'create',sizeChartTplId:''})
+   if(clear){ozEditTiers=[];ozEditSkus=[]}
+  }
+  ozEditSnap={...snap,tier:ozEditTiers,skus:ozEditSkus};ozCatPick={open:false,l1:null}
+  return ozDraftEditModal(dr.id)
  }
  if(d.act==='ozDTierAdd'){
   ozEditSkus=ozSkuRead();ozEditTiers=ozTierRead()
-  if(ozEditTiers.length>=2)return notify('规格最多 2 个（如 颜色 × 尺码）')
-  ozEditTiers.push({name:'',options:[]});return ozSkuRefresh()
+  if(ozEditTiers.length>=ozEditVariantNames().length)return notify('已使用全部可选维度')
+  const va=ozEditVariantNames()
+  if(!va.length)return notify('当前类目没有平台预设的变体特征，不能开启商品规格（因此也不能合并为一张商品卡）')
+  const used=ozEditTiers.map(t=>t.name)
+  ozEditTiers.push({name:va.find(n=>!used.includes(n))||'',options:[]});return ozSkuRefresh()
  }
+ if(['ozDTierDel','ozDTierClear','ozDTierOptDel'].includes(d.act)&&ozEditSkus.length&&!confirm('移除规格会删除关联组合，继续？'))return
  if(d.act==='ozDTierDel'){
   ozEditSkus=ozSkuRead();ozEditTiers=ozTierRead();ozEditTiers.splice(+k,1)
-  if(!ozEditTiers.length)ozEditSkus=[]
+  if(!ozEditTiers.length)ozEditSkus=[];else ozSkuGen()
   return ozSkuRefresh()
  }
  if(d.act==='ozDTierClear'){ozEditSkus=[];ozEditTiers=[];return ozSkuRefresh()}
@@ -571,8 +617,10 @@ function ozonAct(d,b){
   const inp=document.querySelector('.tierOptInput[data-ti="'+i+'"][data-pre="oz"]'),vals=String((inp&&inp.value)||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean)
   if(!t)return
   if(!vals.length)return notify('请输入规格值，如 黑色')
-  vals.forEach(v=>{if(!t.options.includes(v)&&t.options.length<20)t.options.push(v)})
-  if(vals.some(v=>!t.options.includes(v)))notify('每个规格最多 20 个规格值，已忽略超出的部分')
+  const count=new Set([...t.options,...vals]).size*ozEditTiers.reduce((n,x)=>n*(x===t?1:Math.max(1,x.options.length)),1)
+  if(count>1500)return notify('预计 '+count+' 个组合，超过本地编辑上限 1500，请拆分草稿')
+  vals.forEach(v=>{if(!t.options.includes(v))t.options.push(v)})
+
   if(ozSkuGen())ozSkuRefresh();else{ozSkuRefresh();const ni=document.getElementById('ozTierName_'+i);if(ni)ni.focus()}
   return
  }
@@ -580,7 +628,7 @@ function ozonAct(d,b){
   ozEditSkus=ozSkuRead();ozEditTiers=ozTierRead();const [i,j]=String(k).split(':').map(Number),t=ozEditTiers[i]
   if(!t)return
   t.options.splice(j,1)
-  if(ozEditTiers.some(x=>x.options.length))ozSkuGen();else ozEditSkus=[]
+  if(ozEditTiers.every(x=>x.options.length))ozSkuGen();else ozEditSkus=[]
   return ozSkuRefresh()
  }
  if(d.act==='ozDSkuGen'){
@@ -588,7 +636,7 @@ function ozonAct(d,b){
   if(!ozSkuGen())return notify('请先填写规格名并至少添加 1 个规格值')
   return ozSkuRefresh()
  }
- if(d.act==='ozDSkuDel'){ozEditSkus=ozSkuRead();ozEditSkus.splice(+k,1);return ozSkuRefresh()}
+
  if(d.act==='ozDDescPreview'){
   const pv=document.getElementById('ozDDescPrev');if(!pv)return
   const ta=document.getElementById('ozDDesc'),b=document.getElementById('ozDDescPrevBtn')
@@ -740,6 +788,8 @@ function ozonAct(d,b){
  }
  if(d.act==='ozPClearPick'||d.act==='ozSClearPick'||d.act==='ozPfClearPick'){state.ozPick=[];return render()}
  if(d.act==='ozPfBulkArchive'){
+  const pending=(state.ozPick||[]).map(ozP).filter(p=>p&&(ozVBusy(p)||p.intendedModel))
+  if(pending.length)return notify('请先完成变更或取消勾选：'+pending.map(p=>p.offerId).join('、'))
   const all=(state.ozPick||[]).map(ozP).filter(Boolean),ps=all.filter(p=>['已上架','被拒','草稿'].includes(p.audit)),skip=all.length-ps.length
   if(!ps.length)return notify('所选商品均已归档或处于「审核中」，不可归档')
   modal('归档商品卡 · '+ps.length+' 个商品',
@@ -749,6 +799,8 @@ function ozonAct(d,b){
    <div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="ozPfBulkArchiveDo">确认归档（${ps.length}）</button></div>`,true);return
  }
  if(d.act==='ozPfBulkArchiveDo'){
+  const pending=(state.ozPick||[]).map(ozP).filter(p=>p&&(ozVBusy(p)||p.intendedModel))
+  if(pending.length)return notify('请先完成变更或取消勾选：'+pending.map(p=>p.offerId).join('、'))
   const all=(state.ozPick||[]).map(ozP).filter(Boolean),ps=all.filter(p=>['已上架','被拒','草稿'].includes(p.audit)),skip=all.length-ps.length
   if(!ps.length){dialog.close();return notify('所选商品均已归档或处于「审核中」，不可归档')}
   ps.forEach(p=>{p.audit='归档';p.updatedAt=nowStr()})
@@ -840,12 +892,15 @@ function ozonAct(d,b){
   if(bail())return
   const desc=val('ozDDescOE'),oldAttrs=p.attrs||{}
   const attrsChanged=Object.keys(attrs).some(n=>String(oldAttrs[n]||'')!==attrs[n])||Object.keys(oldAttrs).some(n=>attrs[n]===undefined)
-  const oldImgs=Array.isArray(p.images)?p.images:Array.from({length:+p.images||0},()=>'')
+  const oldImgs=ozVariantMedia(p)
   const imgsChanged=ozOEImgs.length!==oldImgs.length||ozOEImgs.some((s,i)=>s!==oldImgs[i])
   const od=p.dim||{},physChanged=+(p.weight||0)!==weight||+(od.l||0)!==dl||+(od.w||0)!==dw||+(od.h||0)!==dh||String(p.barcode||'')!==barcode
   const infoChanged=catChanged||name!==p.name||brand!==(p.brand||'Нет бренда')||desc!==(p.desc||'')||attrsChanged||imgsChanged||physChanged
+  if(infoChanged&&ozVBusy(p))return notify('有进行中的商品卡变更，请先核验结果')
+  if((p.model||p.intendedModel)&&(catChanged||brand!==(p.brand||'Нет бренда')||ozCommonDiff(p,{attrs}).length))return notify('请先核对分组关系，不能单独修改分组类目、品牌或公共属性')
+  if(ozCatVariantAttrs(p.cat).some(n=>String(attrs[n]||'')!==String(oldAttrs[n]||''))&&(p.model||ozVLocked(p)))return notify('规格受限，请在管理变体中核对可编辑项')
   const from=p.price
-  p.name=name;p.brand=brand;p.attrs=attrs;p.cat=cat;p.desc=desc;p.images=ozOEImgs.slice()
+  p.name=name;p.brand=brand;p.attrs=attrs;p.cat=cat;p.desc=desc;if(imgsChanged){p.images=ozOEImgs.slice();p.imageIndex=0}
   p.weight=weight;p.dim={l:dl,w:dw,h:dh};p.barcode=barcode;p.stockWarn=+warnRaw
   state.ozOECat='';state.ozOESnap=null;state.ozOECatOpen=false;state.ozOECatL1=null
   if(infoChanged){p.audit='审核中';p.reject=''}
@@ -905,7 +960,8 @@ function ozonAct(d,b){
    <div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="ozArchiveDo" data-key="${esc(ozPk(p))}">确认归档</button></div>`,true);return
  }
  if(d.act==='ozArchiveDo'){
-  const p=ozP(k);if(!p)return
+  const p=ozP(k);if(!p||!ozInScope(p.shop))return
+  if(ozVBusy(p)||p.intendedModel)return notify('请先完成分组核验，再归档')
   if(!['已上架','被拒','草稿'].includes(p.audit)){dialog.close();return notify('商品卡 '+p.offerId+' 当前状态：'+p.audit+'，不可归档')}
   p.audit='归档';p.updatedAt=nowStr();ozSave();dialog.close();notify('已归档商品卡 '+p.offerId+'（/v1/product/archive，可在「归档」状态里恢复上架）');return render()
  }
@@ -1164,5 +1220,5 @@ function ozonAct(d,b){
   if(ozDb.supplies[i].status!=='草稿')return notify('只有草稿可以删除')
   ozDb.supplies.splice(i,1);ozSave();dialog.close();notify('已删除供货单草稿 '+sid);return render()
  }
- if(d.act==='ozReset'){ozDb=ozDefaults();ozWarehouses=ozDb.warehouses;ozSave();notify('已重置 Ozon 演示数据');return render()}
+ if(d.act==='ozReset'){ozDb=ozVariantUpgrade(ozVariantDemo(ozDefaults()));ozWarehouses=ozDb.warehouses;ozSave();notify('已重置 Ozon 演示数据');return render()}
 }

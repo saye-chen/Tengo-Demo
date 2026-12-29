@@ -867,7 +867,7 @@ function ozAutoOverviewView(A){
  const noticeRows=notices.slice(0,5).map(n=>`<div class="autoNotice ${n.read?'read':''}" data-act="ozANoticeRead" data-key="${esc(n.id)}"><i class="dot"></i><div><div class="tx">${esc(n.text)}</div><span class="mt">${esc(n.ruleName)} · ${esc(ozShop(n.shop).short)} · ${esc(String(n.at).slice(5,16))}${n.read?' · 已读':''}</span></div></div>`).join('')||'<p class="muted">还没有提醒；「仅提醒」规则与每日巡检写入的提醒会出现在这里。</p>'
  const liveCards=live.slice(0,6).map(r=>ozAutoRuleCard(r,true)).join('')||`<div class="ozM2Empty"><b>当前没有运行中的规则</b><p>到「自动化规则」新建或恢复规则。</p></div>`
  const secH=(ico,title,sub,linkTxt,tab)=>`<div class="ozAutoSecH"><i class="ozAdH">${icon(ico)}</i><h3>${title}</h3><small>${sub}</small>${linkTxt?`<button type="button" class="text" data-act="ozATab" data-key="${tab}">${linkTxt} →</button>`:''}</div>`
- return hero+signal+tickBar+ozAutoBiBoard(A,runs)+
+ return hero+signal+ozVariantSignals(ozDb.products.filter(p=>ozInScope(p.shop)))+tickBar+ozAutoBiBoard(A,runs)+
  `<section class="card ozAutoSec">${secH('Zap','规则运行态','运行中的规则按当前数据执行一轮：条件判定 → 护栏 → 动作链逐个执行，全部写入执行记录',`全部规则（${A.rules.length}）`,'自动化规则')}<div class="ozAutoRuleList">${liveCards}</div></section>`+
  `<div class="ozAutoRow"><section class="card ozAutoSec">${secH('ListChecks','最近执行','点击查看逐步判定与动作结果','全部记录','执行中心')}<div class="autoRunsList">${recent}</div></section>
  <section class="card ozAutoSec">${secH('Inbox','最新提醒','「仅提醒」规则与每日摘要的落点；点击一条标为已读','全部提醒','提醒中心')}<div class="autoNotices">${noticeRows}</div></section></div>`+
