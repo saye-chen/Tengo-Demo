@@ -196,7 +196,7 @@ function ozCampaignModal(id){
   ['活动 / 店铺',esc(c.id)+' · '+esc(ozShop(c.shop).name)+' · '+ozBadge(c.status)+' '+adjust],
   ['计费与投放',ozCpc(c)?'CPC · '+esc(c.place||'搜索')+' · 周预算 '+ozMoney(c.budget)+' · 平均点击成本目标 '+ozMoney(c.bid)+' · 单日最多约 '+ozMoney(ozAdDayCap(c))+'（周预算 25%）':'CPO · 按订单付费，费率及资格请在 Ozon 后台确认'],
   ...(cycle?[[`预算周期 · ${cycle.range}`,`已用 ${ozMoney(cycle.used)} · 剩余 ${ozMoney(cycle.left)} · ${cycle.percent}%${cycle.used>c.budget?' · 超出当前预算，结算调整以平台报表为准':''}`]]:[]),
-  ['商品',items.map(p=>esc(p.name)+' · SKU '+esc(p.sku)+' · '+esc(p.offerId)+' · '+esc(p.audit)+' · 库存 '+ozAdStock(p)).join('<br>')||'历史报表未关联商品明细'],
+  ['商品',items.map(p=>esc(p.name)+' · SKU '+esc(p.sku)+' · '+esc(p.offerId)+' · '+esc(ozVariantTxt(p))+' · '+esc(p.audit)+' · 库存 '+ozAdStock(p)).join('<br>')||'历史报表未关联商品明细'],
   ['近 14 天流量',ozNum(c.impressions)+' 曝光 · '+ozNum(c.clicks)+' 点击 · CTR '+(c.impressions?ozPct(c.clicks/c.impressions):'—')+' · 平均点击成本 '+(c.clicks?'₽'+(original.spend/c.clicks).toFixed(2):'—')],
   ['近 '+ozAdDays()+' 天',ozMoney(c.spend)+' 花费 · '+ozMoney(c.revenue)+' 成交 · '+c.orders+' 单 · ROAS '+ozAdRatio(c)+' · ДРР '+ozAdCost(c)],
   ['建议',risk?risk+' · '+(ozAdBlocked(c)?'先核查库存及商品审核结果':cycle?.left===0?'检查周期结束日和订单毛利，再决定是否增加预算':ozCpc(c)?'检查商品转化与毛利，再决定是否收紧出价':'核对订单归因及单笔毛利，在 Ozon 后台管理'):'暂无需处理的异常']
@@ -218,7 +218,7 @@ function ozAdOptions(){
  const items=ozDb.products.filter(p=>p.shop===shop&&ozAdReady(p))
  document.getElementById('ozAdGoods').innerHTML=items.map(p=>{
   const busy=ozAdBusy(shop,p.offerId,currentId)
-  return `<label${busy?' class="ozAdOff"':''}><input type="checkbox" name="ozOffer" ${current?.offers.includes(p.offerId)?'checked':''} ${busy?'disabled':''} value="${esc(p.offerId)}"><span>${esc(p.name)}<small>SKU ${esc(p.sku)} · ${esc(p.offerId)} · 库存 ${ozAdStock(p)}${busy?' · 已在 '+esc(busy):''}</small></span></label>`
+  return `<label${busy?' class="ozAdOff"':''}><input type="checkbox" name="ozOffer" ${current?.offers.includes(p.offerId)?'checked':''} ${busy?'disabled':''} value="${esc(p.offerId)}"><span>${esc(p.name)}<small>SKU ${esc(p.sku)} · ${esc(p.offerId)} · ${esc(ozVariantTxt(p))} · 库存 ${ozAdStock(p)}${busy?' · 已在 '+esc(busy):''}</small></span></label>`
  }).join('')||'该店铺暂无可投商品'
  ozAdCount()
 }

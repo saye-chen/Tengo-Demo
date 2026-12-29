@@ -17,7 +17,7 @@ const ozMember=id=>members.find(m=>m.id===id)||{}
 const ozDraftHistory=(d,text)=>{(d.history=d.history||[]).unshift([nowStr().slice(5,16),text])}
 const ozStockWritable=kind=>['FBS','rFBS'].includes(kind)
 const ozDraftWh=d=>ozWarehouses.find(w=>w.id===d.warehouseId&&w.shop===d.shop&&w.active!==false)
-const ozOfferRows=d=>d.skus?.length?d.skus:[d]
+const ozOfferRows=d=>d.skus?.length?d.skus.filter(x=>x.enabled!==false):[d]
 function ozDraftPreflight(d){
  const items=[],add=(ok,label,hint='')=>items.push({ok:!!ok,label,hint})
  const shop=ozShop(d.shop),off=(ozDb.disabled||[]).includes(d.shop)
@@ -31,7 +31,7 @@ function ozDraftPreflight(d){
  }
  add(ozCategoryAttr.some(c=>c.cat===d.cat),'Ozon 类目（/v1/description-category/tree）',d.cat||'未选择类目')
  // 名称 / 品牌已在基本信息单独校验，这里不再重复计入必填属性
- ozCatAttrs(d.cat).forEach(([n,t,req,hint])=>{if(req!=='必填'||n==='名称'||n==='品牌')return;const v=(d.attrs||{})[n];add(String(v||'').trim(),'必填属性：'+n+'（'+t+'）',hint||'')})
+ ozCatAttrs(d.cat).forEach(([n,t,req,hint])=>{if(d.skus?.length&&d.tier?.some(t=>t.name===n))return;if(req!=='必填'||n==='名称'||n==='品牌')return;const v=(d.attrs||{})[n];add(String(v||'').trim(),'必填属性：'+n+'（'+t+'）',hint||'')})
  // 属性字典值校验（/v1/description-category/attribute/values）：有字典的属性值必须命中字典，否则平台返回 ATTR_DICT_VALUE_NOT_FOUND
  ozCatAttrs(d.cat).forEach(([n])=>{const vals=OZ_ATTR_VALUES[n],v=String((d.attrs||{})[n]||'').trim();if(!vals||!v)return;add(vals.includes(v),'属性「'+n+'」属于属性字典',vals.includes(v)?'':'当前值「'+v+'」不在字典中')})
  add((d.images||[]).length>=1,'主图（至少 1 张 · 无水印 / 促销文案）',(d.images||[]).length?'已添加 '+d.images.length+' 张':'未添加图片')
@@ -48,13 +48,21 @@ function ozDraftPreflight(d){
   add(!!(sc&&(sc.status||'active')!=='disabled'&&(!(sc.scope||{}).cat||sc.scope.cat===d.cat)),'尺码表（服装 / 鞋靴类目）',sc?'已选 '+sc.name+(sc.status==='disabled'?' · 已停用':''):'请在「编辑商品 → 尺码表」选择')
  }
  if((d.skus||[]).length){
-  const ids=d.skus.map(x=>x.offerId||'')
-  add(ids.every(x=>/^[A-Za-z0-9_.-]{1,50}$/.test(x)),'SKU 货号 offer_id（每条 ≤50 · 字母 / 数字 / _ - .）','已选 '+d.skus.length+' 个 SKU')
+  const active=ozOfferRows(d),issue=ozMatrixIssue(d)
+  add(!issue,'规格与分组校验',issue)
+  const ids=active.map(x=>x.offerId||'')
+  add(ids.every(x=>/^[A-Za-z0-9_.-]{1,50}$/.test(x)),'SKU 货号 offer_id（每条 ≤50 · 字母 / 数字 / _ - .）','已选 '+active.length+' 个 SKU')
   add(new Set(ids).size===ids.length,'SKU 货号互不重复',new Set(ids).size!==ids.length?'存在重复的 SKU 货号':'')
   const taken=ozDb.products.some(p=>p.shop===d.shop&&ids.includes(p.offerId))||ozDb.drafts.some(x=>x.id!==d.id&&x.shop===d.shop&&x.pubState!=='已发布'&&[x.offerId,...ozOfferRows(x).map(r=>r.offerId)].some(id=>ids.includes(id)))
-  add(d.skus.every(s=>+s.price>=(+d.minPrice||0)),'每个变体售价均不得低于最低价')
+  add(active.every(s=>+s.price>=(+d.minPrice||0)),'每个变体售价均不得低于最低价')
   add(!taken,'变体货号不能与同店商品或其他草稿重复')
-  add(d.skus.every(x=>+x.price>0&&Number.isSafeInteger(+x.stock)&&+x.stock>=0),'每个 SKU 售价 > 0 且库存 ≥ 0')
+  add(active.every(x=>+x.price>0&&Number.isSafeInteger(+x.stock)&&+x.stock>=0),'每个 SKU 售价 > 0 且库存 ≥ 0')
+  // 共用商品卡：类目必须有平台预设的变体特征；同一型号名称才合并为一张卡，规格名必须取自类目变体特征
+  const va=ozCatVariantAttrs(d.cat)
+  add(ozCatCanMerge(d.cat),'类目支持变体特征（可合并为一张商品卡）',ozCatCanMerge(d.cat)?'类目变体特征：'+va.join(' / '):'「'+(d.cat||'未选类目')+'」没有平台预设的变体特征，不能按型号合并为一张商品卡（可改用套装 / 相似商品）')
+  add(d.groupMode==='solo'||!!String(d.model||'').trim(),'型号名称（合并为一张卡片）',String(d.model||'').trim()?'当前 '+d.model:'同一型号的变体填完全相同的值，才会合并为一张商品卡')
+  const badT=(d.tier||[]).filter(t=>t.name&&va.length&&!va.includes(t.name)).map(t=>t.name)
+  add(!va.length||!badT.length,'规格名取自类目变体特征',badT.length?'「'+badT.join('、')+'」不在类目变体特征（'+va.join(' / ')+'）中':'')
  }
  return items
 }
@@ -205,7 +213,7 @@ function ozDRepubDo(id){
   const nid='OD-'+(++ozDb.seq.draft),cl=JSON.parse(JSON.stringify(d))
   // 目标店铺没有原发货仓时换成该店默认仓，避免新草稿一出预检就挂在「发货仓不属于店铺」
   const whId=ozWarehouses.some(w=>w.id===cl.warehouseId&&w.shop===si)?cl.warehouseId:((ozWarehouses.find(w=>w.shop===si)||{}).id||'')
-  ozDb.drafts.unshift({...cl,id:nid,shop:si,warehouseId:whId,offerId:plan.offerId,skus:plan.skus,
+  ozDb.drafts.unshift({...cl,id:nid,shop:si,warehouseId:whId,offerId:plan.offerId,skus:plan.skus.map(r=>({...r,barcode:'',demoBusy:false,demoUnknown:false})),anchorOffer:'',groupMode:cl.groupMode==='solo'?'solo':'create',model:cl.groupMode==='solo'||!plan.skus.length?'':plan.offerId,
    taskId:null,pubState:'',failReason:'',productOfferId:'',
    claimedBy:state.user,claimedAt:now,assignee:state.user,createdAt:now,updatedAt:now,
    history:[[now,'由 '+d.id+'（'+ozDraftState(d)+'）再次发布至 '+shop.name+'，offer_id '+plan.offerId+(plan.offerId!==base?'（原货号 '+base+' 在该店已占用，自动顺延）':'')]]})
@@ -281,8 +289,8 @@ function ozDraftCopyDo(id){
  if(ozOfferTaken(src.shop,offerId,null)){ozFldErr('ozDCOffer','该店铺内已存在 offer_id '+offerId+'（草稿或商品卡），请换一个');return notify('该店铺内已存在 offer_id '+offerId+'，请换一个')}
  const now=nowStr().slice(5,16),nid='OD-'+(++ozDb.seq.draft),cl=JSON.parse(JSON.stringify(src))
  const used=new Set([offerId])
- const skus=(cl.skus||[]).map(x=>{const b=x.offerId||cl.offerId||offerId;let o=ozOfferNext(cl.shop,b,null)||b;for(let k=2;used.has(o)||o===offerId;k++)o=b+'-'+k;used.add(o);return {...x,offerId:o}})
- ozDb.drafts.unshift({...cl,id:nid,name,offerId,skus,taskId:null,pubState:'',failReason:'',productOfferId:'',claimedBy:state.user,claimedAt:now,assignee:state.user,createdAt:now,updatedAt:now,history:[[now,'复制自 '+src.id+'（新 offer_id '+offerId+'，店内唯一）']]})
+ const skus=(cl.skus||[]).map(x=>{const b=x.offerId||cl.offerId||offerId;let o=ozOfferNext(cl.shop,b,null)||b;for(let k=2;used.has(o)||o===offerId;k++)o=b+'-'+k;used.add(o);return {...x,offerId:o,barcode:'',demoUnknown:false,demoBusy:false}})
+ ozDb.drafts.unshift({...cl,id:nid,name,offerId,skus,anchorOffer:'',groupMode:cl.groupMode==='solo'?'solo':'create',model:cl.groupMode==='solo'||!skus.length?'':offerId,taskId:null,pubState:'',failReason:'',productOfferId:'',claimedBy:state.user,claimedAt:now,assignee:state.user,createdAt:now,updatedAt:now,history:[[now,'复制自 '+src.id+'（新 offer_id '+offerId+'，店内唯一）']]})
  if(!ozSave()){ozDb.drafts.splice(0,1);ozDb.seq.draft-=1;return notify('保存失败，未创建草稿，请重试')}
  dialog.close();notify('已复制为新草稿 '+nid+'（offer_id '+offerId+'），确认后即可发布')
  render();return ozDraftEditModal(nid)
@@ -457,6 +465,10 @@ function ozDraftImgsInner(){
 function ozDraftImgsRefresh(){
  const g=document.getElementById('ozDImgGrid');if(!g)return
  g.innerHTML=ozDraftImgsInner()
+ if(document.getElementById('ozSkuBody')){
+  ozEditSkus=ozSkuRead().map(r=>({...r,imageIndex:r.imageIndex?Math.max(0,ozEditImgs.indexOf(ozVMedia[r.imageIndex-1])+1):0}))
+  ozEditTiers=ozTierRead();ozSkuRefresh()
+ }
  const c=document.getElementById('ozDImgCnt');if(c)c.textContent=ozEditImgs.length+' / 10'
 }
 // 本地上传：FileReader 读文件 → canvas 压缩（长边 640px · JPEG 0.72）→ dataURL 存草稿，不产生外部请求
@@ -482,7 +494,7 @@ function ozDraftImgAdd(files,target=ozEditImgs,refresh=ozDraftImgsRefresh){
   r.onerror=done;r.readAsDataURL(f)
  })
 }
-// 商品规格与 SKU：先维护规格维度（规格名 + 规格值，如 颜色 / 尺码，最多 2 个），按组合自动生成 SKU 行；每条 SKU 对应 /v3/product/import items[] 的一个 offer_id
+// 商品规格与 SKU：先维护规格维度（规格名 + 规格值，如 颜色 / 尺码，按类目选择），按组合自动生成 SKU 行；每条 SKU 对应 /v3/product/import items[] 的一个 offer_id
 // 规格维度 + SKU 组合的通用读写（采集箱 / 商品模板共用，pre 区分 DOM id 前缀：采集箱 'oz'、商品模板 'ozTf'）
 function ozTierReadDom(tiers,pre){
  return (tiers||[]).map((t,i)=>{const el=document.getElementById(pre+'TierName_'+i);return {name:(el?el.value:t.name||'').trim(),options:[...(t.options||[])]}})
@@ -490,58 +502,160 @@ function ozTierReadDom(tiers,pre){
 function ozTierRead(){return ozTierReadDom(ozEditTiers,'oz')}
 function ozSkuComboGen(tiers,old,pre,basePrice=0,baseCost=0){
  if(!tiers.length||tiers.some(t=>!t.name||!t.options.length))return null
+ if(new Set(tiers.map(t=>t.name)).size!==tiers.length){notify('规格维度不能重复');return null}
+ if(tiers.reduce((n,t)=>n*t.options.length,1)>1500){notify('本地编辑上限 1500 个组合，请拆分草稿');return null}
  let combos=[[]];tiers.forEach(dim=>{combos=combos.flatMap(c=>dim.options.map(o=>[...c,o]))})
- if(combos.length>60){notify('SKU 组合超过 60 个，请减少规格值');return null}
+
  old=old||[];const base=old[0]||{},used=new Set(old.map(m=>m.offerId).filter(Boolean)),taken=new Set();let n=1,next=()=>{let id;do{id=(pre||'SKU')+'-'+(n++)}while(used.has(id));used.add(id);return id}
  return combos.map(c=>{
-  let ex=old.find(m=>!taken.has(m)&&(m.tiers||[]).join('|')===c.join('|'))
+  let ex=old.find(m=>!taken.has(m)&&tiers.every((t,i)=>m.variantAttrs?.[t.name]===c[i]))
+  if(!ex)ex=old.find(m=>!taken.has(m)&&JSON.stringify(m.tiers||[])===JSON.stringify(c))
   if(!ex)ex=old.find(m=>!taken.has(m)&&(m.tiers||[]).length&&m.tiers.every((v,k)=>c[k]===v))
   if(ex){taken.add(ex);return {...ex,tiers:c,spec:c.join(' / ')}}
   return {tiers:c,spec:c.join(' / '),offerId:next(),price:+base.price||+basePrice||0,stock:0,barcode:'',cost:+base.cost||+baseCost||0}
  })
 }
 function ozSkuGen(){
- const dr=ozDraftById(ozEditSkusId)||{},res=ozSkuComboGen(ozEditTiers,ozEditSkus,dr.offerId||'SKU',+dr.price||0,+(dr.source||{}).cost||0)
+ const dr=ozDraftById(ozEditSkusId)||{},res=ozSkuComboGen(ozEditTiers,ozEditSkus,ozOvEl('ozDOffer')||dr.offerId||'SKU',+ozOvEl('ozDPrice')||+dr.price||0,+(dr.source||{}).cost||0)
  if(!res)return false
- ozEditSkus=res;return true
+ ozEditSkus=res.map(r=>({...r,variantAttrs:Object.fromEntries(ozEditTiers.map((t,i)=>[t.name,r.tiers[i]]))}));return true
 }
 function ozSkuRead(){
  const tb=document.getElementById('ozSkuBody');if(!tb)return ozEditSkus
  return [...tb.querySelectorAll('tr[data-i]')].map(tr=>{
   const o=ozEditSkus[+tr.dataset.i]||{},g=f=>{const el=tr.querySelector('[data-f="'+f+'"]');return el?el.value.trim():''}
-  return {...o,tiers:o.tiers||[],spec:o.spec||'',offerId:g('offerId'),price:+g('price')||0,stock:+g('stock')||0,barcode:g('barcode')}
+  return {...o,tiers:o.tiers||[],spec:o.spec||'',offerId:g('offerId'),price:+g('price')||0,stock:+g('stock')||0,barcode:g('barcode'),enabled:tr.querySelector('[data-on]').checked,cost:+g('cost'),oldPrice:+g('oldPrice'),minPrice:+g('minPrice'),imageIndex:+g('imageIndex'),video:g('video'),weight:+g('weight'),packing:g('packing')}
  })
 }
 function ozSkuRowsInner(){
  if(!ozEditSkus.length)return `<tr class="ozSkuEmpty"><td colspan="6">还没有 SKU 组合：先给规格填写「规格名」，再在规格值里输入并回车添加（至少 1 个），SKU 行会自动生成。</td></tr>`
- const many=ozEditSkus.length>1
- return ozEditSkus.map((s,i)=>`<tr data-i="${i}"><td class="ozSkuSpec">${esc((s.tiers||[]).join(' / ')||s.spec||'—')}</td><td><input data-f="offerId" value="${esc(s.offerId||'')}" placeholder="店内唯一货号"></td><td><input data-f="price" type="number" value="${+s.price||0}"></td><td><input data-f="stock" type="number" min="0" value="${+s.stock||0}"></td><td><input data-f="barcode" value="${esc(s.barcode||'')}" placeholder="选填"></td><td>${many?`<button type="button" class="text" data-act="ozDSkuDel" data-key="${i}">删除</button>`:''}</td></tr>`).join('')
+ const writable=ozStockWritable(ozWarehouses.find(w=>String(w.id)===(document.getElementById('ozDWh')?.value||ozDraftById(ozEditSkusId)?.warehouseId))?.kind)
+ return ozEditSkus.map((s,i)=>{
+  const input=(f,label,type='number')=>`<input aria-label="${label}" placeholder="${label}" type="${type}" data-f="${f}" value="${esc(s[f]??'')}" ${type==='number'?'min="0" step="any"':''} ${f==='stock'&&!writable?'disabled title="平台仓只读"':''}>`
+  return `<tr data-i="${i}"><td><input type="checkbox" data-vpick aria-label="选择行"></td><td><b>${esc(s.tiers.join(' / '))}</b><br><label><input type="checkbox" data-on ${s.enabled===false?'':'checked'}> 发布</label></td><td>${input('offerId','货号','text')}</td><td>${input('price','售价')}</td><td>${input('stock','库存')}</td><td>${input('barcode','条码','text')}</td><td><details><summary>更多</summary><div class="ozVExtra">${[['cost','采购成本 ¥'],['oldPrice','划线价'],['minPrice','最低价'],['weight','重量 kg'],['packing','长×宽×高 cm','text'],['video','视频素材编号','text']].map(a=>`<label>${a[1]}${input(...a)}</label>`).join('')}<label>主图<select data-f="imageIndex"><option value="0">继承公共图</option>${ozEditImgs.map((_,j)=>`<option value="${j+1}" ${s.imageIndex===j+1?'selected':''}>素材 ${j+1}</option>`).join('')}</select></label></div></details></td></tr>`
+ }).join('')
 }
+let ozVMedia=[]
 function ozSkuTableHtml(){
+ ozVMedia=[...ozEditImgs]
  if(!ozEditTiers.length)return ''
- return `<div class="ozSkuBar">SKU 列表 · 共 <b id="ozSkuCnt">${ozEditSkus.length}</b> 个变体 SKU</div><div class="ozSkuScroll"><table class="ozSkuTbl"><thead><tr><th>规格值（组合）</th><th>SKU 货号 offer_id</th><th>价格（₽）</th><th>库存</th><th>条码</th><th></th></tr></thead><tbody id="ozSkuBody">${ozSkuRowsInner()}</tbody></table></div>`
+ return `<div class="ozVMedia">${ozEditImgs.map((m,i)=>`<span>${ozImgThumb(m)}<b>素材 ${i+1}</b></span>`).join('')}<small>按颜色批量分配主图，单行可在「更多」覆盖</small></div><div class="ozVBar"><b>规格矩阵 · ${ozEditSkus.length} 组合</b><select id="ozVField">${Object.entries({price:'售价 ₽',delta:'售价加减 ₽',pct:'售价调整 %',oldPrice:'划线价',minPrice:'最低价',cost:'成本 ¥',stock:'库存',prefix:'货号前缀',imageIndex:'主图序号',weight:'重量 kg',packing:'包装长×宽×高',enable:'启用发布',disable:'暂停发布',copy:'复制首选行报价与素材'}).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input id="ozVValue" placeholder="输入值"><select id="ozVRange"><option value="pick">跨页已勾选</option><option value="all">全部组合</option>${(ozEditTiers.find(t=>t.name==='颜色')?.options||[]).map(c=>`<option value="c${esc(c)}">同色 · ${esc(c)}</option>`).join('')}</select>${btn('批量应用','ozVBatch')}</div><div id="ozVCount" class="ozVSummary" aria-live="polite"></div><div class="ozSkuScroll"><table class="ozSkuTbl ozVTable"><thead><tr><th><input type="checkbox" id="ozVAll" aria-label="选择当前页" title="选择当前页"></th><th>规格</th><th>货号</th><th>售价 ₽</th><th>库存</th><th>条码</th><th>素材 / 包装</th></tr></thead><tbody id="ozSkuBody">${ozSkuRowsInner()}</tbody></table></div>`
 }
-function ozTierEditorHtml(tiers,pre,acts){
- return `<div class="tierHead"><span class="fLbl">商品规格 <span class="fCnt">${tiers.length}/2 个规格 · 每个规格最多 20 个值 · SKU 组合 ≤60</span></span><div class="fRowBtns">${btn('按规格重新生成 SKU',acts.gen)}${tiers.length<2?btn('＋ 再添加一个规格',acts.add):''}${btn('删除全部规格',acts.clear)}</div></div>`+
-  tiers.map((t,i)=>`<div class="tierCard"><div class="tierTop"><span class="tierTag">规格 ${i+1}</span><input class="tdName" id="${pre}TierName_${i}" value="${esc(t.name||'')}" placeholder="规格名称，如 颜色 / 尺码"><button type="button" class="tierDel" data-act="${acts.del}" data-key="${i}">删除</button></div><div class="tierVals">${(t.options||[]).map((o,j)=>`<span class="valChip"><span class="vTxt">${esc(o)}</span><button type="button" data-act="${acts.optDel}" data-key="${i}:${j}" aria-label="删除规格值">${icon('X',11)}</button></span>`).join('')}<input class="tierOptInput" data-ti="${i}" data-pre="${pre}" placeholder="输入规格值，回车添加（可逗号分隔多个）"><button type="button" class="valAdd" data-act="${acts.optAdd}" data-key="${i}">${icon('Plus',13)} 添加</button></div></div>`).join('')
+function ozAspectOptions(name,cat){
+ if(name==='尺码')return cat==='鞋靴 / 运动鞋'?Array.from({length:10},(_,i)=>String(36+i)):['XS','S','M','L','XL','XXL','3XL']
+ if(name==='颜色')return ['黑色','白色','蓝色','红色','灰色','米白','墨黑','雾蓝','浅绿']
+ return OZ_ATTR_VALUES[name]||[]
 }
+const ozGroupTargets=d=>[...new Set(ozDb.products.filter(x=>x.shop===d.shop&&x.cat===d.cat&&x.brand===d.brand&&x.audit!=='归档'&&x.model).map(x=>x.model))]
+const ozComboKey=v=>JSON.stringify(Object.entries(v||{}).filter(([,x])=>x).map(([k,x])=>[k,String(x).trim().normalize('NFKC').toLowerCase()]).sort(([a],[b])=>a.localeCompare(b)))
+const ozCommonDiff=(a,b)=>Object.keys(a.attrs||{}).filter(k=>!['名称','品牌',...ozCatVariantAttrs(a.cat)].includes(k)&&a.attrs[k]&&b.attrs?.[k]&&a.attrs[k]!==b.attrs[k])
+function ozMatrixIssue(d){
+ const rows=ozOfferRows(d),names=(d.tier||[]).map(t=>t.name)
+ if(!rows.length)return '至少启用一个组合'
+ const parked=new Set(d.skus.filter(x=>x.enabled===false).map(x=>x.offerId))
+ if(rows.some(r=>r.offerId&&parked.has(r.offerId)))return '启用与停用组合不能共用货号'
+ if(d.tier?.reduce((n,t)=>n*t.options.length,1)>1500)return '超过本地组合上限，请拆分草稿'
+ if(d.groupMode!=='solo'&&d.model&&ozDb.drafts.some(x=>x.id!==d.id&&x.shop===d.shop&&x.cat===d.cat&&x.brand===d.brand&&x.pubState==='发布中'&&x.model===d.model))return '同型号正在发布，请先核实结果'
+ if(!names.length||new Set(names).size!==names.length)return '请核对规格维度'
+ const join=d.groupMode==='join',solo=d.groupMode==='solo'
+ const anchor=d.anchorOffer&&!solo&&!join?ozP(d.shop+'|'+d.anchorOffer):null
+ if(d.anchorOffer&&!solo&&!join&&(!anchor||anchor.model||anchor.intendedModel||anchor.audit!=='已上架'||anchor.brand!==d.brand||anchor.cat!==d.cat||ozVBusy(anchor)))return '原商品已变化，请核对原分组或改为独立发布'
+ if(!solo&&ozDb.products.some(x=>x.shop===d.shop&&x.brand===d.brand&&x.cat===d.cat&&x.intendedModel===d.model&&d.model&&!rows.some(r=>r.offerId===x.offerId)))return '同型号已有商品待核验，请先在发布记录处理'
+ const existing=solo?[]:ozDb.products.filter(p=>p.shop===d.shop&&d.model&&p.model===d.model&&p.cat===d.cat&&p.brand===d.brand)
+ if(join&&!existing.length)return '请选择现有型号'
+ if(!join&&existing.length)return '型号已存在，请改选加入已有分组'
+ if(anchor)existing.push(anchor)
+ if(existing.some(p=>p.audit==='归档'||ozVBusy(p)))return '目标分组有归档或正在处理的商品，请先核实'
+ const keys=new Set(existing.map(p=>ozComboKey(p.variantAttrs))),codes=new Set()
+ for(const p of existing){
+  const diff=ozCommonDiff(d,p)
+  if(diff.length)return '与目标分组不一致：'+diff.join('、')
+  if(Object.keys(p.variantAttrs||{}).some(k=>!names.includes(k))||names.some(k=>!p.variantAttrs?.[k]))return '请使用目标组的规格维度：'+Object.keys(p.variantAttrs||{}).join(' / ')
+ }
+ for(const r of rows){
+  const v=Object.fromEntries(names.map((n,i)=>[n,r.tiers?.[i]])),key=ozComboKey(v)
+  if(names.some((n,i)=>!v[n]||!d.tier[i].options.includes(v[n]))||r.tiers?.length!==names.length)return r.offerId+' 请重新生成规格组合'
+  if(keys.has(key))return r.offerId+' 规格组合重复'
+  keys.add(key)
+  if(d.cat==='鞋靴 / 运动鞋'&&!v['尺码']&&!d.attrs?.['尺码'])return r.offerId+' 请填尺码'
+  if(r.barcode&&(codes.has(r.barcode)||ozDb.products.some(p=>p.shop===d.shop&&p.barcode===r.barcode&&p.offerId!==r.offerId)))return r.offerId+' 条码重复'
+  if(r.barcode)codes.add(r.barcode)
+  if(+r.cost<0||+r.oldPrice<0||+r.minPrice<0||+r.weight<0||+r.weight>25||r.imageIndex>d.images.length||r.oldPrice&&+r.oldPrice<+r.price||+r.minPrice>+r.price)return r.offerId+' 请核对报价、重量及图片'
+  if(r.packing&&!/^\d+(\.\d+)?([x×*]\d+(\.\d+)?){2}$/i.test(r.packing)||r.packing&&r.packing.split(/[x×*]/i).some(n=>+n<=0))return r.offerId+' 请填写正数长×宽×高'
+ }
+ return ''
+}
+function ozVBatch(){
+ const f=ozOvEl('ozVField'),v=ozOvEl('ozVValue'),range=ozOvEl('ozVRange'),rows=ozSkuRead(),ci=ozEditTiers.findIndex(t=>t.name==='颜色')
+ const body=document.getElementById('ozSkuBody'),checked=[...body.querySelectorAll('[data-vpick]')].map(x=>x.checked)
+ const picks=rows.filter((r,i)=>range==='all'||(range==='pick'?checked[i]:r.tiers[ci]===range.slice(1)))
+ if(!picks.length)return notify('请先选择目标组合')
+ if(f==='stock'&&document.querySelector('#ozSkuBody [data-f="stock"]:disabled'))return notify('平台仓库存只读')
+ if(!['enable','disable','copy'].includes(f)&&(!v||!['prefix','packing'].includes(f)&&(!Number.isFinite(+v)||+v<0&&!['delta','pct'].includes(f))))return notify('请填写有效值')
+ if(['stock','imageIndex'].includes(f)&&(!Number.isSafeInteger(+v)||f==='imageIndex'&&+v>ozEditImgs.length))return notify('请核对库存或素材序号')
+ if(f==='prefix'&&!/^[A-Za-z0-9_.-]{1,44}$/.test(v))return notify('货号前缀请用 1–44 位字母、数字、点、横线或下划线')
+ if(['price','delta','pct'].includes(f)&&picks.some(r=>(f==='price'?+v:f==='delta'?r.price+Number(v):r.price*(1+v/100))<=0))return notify('批量调整后售价必须大于零')
+ if(f==='copy'&&picks.length<2)return notify('至少选择两行，以表格顺序第一行为来源')
+ const label=document.getElementById('ozVField').selectedOptions[0].textContent
+ if(!confirm(label+' · '+picks.length+' 个组合'+(f==='copy'?' · 来源 '+picks[0].offerId:v?' · '+v:'')+'。保存草稿后生效，是否继续？'))return
+ picks.forEach((r,i)=>{
+  if(f==='prefix'){
+   const token=r.tiers.map(x=>({'黑色':'BK','白色':'WH','蓝色':'BL','红色':'RD'}[x]||x)).join('-')
+   const code=v+'-'+token
+   r.offerId=/^[A-Za-z0-9_.-]{1,50}$/.test(code)?code:v+'-'+String(i+1).padStart(3,'0')
+  }
+  else if(f==='enable'||f==='disable')r.enabled=f==='enable'
+  else if(f==='copy')for(const k of ['price','cost','oldPrice','minPrice','video','imageIndex'])r[k]=picks[0][k]
+  else if(f==='pct'||f==='delta')r.price=+(f==='pct'?r.price*(1+v/100):r.price+Number(v)).toFixed(2)
+  else r[f]=f==='packing'?v:+v
+ })
+ ozEditSkus=rows
+ ;[...body.querySelectorAll('tr[data-i]')].forEach((tr,i)=>{
+  const r=rows[i]
+  if(!picks.includes(r))return
+  tr.querySelector('[data-on]').checked=r.enabled!==false
+  tr.querySelectorAll('[data-f]').forEach(el=>el.value=r[el.dataset.f]??'')
+ })
+ ozMatrixReview();notify('已调整 '+picks.length+' 个组合')
+}
+function ozTierEditorHtml(tiers,pre,acts,names){
+ const nmCtrl=(t,i)=>{
+  if(!names||!names.length)return `<input class="tdName" id="${pre}TierName_${i}" value="${esc(t.name||'')}" placeholder="规格名称，如 颜色 / 尺码">`
+  const legacy=t.name&&!names.includes(t.name)
+  return `<select class="tdName" id="${pre}TierName_${i}" aria-label="规格名称（类目变体特征）">${legacy?`<option value="${esc(t.name)}" selected>${esc(t.name)}（旧规格名，不在类目特征中）</option>`:''}${!t.name?'<option value="" selected disabled>选择变体特征</option>':''}${names.map(n=>`<option value="${esc(n)}" ${n===t.name?'selected':''}>${esc(n)}</option>`).join('')}</select>`
+ }
+ return `<div class="tierHead"><span class="fLbl">商品规格 <span class="fCnt">${tiers.length} 个维度 · ${tiers.map(t=>t.options.length).join(" × ")} · 按类目选择</span></span><div class="fRowBtns">${btn('按规格重新生成 SKU',acts.gen)}${tiers.length<(names?.length||2)?btn('＋ 再添加一个规格',acts.add):''}${btn('删除全部规格',acts.clear)}</div></div>`+
+  tiers.map((t,i)=>`<div class="tierCard"><div class="tierTop"><span class="tierTag">规格 ${i+1}</span>${nmCtrl(t,i)}<button type="button" class="tierDel" data-act="${acts.del}" data-key="${i}">删除</button></div><div class="tierVals">${(t.options||[]).map((o,j)=>`<span class="valChip"><span class="vTxt">${esc(o)}</span><button type="button" data-act="${acts.optDel}" data-key="${i}:${j}" aria-label="删除规格值">${icon('X',11)}</button></span>`).join('')}<input class="tierOptInput" list="${pre}Dict${i}" data-ti="${i}" data-pre="${pre}" placeholder="输入规格值，回车添加（可逗号分隔多个）"><datalist id="${pre}Dict${i}">${ozAspectOptions(t.name,pre==='oz'?ozEditingCat():ozTplProd.rec.scope.cat).map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist><button type="button" class="valAdd" data-act="${acts.optAdd}" data-key="${i}">${icon('Plus',13)} 添加</button></div></div>`).join('')
+}
+const ozEditingCat=()=>ozEditSnap?.id===ozEditSkusId?ozEditSnap.cat:ozDraftById(ozEditSkusId)?.cat
+const ozEditVariantNames=()=>ozCatVariantAttrs(ozEditingCat())
 function ozTierInner(){
- return ozTierEditorHtml(ozEditTiers,'oz',{gen:'ozDSkuGen',add:'ozDTierAdd',clear:'ozDTierClear',del:'ozDTierDel',optDel:'ozDTierOptDel',optAdd:'ozDTierOptAdd'})
+ return ozTierEditorHtml(ozEditTiers,'oz',{gen:'ozDSkuGen',add:'ozDTierAdd',clear:'ozDTierClear',del:'ozDTierDel',optDel:'ozDTierOptDel',optAdd:'ozDTierOptAdd'},ozEditVariantNames())
 }
-function ozTierSectionHtml(){
- return ozEditTiers.length
-  ?`<div class="tierBlock" id="ozTierBox">${ozTierInner()}</div>`
-  :`<div class="tierBlock" id="ozTierBox"><button type="button" class="tierEnable" data-act="ozDTierAdd">${icon('Plus',16)} 开启商品规格</button><p class="hintTxt">不开启即单规格商品：直接按上方「卖家货号 offer_id / 售价 / 库存」发布；有颜色、尺码等变体时开启，按规格名 + 规格值自动生成 SKU 组合。</p></div>`
+// 采集箱第 3 块：型号名称（合并键）+ 按类目变体特征开启规格
+function ozTierSectionHtml(cat,model){
+ const va=ozCatVariantAttrs(cat),can=ozCatCanMerge(cat)
+ const dr=ozEditSnap?.id===ozEditSkusId?{...ozDraftById(ozEditSkusId),...ozEditSnap}:ozDraftById(ozEditSkusId)||{}
+ const targets=ozGroupTargets(dr)
+ const modelFld=can?`<div class="ozVBand"><label>商品卡关系<select id="ozVMode">${[['create','创建新分组'],['join','加入已有分组'],['solo','独立发布']].map(([k,v])=>`<option value="${k}" ${dr.groupMode===k?'selected':''}>${v}</option>`).join('')}</select></label><label>型号 / 合并值<input id="ozDModel" ${dr.groupMode==="solo"?"disabled":dr.groupMode==="join"?"readonly":""} maxlength="80" value="${esc(model||'')}" placeholder="单规格可留空"></label><label>已有型号 · 同店同品牌<select id="ozVTarget"><option value="">选择分组</option>${targets.map(x=>`<option value="${esc(x)}" ${x===model?'selected':''}>${esc(x)}</option>`).join('')}</select></label><small>类目特征 · ${va.map(esc).join(' / ')} ｜ ${ozCatNeedsSizeChart(cat)?'服鞋新版表单参考 30 色、15 码 · ':''}字典与合并值为本地示例，导入后需核验分组</small></div>`:''
+ const tierOn=ozEditTiers.length?`<div class="tierBlock" id="ozTierBox">${ozTierInner()}</div>`
+  :can?`<div class="tierBlock" id="ozTierBox"><button type="button" class="tierEnable" data-act="ozDTierAdd">${icon('Plus',16)} 开启商品规格</button><p class="hintTxt">不开启即单规格商品：直接按上方「卖家货号 offer_id / 售价 / 库存」发布；有颜色、尺码等变体时开启，规格名从类目变体特征里选，按规格值自动生成 SKU 组合，可加入已有型号或独立发布。</p></div>`
+  :`<div class="tierBlock" id="ozTierBox"><button type="button" class="tierEnable" disabled title="该类目没有平台预设的变体特征">开启商品规格（该类目不支持）</button><p class="hintTxt">不开启即单规格商品：按上方「卖家货号 offer_id / 售价 / 库存」发布。</p></div>`
+ return modelFld+tierOn
 }
 function ozSkuRefresh(){
  const box=document.getElementById('ozTierBox');if(box)box.innerHTML=ozTierInner()
  const w=document.getElementById('ozSkuWrap');if(w)w.innerHTML=ozSkuTableHtml()
+ ozStockMode()
 }
 // 读取编辑弹窗当前已填内容（不落库），供类目面板展开 / 收起后重绘时回填
 function ozDraftFormSnap(dr){
+ if(ozEditSnap?.id===dr.id)dr={...dr,...ozEditSnap}
  const g=id=>((document.getElementById(id)||{}).value||'').trim()
  const attrs={};ozCatAttrs(dr.cat).forEach(([n],ix)=>{const el=document.getElementById('ozDA_'+ix);if(el)attrs[n]=n==='品牌'?g('ozDBrand'):n==='名称'?g('ozDName'):el.value.trim()})
- return {id:dr.id,name:g('ozDName'),offerId:g('ozDOffer'),brand:g('ozDBrand'),attrs,price:+g('ozDPrice')||0,oldPrice:+g('ozDOld')||0,minPrice:+g('ozDMin')||0,stock:Math.round(+g('ozDStock')||0),weight:+g('ozDWeight')||0,dim:{l:+g('ozDL')||0,w:+g('ozDW')||0,h:+g('ozDH')||0},desc:g('ozDDesc'),sizeChartTplId:ozCatNeedsSizeChart(dr.cat)?(g('ozDSc')||''):'',warehouseId:g('ozDWh')||dr.warehouseId}
+ const snap={id:dr.id,cat:dr.cat,anchorOffer:dr.anchorOffer||'',name:g('ozDName'),offerId:g('ozDOffer'),brand:g('ozDBrand'),attrs,price:+g('ozDPrice')||0,oldPrice:+g('ozDOld')||0,minPrice:+g('ozDMin')||0,stock:Math.round(+g('ozDStock')||0),weight:+g('ozDWeight')||0,dim:{l:+g('ozDL')||0,w:+g('ozDW')||0,h:+g('ozDH')||0},desc:g('ozDDesc'),sizeChartTplId:ozCatNeedsSizeChart(dr.cat)?(g('ozDSc')||''):'',warehouseId:g('ozDWh')||dr.warehouseId}
+ if(document.getElementById('ozDModel')){snap.model=g('ozDModel');snap.groupMode=g('ozVMode')}
+ return snap
 }
 function ozDraftEditModal(id){
  const base=ozDraftById(id);if(!base)return
@@ -578,10 +692,10 @@ function ozDraftEditModal(id){
   <div class="ozEdSec"><h4>2 · 类目属性<small>${d.cat?esc(d.cat)+' · 必填项由类目字典决定（/v1/description-category/attribute）· 名称 / 品牌见上方':'未选类目'}</small></h4>
    ${!attrs.length?'<p class="hintTxt">未选类目：先从上方类目选择叶子类目，属性会随类目自动加载。</p>':attrRows?`<div class="ozEdAttrs">${attrRows}</div>`:'<p class="hintTxt">该类目除 名称 / 品牌（已在上方基本信息填写）外没有其他类目属性。</p>'}
   </div>
-  <div class="ozEdSec"><h4>3 · 商品规格与 SKU<small>变体规格（如 颜色 / 尺码）→ 自动生成 SKU 组合 · 每个 SKU 一个 offer_id</small></h4>
-   ${ozTierSectionHtml()}
+  <div class="ozEdSec"><h4>3 · 规格与变体<small>每个启用组合一个独立货号</small></h4>
+   ${ozTierSectionHtml(d.cat,d.model)}
    <div id="ozSkuWrap">${ozSkuTableHtml()}</div>
-   <div class="ozSkuFoot"><small class="hintTxt">规格名 / 规格值写入 Ozon 商品属性（如 颜色、尺码），每条变体对应 /v3/product/import items[] 中独立 offer_id；每个 SKU 的 offer_id 在店铺内唯一，价格 / 库存按行单独维护。</small></div>
+   <div class="ozSkuFoot"><small class="hintTxt">规格名从类目变体特征选择、规格值写入 Ozon 商品属性（如 颜色、尺码），每条变体对应 /v3/product/import items[] 中独立 offer_id；按启用组合提交，发布记录中查询审核与分组。独立发布不关联型号。</small></div>
   </div>
   <div class="ozEdSec"><h4>4 · 媒体（主图）<small>第 1 张为主图 · 支持本地上传（自动压缩）· <span id="ozDImgCnt">${ozEditImgs.length} / 10</span></small></h4>
    <div class="ozImgGrid" id="ozDImgGrid">${ozDraftImgsInner()}</div>
@@ -606,6 +720,7 @@ function ozDraftEditModal(id){
   </div>
  </section>`
  modal('编辑商品 · '+esc(ozDraftName(d)),`<div class="ozEd">${side}${main}</div><input type="hidden" id="ozDId" value="${esc(d.id)}"><div class="actions"><small class="ozEdFootTip">${esc(d.id)} · ${esc(sh.name)} · offer_id 店内唯一，无全球商品层</small>${btn('取消','draftCancel')}<button class="primary" data-act="ozDSave">保存草稿</button></div>`,true,'ozEdDlg')
+ ozStockMode()
 }
 function ozDraftDetailModal(id){
  const d=ozDraftById(id);if(!d)return
@@ -636,8 +751,9 @@ function ozDraftPublishModal(id){
  const errs=ozDraftErrors(d)
  if(errs.length)return modal('发布预检未通过 · '+esc(ozDraftName(d)),`<p class="hintTxt">还需完善 ${errs.length} 项才能提交 /v3/product/import：</p><ul class="ozPlainList">${errs.map(x=>`<li style="color:#c2372b">✗ ${esc(x.label)}${x.hint?' <small>'+esc(x.hint)+'</small>':''}</li>`).join('')}</ul><div class="actions">${btn('去完善资料','ozDEdit',d.id,'primary')}${btn('关闭','draftCancel')}</div>`,true)
  const sh=ozShop(d.shop)
- modal('发布到 Ozon · '+esc(ozDraftName(d)),ozDraftHero(d)+`<p class="muted">提交 <code>/v3/product/import</code> 生成一条发布任务（记录在「发布记录」）：商品先进入「审核中」，审核通过后由 Ozon 分配 SKU 才能销售；多规格按货号返回结果，成功项锁定，失败项可单独修复重发。${d.skus?.some(x=>x.demoBusy)?'演示样本含服务繁忙与条码重复两种失败。':''}</p>`+
-  ozKvTable([['店铺',ozShopCell(d.shop)+` <small>Client-Id ${esc(sh.clientId)}</small>`],['offer_id / 类目',`${esc(d.offerId)} / ${esc(d.cat)}`],...(d.skus||[]).length?[['商品规格',`${(d.tier||[]).map(t=>esc(t.name)+'：'+t.options.map(esc).join(' / ')).join('；')}`],['变体 SKU',`${d.skus.length} 个（items[] 各占一个 offer_id）：`+d.skus.map(x=>esc(x.offerId)+' '+esc(x.spec)+' '+ozMoney(x.price)+' × '+ozNum(x.stock)).join('；')]]:[],['售价 / 划线 / 最低',`${ozMoney(d.price)} / ${ozMoney(d.oldPrice)} / ${ozMoney(d.minPrice)}`],['库存 / 发货仓',`${ozNum(d.stock)} · ${esc((ozWarehouses.find(w=>w.id===d.warehouseId)||{}).name||'—')}`],['主图',(d.images||[]).length+' 张']])+
+ modal('发布到 Ozon · '+esc(ozDraftName(d)),ozDraftHero(d)+`<div class="ozVHero"><b>本次发布 ${ozOfferRows(d).length} 件 · ${Math.ceil(ozOfferRows(d).length/100)} 批</b><span>${d.groupMode==='solo'||!d.skus?.length?'独立发布':(d.groupMode==='join'?'加入已有型号 · ':'新建型号 · ')+esc(d.model)}</span><span>跳过 ${d.skus?.filter(x=>x.enabled===false).length||0} 项</span></div><p class="muted">提交 <code>/v3/product/import</code> 生成一条发布任务（记录在「发布记录」）：商品先进入「审核中」，审核通过后由 Ozon 分配 SKU 才能销售；多规格按货号返回结果，成功项锁定，失败项可单独修复重发。${d.skus?.some(x=>x.demoBusy)?'演示样本含服务繁忙与条码重复两种失败。':''}</p>`+
+  ozKvTable([['店铺',ozShopCell(d.shop)+` <small>Client-Id ${esc(sh.clientId)}</small>`],['offer_id / 类目',`${esc(d.offerId)} / ${esc(d.cat)}`],...(d.skus||[]).length?[['商品规格',`${(d.tier||[]).map(t=>esc(t.name)+'：'+t.options.map(esc).join(' / ')).join('；')}`],['启用 SKU',ozOfferRows(d).length+' 个 · 每个货号独立提交']]:[],['售价 / 划线 / 最低',`${ozMoney(d.price)} / ${ozMoney(d.oldPrice)} / ${ozMoney(d.minPrice)}`],['库存 / 发货仓',`${ozNum(d.stock)} · ${esc((ozWarehouses.find(w=>w.id===d.warehouseId)||{}).name||'—')}`],['主图',(d.images||[]).length+' 张']])+
+  (d.skus?.length?`<div class="wrap"><table><thead><tr><th>卖家货号</th><th>规格</th><th>售价</th><th>库存</th></tr></thead><tbody class="ozVRows">${ozOfferRows(d).map(x=>`<tr><td>${esc(x.offerId)}</td><td>${esc(x.spec)}</td><td>${ozMoney(x.price)}</td><td>${ozNum(x.stock)}</td></tr>`).join('')}</tbody></table></div>`:'')+
   `<div class="actions"><button class="primary" data-act="ozDPublishDo" data-key="${esc(d.id)}">确认发布</button>${btn('取消','draftCancel')}</div>`,true)
 }
 // ================= 在线商品（Ozon 商品卡）：同一批商品卡的三个视图 —— 商品资料 / 价格 / 库存 =================
@@ -656,6 +772,23 @@ const ozMinAge=p=>ozQHash(p.offerId)%41+5
 const ozIdxBucket=v=>!v?'none':v<=1.02?'fav':v>=1.3?'bad':'mod'
 
 const sumStock=p=>['FBO','FBS','rFBS','FBP'].reduce((a,k)=>a+(+((p.stocks||{})[k])||0),0)
+// —— 共用商品卡（第 116 轮）：同一店铺 + 同类目 + 同品牌 + 相同「型号名称」的多个独立商品（各自 offer_id / SKU）合并为一张商品卡 ——
+// 没有型号名称 = 独立商品卡；类目没有变体特征（ozCatCanMerge）不能合并；卡级评价 / 评分本地默认展示 上
+const ozCardKey=p=>p.model?JSON.stringify([p.shop,p.cat,p.brand||'Нет бренда',p.model]):''
+const ozCardGroup=p=>{const k=ozCardKey(p);if(!k)return [p];const g=ozDb.products.filter(x=>ozCardKey(x)===k);return g.length?g:[p]}
+const ozCardMain=g=>g.find(p=>p.main&&p.audit!=='归档')||g.find(p=>p.audit!=='归档')||g[0]
+const ozCardAggOf=g=>{
+ const main=ozCardMain(g),visible=g.filter(x=>x.audit!=='归档'),reviews=visible.reduce((a,x)=>a+(+x.reviews||0),0),rt=visible.filter(x=>(+x.rating||0)>0)
+ const rating=rt.length?Math.round(rt.reduce((a,x)=>a+(+x.rating||0)*(+x.reviews||0),0)/Math.max(1,reviews)*10)/10:(visible.length?+main.rating||0:0)
+ return {group:g,main,len:g.length,reviews,rating}
+}
+const ozCardAgg=p=>ozCardAggOf(ozCardGroup(p))
+const ozCardVariantPairs=p=>{const a=ozCatVariantAttrs(p.cat),e=Object.entries(p.variantAttrs||{}).filter(([,v])=>String(v).trim());return e.length?e.map(([k,v])=>k+'='+v):[]}
+const ozCardAttrKey=(attr,val)=>attr+'='+val
+const ozVariantTxt=p=>Object.entries(p.variantAttrs||{}).filter(([,v])=>String(v).trim()).map(([k,v])=>k+'：'+v).join(' · ')||'单规格'
+const ozNormName=s=>String(s||'').toLowerCase().replace(/[\s·\-_/（）()【】\[\]，,。.：:]/g,'')
+// 疑似重复卡：同店 / 同类目 / 同品牌 + 名称一致，都未填型号名称，且类目支持变体（可合并）
+const ozDupGroups=all=>{const map={};all.forEach(p=>{if(p.model||p.intendedModel||ozVBusy(p)||p.audit==='归档'||!ozCatCanMerge(p.cat))return;const k=[p.shop,p.cat,p.brand||'Нет бренда',ozNormName(p.name)].join('|');(map[k]=map[k]||[]).push(p)});return Object.values(map).filter(g=>g.length>1)}
 const ozPickedIn=all=>(state.ozPick||[]).filter(id=>all.some(p=>ozPk(p)===id))
 let ozOlPageIds=[]
 const ozOlPickAll=checked=>`<input type="checkbox" data-act="ozOlPickAll" ${checked?'checked':''} aria-label="全选当前页" title="全选当前页">`
@@ -681,11 +814,17 @@ const ozActs=arr=>`<div class="ozOps">${arr.join('')}</div>`
 const ozBulkBtn=(label,act,n,cls='bulkBtn')=>`<button type="button" class="${cls}" data-act="${act}"${n===0?' disabled title="所选商品里没有可处理的项"':''}>${label}</button>`
 const ozSortSel=(f,cur,opts)=>`<label class="ozSortSel"><select data-ozsortf="${f}" aria-label="排序">${opts.map(([v,l])=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`).join('')}</select></label>`
 const ozOlBar=(chips,sel,ph)=>`<div class="ozOlBar"><div class="ozOlChips">${chips}</div><div class="ozOlTools">${sel}${ozSearchBox(ph)}</div></div>`
-const ozOlTable=(widths,head,rows,cls='')=>`<div class="wrap"><table class="ozOlTbl ${cls}"><colgroup>${widths.map(w=>`<col style="width:${w}">`).join('')}</colgroup><thead><tr>${head.map((h,i)=>`<th${String(h).includes('ozOlPickAll')?' class="ozCk"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map((c,i)=>`<td${i===0&&String(c).includes('type="checkbox"')?' class="ozCk"':''}>${c}</td>`).join('')+'</tr>').join('')}</tbody></table></div>`
+const ozOlTable=(widths,head,rows,cls='')=>`<div class="wrap"><table class="ozOlTbl ${cls}"><colgroup>${widths.map(w=>`<col style="width:${w}">`).join('')}</colgroup><thead><tr>${head.map((h,i)=>`<th${String(h).includes('ozOlPickAll')?' class="ozCk"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>Array.isArray(r)?'<tr>'+r.map((c,i)=>`<td${i===0&&String(c).includes('type="checkbox"')?' class="ozCk"':''}>${c}</td>`).join('')+'</tr>':r).join('')}</tbody></table></div>`
 // 商品卡缩略图：商品卡只有图片数量没有真实文件，按类目给配色 + 线性图标，避免 28 张全是一模一样的方块
 const OZ_CAT_ICON=[[/耳机|音频/,'Headphones'],[/键盘|鼠标/,'Keyboard'],[/充电|线材|移动电源|扩展坞|小家电|支架/,'Zap'],[/灯|照明|灯具/,'Lamp'],[/美妆/,'Sparkles']]
 const ozCatIcon=cat=>{const i=OZ_CAT_ICON.findIndex(([re])=>re.test(cat||''));return i<0?null:{ic:OZ_CAT_ICON[i][1],c:i}}
 const ozOlProd=p=>{const ci=ozCatIcon(p.cat);return `<div class="ozOlProd"><span class="ozOlThumb ozCi${ci?ci.c:5}">${icon(ci?ci.ic:'Box',20)}</span><div class="ozOlProdTx"><b title="${esc(p.name)}">${esc(p.name)}</b><div class="ozOlMeta"><code>offer_id ${esc(p.offerId)}</code>${p.sku?`<span class="ozTag info">SKU ${p.sku}</span>`:'<span class="ozTag">SKU 未分配</span>'}<span class="ozOlCat">${esc(p.cat)}</span></div></div></div>`}
+function ozVariantMedia(p,primary=true){
+ const source=Array.isArray(p.images)?p.images:ozDraftById(p.mediaDraftId)?.images
+ const imgs=source?[...source]:Array.from({length:+p.images||0},()=> '')
+ if(primary&&p.imageIndex>1&&p.imageIndex<=imgs.length)imgs.unshift(imgs.splice(p.imageIndex-1,1)[0])
+ return imgs
+}
 const ozImgTile=(s,i,cat)=>{
  if(ozImgIsFile(s))return `<img src="${esc(s)}" alt="商品图">`
  const ci=ozCatIcon(cat)
@@ -852,43 +991,83 @@ function ozCostCell(p,ro){
  const tip=mg?`售价折合 ¥${mg.cny.toFixed(2)} − 采购成本 ¥${c.toFixed(2)} − 平台费用 ${(mg.rate*100).toFixed(1)}% → 毛利率 ${pt}（${src}）\n未扣物流、广告与退货；完整利润见 财务对账 · 利润分析`:'尚未绑定采购成本（Tengo 内部字段，不写 Ozon）'
  return `<div class="ozOlCost" title="${esc(tip)}"><b class="${c?'':'ozCostNone'}">${c?'¥'+c.toFixed(2):'待绑定'}</b>${mg?`<small class="${mg.pct<0?'danger':''}">毛利率 ${pt}</small>`:''}${ro?'':`<button type="button" class="ozCostBtn" data-act="ozCostEdit" data-key="${esc(ozPk(p))}">${c?'改成本':'绑定成本'}</button>`}</div>`
 }
+function ozGroupCost(group){
+ const costs=group.map(ozCostOf).filter(c=>c>0)
+ if(!costs.length)return '待绑定'
+ const low=Math.min(...costs),high=Math.max(...costs)
+ return `<b>¥${low.toFixed(2)}</b><span class="ozOlSub">${costs.length<group.length?'部分未绑定':high===low?'同成本':'至 ¥'+high.toFixed(2)}</span>`
+}
 function ozOnlineProfileView(all){
  const q=(state.ozQ||'').toLowerCase()
  const aud=state.ozAu||'',sort=state.ozPfSort||''
+ const mode=state.ozGrpMode==='sku'?'sku':'card'
  const sorts={price:(a,b)=>b.price-a.price,stock:(a,b)=>sumStock(b)-sumStock(a),idx:(a,b)=>(b.idx||0)-(a.idx||0),audit:(a,b)=>(OZ_AUD_RANK[a.audit]||9)-(OZ_AUD_RANK[b.audit]||9)}
- const filtered=all.filter(p=>!aud||p.audit===aud).filter(p=>!q||[p.name,p.offerId,String(p.sku),p.cat].join(' ').toLowerCase().includes(q))
- const list=sort&&sorts[sort]?filtered.slice().sort(sorts[sort]):filtered
- const pg=ozPage(list,10)
- ozOlPageIds=pg.rows.map(p=>ozPk(p))
- const picked=ozPickedIn(all),allPicked=pg.rows.length&&pg.rows.every(p=>picked.includes(ozPk(p))),canPick=roleOf()!=='只读',ro=!canPick,pickPs=picked.map(ozP).filter(Boolean)
+ const match=p=>[p.name,p.offerId,String(p.sku),p.cat,p.model||'',p.barcode||'',ozVariantTxt(p)].join(' ').toLowerCase().includes(q)
+ const filtered=all.filter(p=>!aud||p.audit===aud).filter(p=>!q||match(p))
+ const picked=ozPickedIn(filtered),canPick=roleOf()!=='只读',ro=!canPick,pickPs=picked.map(ozP).filter(Boolean)
  const cnt=s=>all.filter(p=>p.audit===s).length
- const rows=pg.rows.map(p=>{
-  const key=ozPk(p)
-  const stock=Object.entries(p.stocks||{}).filter(([,v])=>v>=0).map(([k,v])=>`<div class="ozOlSku"><b>${esc(k)}</b><span>${ozNum(v)}</span></div>`).join('')||'<small class="muted">—</small>'
-  // 卖家仓（FBS / rFBS）可改的商品卡在行内直接给「改库存」；只有 FBO / FBP 只读仓的在「⋯」里说明原因
-  const stkBtn=Object.keys(p.stocks||{}).some(ozStockWritable)?[ozPBtn('改库存','ozStock',key,'sec')]:[]
-  const ops=ro?[ozPBtn('查看详情','ozDetail',key,'pri',' data-kind="product"')]:(p.audit==='归档'?[ozPBtn('恢复上架','ozUnarchive',key,'pri')]
-   :p.audit==='已上架'?[ozPBtn('编辑','ozOnlineEdit',key,'pri'),ozPBtn('改价','ozPrice',key,'sec'),...stkBtn]
-   :p.audit==='审核中'?[ozPBtn('编辑','ozOnlineEdit',key,'pri'),ozPBtn('查询','ozAuditPoll',key,'sec',' title="查询审核结果 /v3/product/info/list"'),...stkBtn]
+ // 按商品卡分组：同店 / 同类目 / 同品牌 + 相同型号名称归为一张卡（默认展示项 代表）；按 SKU 平铺：每个变体一行
+ let entries
+ if(mode==='sku')entries=filtered.map(p=>({key:ozPk(p),main:p,group:[p],len:1}))
+ else{
+  // 分组只在当前筛选结果内计算：按状态筛选后，变体数 / 展开列表 / 卡级评价都只统计可见成员
+  const byKey=new Map()
+  filtered.forEach(p=>{const k=ozCardKey(p)||ozPk(p);if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(p)})
+  entries=[...byKey.entries()].map(([k,g])=>{const agg=ozCardAggOf(g);return {key:ozPk(agg.main),main:agg.main,group:g,len:g.length,agg}})
+ }
+ const sortValue=e=>sort==='stock'?-e.group.reduce((n,x)=>n+sumStock(x),0):sort==='price'?-Math.max(...e.group.map(x=>x.price)):sorts[sort](e.main)
+ const list=sort&&sorts[sort]?entries.slice().sort((a,b)=>sortValue(a)-sortValue(b)):entries
+ const visible=new Set(entries.map(e=>e.key))
+ state.ozPick=picked.filter(id=>visible.has(id))
+ picked.splice(0,picked.length,...state.ozPick)
+ pickPs.splice(0,pickPs.length,...picked.map(ozP))
+ const pg=ozPage(list,10)
+ ozOlPageIds=pg.rows.map(e=>ozPk(e.main))
+ const allPicked=pg.rows.length&&pg.rows.every(e=>picked.includes(ozPk(e.main)))
+ const rows=[]
+ pg.rows.forEach(e=>{
+  const p=e.main,key=ozPk(p),isGroup=e.len>1,exp=isGroup&&(state.ozGrpExp||[]).includes(e.key),agg=isGroup?e.agg:null
+  const ci=ozCatIcon(p.cat)||{}
+  const meta=isGroup?p.model:ozVariantTxt(p)
+  const thumb=ozVariantMedia(p)[0]
+  const prodCell=`<div class="ozOlProd"><span class="ozOlThumb ozCi${ci.c??5}">${String(thumb||'').startsWith('data:image/')?ozImgTile(thumb,0,p.cat):icon(ci.ic||'Box',20)}</span><div class="ozOlProdTx"><b title="${esc(p.name)}">${esc(p.name)}</b>
+   <div class="ozVRef" title="${esc([p.offerId,p.sku||'未分配 SKU',p.cat,meta].join(' · '))}">${esc(p.offerId)} · ${esc(p.sku||'未分配 SKU')}</div>
+   ${isGroup?`<button type="button" class="ozLinkBtn" data-act="ozGrpToggle" data-key="${esc(e.key)}">${exp?'收起':'展开'} ${e.len} 个变体</button>`:`<div class="ozVRef">${esc(meta)}</div>`}
+   ${p.intendedModel?'<small> · 待核验分组</small>':''}</div></div>`
+  const prices=e.group.map(x=>x.price),lo=Math.min(...prices),hi=Math.max(...prices)
+  const priceHtml=isGroup?`<b>${ozMoney(lo)}</b><span class="ozOlSub">${lo===hi?'同价':('至 '+ozMoney(hi))}</span>`:`<div class="ozOlPrice"><b>${ozMoney(p.price)}</b>${ozIdxTag(p.idx)}</div><span class="ozOlSub">划线 ${ozPriceOr(p.oldPrice)} · 最低 ${ozPriceOr(p.minPrice)}</span>`
+  const stockHtml=isGroup?`<b class="ozOlNum ozNum">${ozNum(e.group.reduce((a,x)=>a+sumStock(x),0))}</b><span class="ozOlSub">${e.len} 个变体合计</span>`
+   :`<div class="ozOlSkus">${Object.entries(p.stocks||{}).filter(([,v])=>v>=0).map(([k,v])=>`<div class="ozOlSku"><b>${esc(k)}</b><span>${ozNum(v)}</span></div>`).join('')||'<small class="muted">—</small>'}</div>`
+  const canManage=ozCatCanMerge(p.cat)&&p.audit!=='归档'
+  const ops=canManage?[ozPBtn('管理变体','ozVView',key),ro?ozPBtn('详情','ozDetail',key,'sec',' data-kind="product"'):ozPBtn('编辑','ozOnlineEdit',key,'sec'),...(ro?[]:[ozOlMore(key)])]:ro?[ozPBtn('查看详情','ozDetail',key,'pri',' data-kind="product"')]:(p.audit==='归档'?[ozPBtn('恢复上架','ozUnarchive',key,'pri')]
+   :p.audit==='已上架'?[ozPBtn('编辑','ozOnlineEdit',key,'pri'),ozPBtn('改价','ozPrice',key,'sec')]
+   :p.audit==='审核中'?[ozPBtn('编辑','ozOnlineEdit',key,'pri'),ozPBtn('查询','ozAuditPoll',key,'sec',' title="查询审核结果 /v3/product/info/list"')]
    :p.audit==='被拒'?[ozPBtn('编辑','ozOnlineEdit',key,'pri'),ozPBtn('重新提交','ozReaudit',key,'sec')]
    :[ozPBtn('编辑','ozOnlineEdit',key,'pri'),ozPBtn('提交审核','ozReaudit',key,'sec')]).concat(ozOlMore(key))
-  return [
+  rows.push([
    ...(canPick?[`<input type="checkbox" data-act="ozPfPick" data-key="${esc(key)}" ${picked.includes(key)?'checked':''} aria-label="选择${esc(p.name)}">`]:[]),
-   ozOlProd(p),ozOlShop(p),
-   `<div class="ozOlPrice"><b>${ozMoney(p.price)}</b>${ozIdxTag(p.idx)}</div><span class="ozOlSub">划线 ${ozPriceOr(p.oldPrice)} · 最低 ${ozPriceOr(p.minPrice)}</span>`,
-   ozCostCell(p,ro),
-   `<div class="ozOlSkus">${stock}</div>`,
-   ozOlState(p.audit)+(p.audit==='被拒'&&p.reject?`<span class="ozOlSub danger">${esc(p.reject)}</span>`:''),
+   prodCell,ozOlShop(p),priceHtml,isGroup?ozGroupCost(e.group):ozCostCell(p,ro),stockHtml,
+   isGroup&&e.group.some(x=>x.audit!==p.audit)?`<span class="ozTag warn">多种状态</span><small class="ozOlSub">上架 ${e.group.filter(x=>x.audit==='已上架').length} / ${e.len}</small>`:ozOlState(p.audit)+(p.audit==='被拒'&&p.reject?`<span class="ozOlSub danger">${esc(p.reject)}</span>`:''),
    ozActs(ops)
-  ]
+  ])
+  if(exp){
+   const vrows=e.group.map(x=>`<div class="ozVarRow"><span class="ozVarAttr">${esc(ozVariantTxt(x))}</span><code>${esc(x.offerId)}</code><span class="ozVarSku">${x.sku?esc(x.sku):'SKU 未分配'}</span><b>${ozMoney(x.price)}</b><span>${ozNum(sumStock(x))} 件</span>${ozOlState(x.audit)}${x.main?'<span class="ozTag ok">默认展示项</span>':'<span class="ozTag gray">变体</span>'}${`<button type="button" class="ozLinkBtn" data-act="ozDetail" data-kind="product" data-key="${esc(ozPk(x))}">查看该变体</button>`}</div>`).join('')
+   rows.push(`<tr class="ozGrpSub"><td></td><td colspan="7"><div class="ozVarBox"><div class="ozVarHead"><b>共用商品卡的变体 SKU</b><span>型号名称 <b>${esc(p.model||'—')}</b> · 同店 / 同类目 / 同品牌才可合并 · 卡级评价 ${agg.rating?agg.rating+'★ '+ozNum(agg.reviews)+' 条':'暂无'}（本地默认展示 <code>${esc(agg.main.offerId)}</code>）</span></div>${vrows}</div></td></tr>`)
+  }
  })
+ const dups=ozDupGroups(all)
+ const dupHtml=dups.length?`<div class="ozAlert ozDupAlert">${icon('TriangleAlert',16)}<span class="ozAlertTx"><b>发现 ${dups.length} 组疑似重复商品卡</b><span class="ozDupHint">（同店 / 同类目 / 同品牌 + 名称一致且都未填型号名称）</span>
+ <span class="ozDupList">${dups.map(g=>`<span class="ozDupRow"><span class="ozDupInfo"><b>${esc(g[0].name)}</b><code>${g.map(x=>esc(x.offerId)).join('、')}</code></span>${ro?'':`<button type="button" class="ozDupBtn" data-act="ozDupMerge" data-key="${esc(encodeURIComponent([g[0].shop,g[0].cat,ozNormName(g[0].name)].join('|')))}">去合并</button>`}</span>`).join('')}</span>
+ <span class="ozDupFoot">推荐仅基于名称与基础属性，请确认同款；实际合并和评价展示以平台为准。</span></span></div>`:''
+ const guideHtml=`<div class="ozVOverview">${ozTaskStrip()}${ozVariantSignals(all)}${dups.length?`<details class="ozVSuggestions"><summary>可合并候选 · ${dups.length} 组</summary>${dupHtml}</details>`:''}</div>`
+ const modeTgl=`<div class="ozGrpTgl"><span>列表视角</span><button type="button" data-act="ozGrpMode" data-key="card" class="${mode==='card'?'on':''}">按商品卡分组</button><button type="button" data-act="ozGrpMode" data-key="sku" class="${mode==='sku'?'on':''}">按 SKU 平铺</button><small>${mode==='card'?'卡片汇总当前筛选结果，管理变体查看全组。勾选、编辑只针对行内货号':'每个变体 SKU 独立一行（独立 offer_id），顶部按型号分组查看'}</small></div>`
  const pBack=pickPs.filter(p=>p.audit==='归档').length,pPrice=pickPs.filter(p=>['已上架','审核中','被拒'].includes(p.audit)).length,pStock=pickPs.filter(p=>['已上架','审核中'].includes(p.audit)).length,pRe=pickPs.filter(p=>['被拒','草稿'].includes(p.audit)).length,pArc=pickPs.filter(p=>['已上架','被拒','草稿'].includes(p.audit)).length
- const bulk=canPick&&picked.length?`<div class="bulkDock"><small>已选 <b>${picked.length}</b> 项</small><span class="bulkSep"></span>${ozBulkBtn('批量提交审核（'+pRe+'）','ozPfBulkReaudit',pRe,'bulkBtn primary')}${ozBulkBtn('批量归档（'+pArc+'）','ozPfBulkArchive',pArc)}${ozBulkBtn('批量恢复上架（'+pBack+'）','ozOlBulkUnarchive',pBack)}${ozBulkBtn('批量改价（'+pPrice+'）','ozOlBulkPrice',pPrice)}${ozBulkBtn('批量改成本（'+picked.length+'）','ozOlBulkCost',picked.length)}${ozBulkBtn('批量改库存（'+pStock+'）','ozSBulk',pStock)}<button type="button" class="bulkBtn" data-act="ozOlBulkExport">批量导出</button><button type="button" class="bulkBtn ghost" data-act="ozPfClearPick">取消选择</button></div>`:''
+ const bulk=canPick&&picked.length?`<div class="bulkDock"><small>已选 <b>${picked.length}</b> 项</small><span class="bulkSep"></span>${picked.length>1?`<button class="bulkBtn primary" data-act="ozVMerge" data-ids="${esc(JSON.stringify(picked))}">合并商品卡</button>`:''}${ozBulkBtn('批量提交审核（'+pRe+'）','ozPfBulkReaudit',pRe,'bulkBtn primary')}${ozBulkBtn('批量归档（'+pArc+'）','ozPfBulkArchive',pArc)}${ozBulkBtn('批量恢复上架（'+pBack+'）','ozOlBulkUnarchive',pBack)}${ozBulkBtn('批量改价（'+pPrice+'）','ozOlBulkPrice',pPrice)}${ozBulkBtn('批量改成本（'+picked.length+'）','ozOlBulkCost',picked.length)}${ozBulkBtn('批量改库存（'+pStock+'）','ozSBulk',pStock)}<button type="button" class="bulkBtn" data-act="ozOlBulkExport">批量导出</button><button type="button" class="bulkBtn ghost" data-act="ozPfClearPick">取消选择</button></div>`:''
  const chips=[['','全部 '+all.length],['已上架','已上架 '+cnt('已上架')],['审核中','审核中 '+cnt('审核中')],['被拒','被拒 '+cnt('被拒')],['草稿','草稿 '+cnt('草稿')],['归档','归档 '+cnt('归档')]].map(([v,l])=>ozChip('ozAu',v,l,aud)).join('')
  const sel=ozSortSel('ozPfSort',sort,[['','默认排序'],['price','售价从高到低'],['stock','库存从高到低'],['idx','价格指数从高到低'],['audit','审核状态']])
- return ozOlBar(chips,sel,'搜索商品名 / offer_id / SKU')+
- (pg.rows.length?`<article class="card ozOlCard">${ozOlTable([...(canPick?['40px']:[]),'auto','120px','132px','112px','94px','98px','210px'],[...(canPick?[ozOlPickAll(allPicked)]:[]),'商品','店铺 / 类型','售价 · 指数','成本价 · 毛利','库存 · 分仓','状态','操作'],rows)}${ozPager(pg)}
- <p class="hintTxt">审核被拒的常见原因：主图含水印或促销文案、必填属性缺失、属性字典值不存在、超尺寸超重。修改后走 /v3/product/import 更新并重新进入「审核中」；行内只直接给出当前状态最常用的 2 个操作（主操作 + 次操作），改库存 / 归档 / 查询审核结果 / 查看完整详情等收在「⋯」里。<br><b>成本价</b>是 Tengo 内部经营字段，不调用 Ozon API、不回写平台：草稿 / 货源带入（演示样本带入成本），可点「改成本」或勾选后「批量改成本」维护，立即用于毛利率与财务对账 · 利润分析；修改成本不会让商品重新进入审核。</p></article>`
+ return guideHtml+modeTgl+ozOlBar(chips,sel,'搜索名称 / 货号 / 条码 / 规格')+
+ (pg.rows.length?`<article class="card ozOlCard ozVList">${ozOlTable([...(canPick?['40px']:[]),'auto','108px','112px','100px','86px','90px','184px'],[...(canPick?[ozOlPickAll(allPicked)]:[]),'商品','店铺 / 类型','售价 · 指数','成本价 · 毛利','库存 · 分仓','状态','操作'],rows)}${ozPager(pg)}
+ <p class="hintTxt">审核被拒的常见原因：主图含水印或促销文案、必填属性缺失、属性字典值不存在、超尺寸超重。修改后走 /v3/product/import 更新并重新进入「审核中」；行内只直接给出当前状态最常用的 2 个操作（主操作 + 次操作），改库存 / 归档 / 合并 / 拆分 / 查看完整详情等收在「⋯」里。<br><b>共用商品卡</b>：Ozon 按「型号名称」把同一店铺 / 类目 / 品牌的多个独立商品（各自 offer_id、SKU）合并到一张商品卡，卡内切换颜色 / 尺码等变体，评价由平台共享，评分仅模拟；类目没有平台预设的变体特征（如 电子 / 音频）不能合并。<br><b>成本价</b>是 Tengo 内部经营字段，不调用 Ozon API、不回写平台：草稿 / 货源带入（演示样本带入成本），可点「改成本」或勾选后「批量改成本」维护，立即用于毛利率与财务对账 · 利润分析；修改成本不会让商品重新进入审核。</p></article>`
  :empty('当前筛选下没有商品卡'+(aud?`（${aud}）`:'')))+bulk
 }
 // 商品卡行内「⋯」更多操作：按用途分组（商品维护 / 审核与状态 / 查看），每项带当前值或后果说明
@@ -911,15 +1090,342 @@ function ozProductMoreModal(key){
  if(p.audit==='审核中')state.push(it('Clock','查询审核结果','向 /v3/product/info/list 查询审核进度','ozAuditPoll'))
  if(['被拒','草稿'].includes(p.audit))state.push(it('RotateCcw',p.audit==='被拒'?'重新提交审核':'提交审核','先做保存校验（必填属性 / 主图 / 价格 / 物流），通过后走 /v3/product/import 进入审核中','ozReaudit'))
  if(['已上架','被拒','草稿'].includes(p.audit))state.push(it('Box','归档','归档后不再对买家展示，可在「归档」状态里恢复上架','ozArchive','ozMoreIt--danger'))
+ // 共用商品卡：同店 / 同类目 / 同品牌 + 相同型号名称合并为一张卡
+ if(p.audit!=='归档'&&ozCatCanMerge(p.cat))ops.push(it('Layers','合并商品卡',ozCardAgg(p).len>1?('已并入型号「'+esc(p.model||'')+'」· 可继续并入或转移其他商品'):'按型号名称与同店同类目同品牌的商品合并为一张卡，共用评价','ozCardMerge'))
+ if(p.audit!=='归档'&&ozCardAgg(p).len>1)ops.push(it('Scissors','拆分 / 移出变体','从型号「'+esc(p.model||'')+'」商品卡中移出变体，恢复为独立商品卡','ozCardSplit'))
  if(roleOf()==='只读'){ops.length=0;state.length=0}
  const view=[it('ListChecks','查看完整详情','主图 · 类目属性 · SKU · 物流包装 · 调价记录','ozDetail','',' data-kind="product"')]
  modal('更多操作 · '+esc(p.name),`${ozProdHero(p)}<div class="ozMoreMenu">${grp('商品维护',ops)}${grp('审核与状态',state)}${grp('查看',view)}</div><div class="actions">${btn('关闭','draftCancel')}</div>`,true,'ozOlMoreDlg')
 }
+// —— 共用商品卡：合并 / 拆分 / 撤销（本地模拟 Ozon 后台「商品列表 → 合并商品」，Seller API 对应能力待核对）——
+const ozOvEl=id=>((document.getElementById(id)||{}).value||'')
+function ozMergeState(){
+ const p0=ozP(ozOvEl('ozMgMain'));if(!p0)return null
+ const baseG=ozCardGroup(p0),p=baseG.length>1?ozCardMain(baseG):p0
+ const model=ozOvEl('ozMgModel').trim(),attrs=ozCatVariantAttrs(p.cat)
+ const picks=[...dialog.querySelectorAll('[data-mgpick]')].filter(el=>el.checked&&!el.disabled).map(el=>ozP(el.value)).filter(Boolean)
+ const fields=new Map([...dialog.querySelectorAll('[data-mgatt]')].map(el=>[JSON.stringify([el.dataset.mgatt,el.dataset.att]),el]))
+ const rows=[p,...picks].map(x=>{
+  const k=ozPk(x),vals={...x.variantAttrs}
+  attrs.forEach(a=>{const el=fields.get(JSON.stringify([k,a]));const v=el?el.value.trim():(x.variantAttrs||{})[a]||'';if(v)vals[a]=v;else delete vals[a]})
+  return {p:x,key:k,vals}
+ })
+ const errs=[]
+ if(!model)errs.push('请填写型号名称')
+ const confirmed=!!document.getElementById('ozSameItem')?.checked
+ for(const r of rows){
+  if(r.p.intendedModel)errs.push(r.p.offerId+' 待核验，请先查看发布记录')
+  if(r.p.audit==='被拒'||r.p.audit==='草稿')errs.push(r.p.offerId+' 请先提交商品审核')
+  if(ozVBusy(r.p))errs.push(r.p.offerId+' 有进行中的变更')
+  if(r.p.audit==='归档')errs.push(r.p.offerId+' 已归档')
+  if(p.cat==='鞋靴 / 运动鞋'&&!r.vals['尺码']&&!r.p.attrs?.['尺码'])errs.push(r.p.offerId+' 请补齐尺码')
+ }
+ if(!picks.length&&(model===p.model||!ozGroupTargets(p).includes(model)))errs.push('请至少勾选 1 个要并入的商品')
+ rows.forEach(r=>{if(!Object.keys(r.vals).length)errs.push(r.p.offerId+' 至少填写 1 个变体特征值')})
+ const comboKey=ozComboKey
+ const seen=new Set()
+ rows.forEach(r=>{if(!Object.keys(r.vals).length)return;const c=comboKey(r.vals);if(seen.has(c))errs.push('变体特征重复：'+attrs.filter(a=>r.vals[a]).map(a=>a+'='+r.vals[a]).join(' / '));seen.add(c)})
+ // 已在卡内的其他变体不参与本次编辑，但特征组合不能与新选变体撞车
+ const others=ozDb.products.filter(x=>x.shop===p.shop&&x.model===model&&model&&x.cat===p.cat&&x.brand===p.brand).filter(x=>x!==p&&!picks.includes(x))
+ others.forEach(x=>{const c=comboKey(x.variantAttrs||{});if(c&&seen.has(c))errs.push('变体特征与卡内已有变体重复：'+x.offerId);seen.add(c)})
+ rows.forEach(r=>{const diff=ozCommonDiff(r.p,p);if(diff.length)errs.push(r.p.offerId+' 公共属性不符：'+diff.join('、'))})
+ const affected=[...rows.map(r=>r.p),...others]
+ const dims=new Set([...rows.map(r=>r.vals),...others.map(x=>x.variantAttrs||{})].flatMap(x=>Object.keys(x)))
+ for(const r of rows)for(const n of dims)if(!r.vals[n])errs.push(r.p.offerId+' 缺少'+n)
+ for(const x of others){
+  const diff=ozCommonDiff(x,p)
+  if(diff.length)errs.push(x.offerId+' 与目标型号属性不符：'+diff.join('、'))
+  if(ozVBusy(x)||x.audit==='归档')errs.push(x.offerId+' 暂不可变更')
+ }
+ const prices=affected.map(x=>x.price)
+ const preview=ozMoney(Math.min(...prices))+' – '+ozMoney(Math.max(...prices))+' · 库存 '+ozNum(affected.reduce((n,x)=>n+sumStock(x),0))
+ return {p,model,rows,errs,confirmed,total:affected.length,preview,locked:baseG.length>1}
+}
+function ozMergePreview(){
+ const st=ozMergeState();if(!st)return
+ ozMarkErr('ozMgModel',st.model?'':'请填写型号名称')
+ const prev=document.getElementById('ozMgPrev'),b=document.getElementById('ozMgDo')
+ if(prev)prev.innerHTML=st.errs.length?`<div class="ozMgErr">${st.errs.slice(0,3).map(esc).join('<br>')}</div>`:`<span>合并后 <b>1</b> 张商品卡</span><span>变体 SKU <b>${st.total}</b> 个</span><span>型号 <b>${esc(st.model)}</b></span><span>${esc(st.preview)}</span>`
+ if(b){b.disabled=!!st.errs.length||!st.confirmed;b.textContent=st.errs.length?'确认合并':'确认合并（'+st.total+' 个变体）'}
+}
+function ozCardMergeModal(key,pre){
+ const p0=ozP(key);if(!p0||!ozInScope(p0.shop)||p0.audit==='归档')return
+ if(roleOf()==='只读')return notify('当前角色仅可查看')
+ if(!ozCatCanMerge(p0.cat))return notify('「'+(p0.cat||'未选类目')+'」类目没有平台预设的变体特征，不能合并为一张商品卡（可改用套装 / 相似商品）')
+ const g0=ozCardGroup(p0),p=g0.length>1?ozCardMain(g0):p0,locked=g0.length>1
+ const curSet=new Set(g0.map(ozPk)),attrs=ozCatVariantAttrs(p.cat),preSet=new Set(pre||[])
+ const cands=ozDb.products.filter(x=>x.shop===p.shop&&x.cat===p.cat&&(x.brand||'Нет бренда')===(p.brand||'Нет бренда')&&x.audit!=='归档'&&!curSet.has(ozPk(x)))
+ const attrInputs=(x,dis)=>attrs.map(a=>`<label class="ozMgA"><span>${esc(a)}</span><input data-mgatt="${esc(ozPk(x))}" data-att="${esc(a)}" ${dis?'disabled':''} maxlength="30" value="${esc((x.variantAttrs||{})[a]||'')}" placeholder="选填"></label>`).join('')
+ const rowMain=`<div class="ozMgRow ozMgMain"><span class="ozMgPick"><b>${esc(p.name)}</b><code>${esc(p.offerId)}</code><span class="ozTag ok">默认展示项</span>${g0.length>1?`<em>现有 ${g0.length} 个变体</em>`:''}</span><span class="ozMgAttr">${attrInputs(p,!!ozVLocked(p))}</span></div>`
+ const rows=cands.map(x=>{
+  const blocked=!!x.model&&x.model!==p.model||!!x.intendedModel||ozVBusy(x),ck=!blocked&&preSet.has(ozPk(x))
+  return `<div data-vsearch="${esc(x.sku||'')}" class="ozMgRow ${blocked?'blocked':''}"><label class="ozMgPick"><input type="checkbox" data-mgpick value="${esc(ozPk(x))}" ${ck?'checked':''} ${blocked?'disabled':''}><span><b>${esc(x.name)}</b><code>${esc(x.offerId)}</code>${x.model?`<em>型号：${esc(x.model)}</em>`:''}${x.rating?`<em>${x.rating}★ ${ozNum(x.reviews)} 条评价</em>`:''}${blocked?'<span class="ozTag warn">已有其他分组或待处理任务</span>':''}</span></label><span class="ozMgAttr">${attrInputs(x,blocked||ozVLocked(x))}</span></div>`
+ }).join('')
+ const modelTip=locked?`已有 ${g0.length} 个变体，型号名称不可修改（改名会把原卡拆散；如需改名请先拆分再合并）`:'必填 · 与所选变体填完全一致，差一个字符就会生成两张卡'
+ const inputHtml=locked
+  ?`<input id="ozMgModel" maxlength="80" value="${esc(p.model)}" readonly><small class="ozMgLock">${modelTip}</small>`
+  :`<input id="ozMgModel" list="ozExistingGroups" maxlength="80" value="${esc(p.model||p.name)}" placeholder="如：Sun-100 纯棉圆领T恤"><em>${modelTip}</em>`
+ modal('合并商品卡 · '+esc(p.name),`${ozProdHero(p)}
+  <div class="ozDlgMeta"><span>店铺 / 类目 / 品牌 <b>${esc(ozShop(p.shop).name)} · ${esc(p.cat)} · ${esc(p.brand||'Нет бренда')}</b></span><span>类目变体特征 <b>${attrs.map(esc).join(' / ')}</b></span></div>
+  <div class="ozFormGrid"><label class="ozFld">${locked?'加入当前分组':'新建型号或选择已有分组'}${inputHtml}<datalist id="ozExistingGroups">${ozGroupTargets(p).map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist><span class="ozFldErr"></span></label></div>
+  <input class="ozVSearch" data-vfilter=".ozMgList" placeholder="搜索商品名称、货号或 SKU · 跨页保留勾选"><div class="ozMgList"><div class="ozMgHead"><span>选择要并入本卡的商品（只列同店 / 同类目 / 同品牌）</span><span>变体特征（类目预设 ${esc(attrs.join(' / '))}，组合不能重复，未用到的可留空）</span></div>${rowMain}${rows||'<p class="hintTxt">没有可合并的同店 / 同类目 / 同品牌商品。</p>'}</div>
+  <label class="ozVBar"><input type="checkbox" id="ozSameItem">已核对为同一款商品，除可变特征外公共属性一致</label>
+  <div class="ozMgPrev" id="ozMgPrev"></div>
+  <div class="ozDlgNote">${icon('ShieldCheck',15)}<span>合并后所选商品（各自 offer_id / SKU）共用一张商品卡，买家在卡内切换 ${esc(attrs.join(' / '))}；评价由平台决定。模拟属性更新和分组核验，可在变更记录中发起恢复。</span></div>
+  <input type="hidden" id="ozMgMain" value="${esc(ozPk(p))}">
+  <div class="actions">${btn('取消','draftCancel')}<button class="primary" id="ozMgDo" data-act="ozCardMergeDo" disabled>确认合并</button></div>`,true,'ozMgDlg')
+ ozMergePreview()
+}
+const ozVSnapshot=p=>({shop:p.shop,offerId:p.offerId,model:p.model||'',main:!!p.main,variantAttrs:{...p.variantAttrs},imageIndex:p.imageIndex||0,video:p.video||'',intendedModel:p.intendedModel||''})
+const ozVLocked=p=>!!(p.aspectLocked||p.sold||p.delivered||Object.keys(p.stocks||{}).some(k=>!ozStockWritable(k)&&p.stocks[k]>0)||ozDb.postings?.some(o=>o.shop===p.shop&&['delivered','returned'].includes(o.status)&&o.items?.some(i=>i.offerId===p.offerId)))
+const ozVJobs=()=>ozDb.mergeLog.filter(t=>ozInScope(t.shop))
+const ozVBusy=(p,skip)=>ozDb.mergeLog.some(t=>t!==skip&&t.shop===p.shop&&t.after&&!['已完成','失败'].includes(t.status)&&t.offers.includes(p.offerId))
+function ozVConflict(after,skip){
+ const live=after.map(a=>ozP(ozPk(a)))
+ const seen=new Map()
+ for(const a of after){
+  if(!a.model)continue
+  const key=ozCardKey({...ozP(ozPk(a)),model:a.model})
+  if(!seen.has(key))seen.set(key,[])
+  seen.get(key).push(a)
+ }
+ const changed=new Set(live)
+ for(const [i,a] of after.entries()){
+  const p=live[i]
+  if(!p||!ozInScope(a.shop)||p.audit==='归档')return a.offerId+' 已归档或不可用'
+  if(p.intendedModel&&a.intendedModel&&p.model!==a.model)return a.offerId+' 请先在发布记录核验分组'
+  if(Object.keys(p.variantAttrs||{}).some(k=>p.variantAttrs[k]&&!a.variantAttrs[k]))return a.offerId+' 不能清空已有规格'
+  if(ozVBusy(p,skip))return a.offerId+' 有进行中的变更'
+  if(ozVLocked(p)&&ozComboKey(p.variantAttrs)!==ozComboKey(a.variantAttrs))return a.offerId+' 已入仓或售出，规格锁定'
+  if(!a.model)continue
+  const key=ozCardKey({...p,model:a.model})
+  const same=b=>ozCardKey(b)===key
+  const group=seen.get(key)
+  if(!group.checked){
+   const others=ozDb.products.filter(x=>!changed.has(x)&&same(x)&&x.audit!=='归档')
+   if(others.some(x=>ozVBusy(x,skip)))return '同组商品正在变更，请先核验'
+   const combined=group.map(b=>({...ozP(ozPk(b)),...b})).concat(others)
+   if(others.length&&group.some(x=>x.main)&&others.some(x=>x.main))return '目标组已变化，请重新核对默认项'
+   if(combined.some(x=>x.cat!==p.cat||x.brand!==p.brand||ozCommonDiff(x,p).length))return a.offerId+' 与目标型号的类目、品牌或公共属性不符'
+   if(new Set(combined.map(x=>ozComboKey(x.variantAttrs))).size!==combined.length)return a.offerId+' 与目标组规格重复'
+   const names=new Set(combined.flatMap(x=>Object.keys(x.variantAttrs||{})))
+   for(const x of combined)if([...names].some(k=>!x.variantAttrs[k]))return x.offerId+' 缺少组内规格值'
+   group.checked=true
+  }
+
+ }
+ return ''
+}
+function ozVCommit(fn){
+ const old=JSON.stringify(ozDb)
+ fn()
+ if(!ozSave()){ozDb=JSON.parse(old);ozWarehouses=ozDb.warehouses;notify('保存失败，已还原本次操作');return false}
+ dialog.close();render();return true
+}
+function ozVQueue(action,after,model,source=''){
+ if(!after.length||roleOf()==='只读')return
+ if(new Set(after.map(a=>a.shop)).size!==1||new Set(after.map(ozPk)).size!==after.length)return notify('请检查店铺或重复商品')
+ const error=ozVConflict(after);if(error)return notify(error)
+ const snap=after.map(a=>ozVSnapshot(ozP(ozPk(a))))
+ if(snap.every((a,i)=>JSON.stringify(a)===JSON.stringify(after[i])))return notify('没有需要提交的变化')
+ const id='MR-'+(ozDb.seq.merge+1)
+ if(!confirm(action+' · 将核验 '+after.length+' 个商品。保留货号、库存与价格，评价展示由平台决定。确认提交模拟任务？'))return
+ if(ozVCommit(()=>{
+  ozDb.seq.merge++
+  ozDb.mergeLog.unshift({id,source,action,after,model,shop:after[0].shop,at:nowStr().slice(5,16),by:state.user,offers:after.map(a=>a.offerId),snap,status:'处理中'})
+ }))ozVTask(id)
+}
+function ozVAdvance(t){
+ if(roleOf()==='只读'||!t?.after||!['处理中','待审核','待核验分组','失败'].includes(t.status)||!ozInScope(t.shop))return
+ const stale=t.snap.find(a=>{const p=ozP(ozPk(a));return !p||JSON.stringify(ozVSnapshot(p))!==JSON.stringify(a)})
+ const err=stale?'商品已变化，请重新生成方案':ozVConflict(t.after,t)
+ const items=t.after.map(a=>ozP(ozPk(a)))
+ if(ozVCommit(()=>{
+  t.error=err
+  if(err){t.status='失败';return}
+  if(t.status==='失败'){t.status='处理中';return}
+  const draft=items.find(p=>p.audit==='草稿')
+  if(draft){t.status='失败';t.error=draft.offerId+' 仍是草稿，请先提交审核';return}
+  const reject=items.find(p=>p.audit==='被拒')
+  if(reject){t.status='失败';t.error=reject.offerId+' 审核被拒，请先修正商品';return}
+  if(t.status==='待审核')items.forEach(p=>ozCardAuditApprove(p))
+  if(items.some(p=>p.audit!=='已上架')){t.status='待审核';t.error='再次查询模拟审核结果；未提交审核的商品请先在在线商品处理';return}
+  if(t.status!=='待核验分组'){t.status='待核验分组';return}
+  t.after.forEach((a,i)=>{
+   const p=items[i]
+   Object.assign(p,a,{updatedAt:nowStr()})
+   p.attrs={...p.attrs,...a.variantAttrs}
+   if(p.skus?.length===1)Object.assign(p.skus[0],{variantAttrs:{...a.variantAttrs},tiers:Object.values(a.variantAttrs),spec:Object.values(a.variantAttrs).join(' / ')})
+  })
+  t.status='已完成';t.finishedAt=nowStr();t.storefront='待人工核对'
+  if(t.source){const prev=ozDb.mergeLog.find(x=>x.id===t.source);if(prev)prev.undone=true}
+ }))ozVTask(t.id)
+}
+function ozVTask(id){
+ const t=ozVJobs().find(x=>x.id===id);if(!t)return
+ const done=t.status==='已完成',ro=roleOf()==='只读'
+ const unchanged=done&&t.after?.every(a=>ozP(ozPk(a))&&JSON.stringify(a)===JSON.stringify(ozVSnapshot(ozP(ozPk(a)))))
+ modal('商品变更 · '+esc(id),`<div class="ozVHero"><b>${esc(t.action)} · ${esc(t.status||'历史记录')}</b><span>${esc(t.at)} · ${esc(ozShop(t.shop).name)} · ${t.offers.length} 项</span></div>
+ ${done?`<div class="ozVBar"><b>买家端 · ${esc(t.storefront||'待人工核对')}</b><small>卖家分组与买家展示可能不同，按实际检查结果手动记录</small>${ro||!unchanged||t.undone?'':ozPBtn('展示一致','ozVConfirm',id,'sec')+ozPBtn('展示不一致','ozVMismatch',id,'sec')}${t.checkedAt?`<small>${esc(t.checkedAt)} · ${esc(ozMember(t.checkedBy)?.name||'—')}</small>`:''}</div>`:''}
+ <p>${esc(t.error||'本地模拟 · 属性处理 → 商品审核 → 分组核验。买家端展示请以平台为准。')}</p>
+ <div class="wrap"><table><thead><tr><th>货号</th><th>原型号</th><th>目标型号</th><th>规格</th><th>商品审核</th></tr></thead><tbody class="ozVRows">${(t.after||[]).map((a,i)=>`<tr><td>${esc(a.offerId)}</td><td>${esc(t.snap[i].model||'独立')}</td><td>${esc(a.model||'独立')}</td><td>${esc(ozVariantTxt(a))}</td><td>${esc(ozP(ozPk(a))?.audit||'不可用')}</td></tr>`).join('')}</tbody></table></div>
+ <div class="actions">${btn('全部变更','ozVTasks')}${!t.after||ro?'':done?t.undone?'已恢复':!unchanged?'后续已有调整':btn('恢复原方案','ozCardUndo',id):btn(t.status==='失败'?'重新预检并提交':'查询处理结果','ozVCheck',id)}</div>`,true,'ozMgDlg')
+}
+function ozCardUndo(id){
+ const t=ozVJobs().find(x=>x.id===id)
+ if(t?.status!=='已完成'||!t.after||t.undone)return
+ if(t.after.some(a=>!ozP(ozPk(a))||JSON.stringify(ozVSnapshot(ozP(ozPk(a))))!==JSON.stringify(a)))return notify('后续已有变更，请重新核对当前分组')
+ ozVQueue('恢复',t.snap,t.model,id)
+}
+function ozTaskStrip(){
+ const jobs=ozVJobs()
+ return `<div class="ozVBar"><b>商品卡变更</b><span>进行中 ${jobs.filter(t=>t.after&&!['已完成','失败'].includes(t.status)).length} · 失败 ${jobs.filter(t=>t.status==='失败').length} · 展示不一致 ${jobs.filter(t=>!t.undone&&t.storefront==='展示不一致').length}</span>${btn('变更记录 · '+jobs.length,'ozVTasks')}</div>`
+}
+function ozVTasks(filter=''){
+ const jobs=ozVJobs().filter(x=>!filter||x.action===filter)
+ modal('商品变更记录',`<div class="ozVBar">${['',...new Set(ozVJobs().map(x=>x.action))].map(k=>btn(k||'全部','ozVTasks',k)).join('')}</div>${jobs.length?`<table><thead><tr><th>时间</th><th>操作</th><th>型号</th><th>涉及商品</th><th>结果</th><th></th></tr></thead><tbody class="ozVRows">${jobs.map(t=>`<tr><td>${esc(t.at)}</td><td>${esc(t.action)}</td><td>${esc(t.model||'—')}</td><td>${t.offers.length}</td><td>${esc(t.status||'历史记录')}${t.undone?' · 已恢复':t.storefront?' · '+esc(t.storefront):''}</td><td>${btn('详情','ozVTask',t.id)}</td></tr>`).join('')}</tbody></table>`:'<p>暂无变更，可从在线商品选择合并或拆分。</p>'}`,true,'ozMgDlg')
+}
+function ozCardMergeApply(){
+ const st=ozMergeState();if(!st||!st.confirmed||st.errs.length)return ozMergePreview()
+ const group=[...new Set([...ozDb.products.filter(x=>x.shop===st.p.shop&&x.model===st.model&&x.cat===st.p.cat&&x.brand===st.p.brand),...st.rows.map(r=>r.p)])]
+ const display=group.find(x=>x.model===st.model&&x.main)||st.p
+ ozVQueue('合并',group.map(p=>({...ozVSnapshot(p),model:st.model,main:p===display,variantAttrs:st.rows.find(r=>r.p===p)?.vals||p.variantAttrs})),st.model)
+}
+function ozCardSplitModal(key){
+ const p=ozP(key);if(!p||!ozInScope(p.shop))return
+ if(roleOf()==='只读')return notify('当前角色仅可查看')
+ const agg=ozCardAgg(p);if(agg.len<2)return notify('该商品是独立商品卡，没有可拆分的变体')
+ const main=agg.main
+ const rows=agg.group.map(x=>`<div class="ozMgRow"><label class="ozMgPick"><input type="checkbox" data-spick value="${esc(ozPk(x))}" ><span><b>${esc(ozVariantTxt(x))}</b><code>${esc(x.offerId)}</code>${x===main?'<span class="ozTag ok">默认展示</span>':`<em>${ozNum(sumStock(x))} 件 · ${ozMoney(x.price)}</em>`}</span></label></div>`).join('')
+ modal('拆分商品卡 · '+esc(main.name),`${ozProdHero(main)}
+  <div class="ozDlgMeta"><span>当前型号 <b>${esc(main.model||'—')}</b></span><span>卡内变体 <b>${agg.len}</b> 个</span><span>卡级评价 <b>${agg.rating?agg.rating+'★ '+ozNum(agg.reviews)+' 条':'暂无'}</b></span></div>
+  <div class="ozVBand"><label>移出方式<select id="ozSplitMode"><option value="one">所选恢复独立</option><option value="new">所选建立新组</option><option value="all">解散整组</option></select></label><label>新组型号<input id="ozSplitName"></label></div>
+  <div id="ozSpSummary" class="ozVSummary"></div><input class="ozVSearch" data-vfilter=".ozMgList" placeholder="搜索货号、颜色或尺码 · 跨页保留勾选"><div class="ozMgList">${rows}</div><p>保留商品颜色、尺码、货号及库存。解散整组会影响所有成员，评价展示由平台决定。</p>
+  <input type="hidden" id="ozSpMain" value="${esc(ozPk(main))}">
+  <div class="actions">${btn('取消','draftCancel')}<button class="primary" data-act="ozCardSplitDo">确认拆分</button></div>`,true,'ozMgDlg')
+}
+function ozCardSplitApply(){
+ const p=ozP(ozOvEl('ozSpMain'));if(!p||!ozInScope(p.shop))return
+ const group=ozCardGroup(p),mode=ozOvEl('ozSplitMode'),model=mode==='new'?ozOvEl('ozSplitName').trim():''
+ const picks=mode==='all'?group:[...dialog.querySelectorAll('[data-spick]:checked')].map(el=>ozP(el.value))
+ if(!picks.length||picks.some(x=>!group.includes(x)))return notify('请重新核对需要移出的商品')
+ if(mode==='new'&&(!model||picks.length<2||ozGroupTargets(p).includes(model)))return notify('请至少选两项并使用新型号')
+ const left=group.filter(x=>!picks.includes(x))
+ ozVQueue('拆分',group.map(x=>({...ozVSnapshot(x),model:picks.includes(x)?model:left.length>1?p.model:'',main:picks.includes(x)?!!model&&x===picks[0]:left.length>1&&x===ozCardMain(left)})),p.model)
+}
+function ozGroupCheckButton(t){
+ const pending=ozTaskOffers(t).map(id=>ozP(t.shop+'|'+id)).filter(p=>p?.intendedModel)
+ if(!pending.length){
+  const last=ozVJobs().find(x=>['发布分组','保留独立展示'].includes(x.action)&&x.shop===t.shop&&x.offers.some(id=>ozTaskOffers(t).includes(id)))
+  return last?btn('分组记录 · '+(last.undone?'已恢复':last.status),'ozVTask',last.id):''
+ }
+ const running=ozVJobs().find(x=>x.after&&!['已完成','失败'].includes(x.status)&&x.shop===t.shop&&pending.some(p=>x.offers.includes(p.offerId)))
+ if(running)return btn('查看核验进度','ozVTask',running.id)
+ return roleOf()==='只读'?'待核验分组':btn('核验分组 · '+pending.length,'ozVVerify',t.id)+(ozSkuLive(t).length?'':btn('待核验商品保留独立展示','ozVIndependent',t.id))
+}
+function ozVVerify(t,independent=false){
+ if(!t||!ozInScope(t.shop)||roleOf()==='只读')return
+ const members=ozTaskOffers(t).map(id=>ozP(t.shop+'|'+id)).filter(p=>p?.intendedModel)
+ if(!members.length)return notify('无待核验商品')
+ if(independent){
+  if(ozSkuLive(t).length||members.some(x=>x.model))return notify('请先核对发布结果和现有分组')
+  return ozVQueue('保留独立展示',members.map(x=>({...ozVSnapshot(x),intendedModel:''})),'')
+ }
+ const model=members[0].intendedModel,brand=members[0].brand
+ if(members.some(x=>x.brand!==brand||x.cat!==t.cat||x.intendedModel!==model))return notify('商品或目标型号已变化，请人工核对')
+ const existing=ozDb.products.filter(x=>x.shop===t.shop&&x.model===model&&x.cat===t.cat&&x.brand===brand)
+ if(t.anchorOffer){
+  const original=ozP(t.shop+'|'+t.anchorOffer)
+  if(!original||original.brand!==brand||original.cat!==t.cat||original.model&&original.model!==model||original.intendedModel)return notify('原商品已变化，不能自动并入')
+  existing.unshift(original)
+ }
+ if(t.groupMode==='join'&&!existing.length)return notify('原分组已解散，请人工核对')
+ const all=[...new Set([...existing,...members])]
+ if(all.length<2)return notify('合并需要至少两个商品，请等待其他变体或改为独立发布')
+ ozVQueue('发布分组',all.map(x=>({...ozVSnapshot(x),main:x===ozCardMain(all),model,intendedModel:''})),model)
+}
+function ozVView(p){
+ const group=ozCardGroup(p),ro=roleOf()==='只读',keys=ozCatVariantAttrs(p.cat).filter(k=>group.some(x=>x.variantAttrs?.[k])),k=ozPk(p)
+ const gmv=new Map(ozProductGmv([ozShop(p.shop)],OZ_DAYS).map(x=>[x.p.offerId,x.gmv]))
+ const prices=group.map(x=>x.price),low=group.filter(x=>x.audit==='已上架'&&sumStock(x)<10)
+ const axes=keys.map(a=>[...new Set(group.map(x=>x.variantAttrs?.[a]).filter(Boolean))])
+ const matrix=keys.length===2&&axes.every(x=>x.length)&&axes[1].length<=15?`<div class="wrap"><table><thead><tr><th>${esc(keys.join(' / '))}</th>${axes[1].map(v=>`<th>${esc(v)}</th>`).join('')}</tr></thead><tbody class="ozVRows ozVAxes">${axes[0].map(a=>`<tr><th>${esc(a)}</th>${axes[1].map(b=>{
+  const item=group.find(x=>x.variantAttrs?.[keys[0]]===a&&x.variantAttrs?.[keys[1]]===b)
+  return `<td>${item?ozPBtn(item.audit!=='已上架'?esc(item.audit):sumStock(item)?sumStock(item)+' 件':'缺货','ozDetail',ozPk(item),'sec',' data-kind="product"'):ro?'缺失':ozPBtn('＋ 新增','ozVNew',k,'sec',' data-values="'+esc(JSON.stringify({[keys[0]]:a,[keys[1]]:b}))+'"')}</td>`
+ }).join('')}</tr>`).join('')}</tbody></table></div>`:''
+ modal('变体管理 · '+esc(p.model||p.name),`<div class="ozVHero"><b>${group.length} 个 SKU · 库存 ${ozNum(group.reduce((n,x)=>n+sumStock(x),0))}</b><span>近 ${OZ_DAYS} 天成交 ${ozMoney(group.reduce((n,x)=>n+(gmv.get(x.offerId)||0),0))}</span><span>低库存 &lt;10 件 · ${low.length} 款</span></div>
+ <div class="ozVBar">${!ro&&p.audit!=='归档'?ozPBtn('新增变体','ozVNew',k)+ozPBtn('添加已有商品','ozCardMerge',k,'sec')+(group.length>1?ozPBtn('拆分 / 移出','ozCardSplit',k,'sec'):''):''}${btn('变更记录','ozVTasks')}</div>
+ ${matrix}<p>售价 ${ozMoney(Math.min(...prices))} – ${ozMoney(Math.max(...prices))} · ${Math.max(...prices)>Math.min(...prices)*1.3?'价差超过 30%，建议核对':'按独立货号管理'} · 默认项仅影响 Tengo 展示</p>
+ <input class="ozVSearch" data-vfilter=".ozVRows:not(.ozVAxes)" placeholder="搜索规格、货号、SKU 或条码"><div class="wrap"><table><thead><tr><th>规格 / 货号</th><th>主图</th><th>售价 / 库存</th><th>成交 / 成本 ¥</th><th>状态</th><th>操作</th></tr></thead><tbody class="ozVRows">${group.map(x=>`<tr data-vsearch="${esc([x.sku,x.barcode].join(' '))}"><td>${esc(ozVariantTxt(x))} ${x.main?' · 默认':''}<br><code>${esc(x.offerId)}</code></td><td><span class="ozVThumb">${ozImgTile(ozVariantMedia(x)[0],0,x.cat)}</span>${x.imageIndex?'素材 '+esc(x.imageIndex):'公共图'}</td><td>${ozMoney(x.price)} · ${sumStock(x)} 件</td><td>${ozMoney(gmv.get(x.offerId)||0)} / ${esc(x.cost||'—')}</td><td>${esc(x.audit)}${ozVBusy(x)?' · 变更中':''}</td><td>${ro||x.audit==='归档'?'—':ozPBtn('编辑','ozVEdit',ozPk(x),'sec')+ozPBtn('复制','ozVNew',ozPk(x),'sec')+(x.main||!x.model?'':ozPBtn('设默认','ozVDefault',ozPk(x),'sec'))}</td></tr>`).join('')}</tbody></table></div>`,true,'ozMgDlg')
+}
+function ozVNew(p,values){
+ if(p.intendedModel)return notify('先在发布记录核验分组')
+ const id='OD-'+(ozDb.seq.draft+1),offerId=p.offerId.slice(0,34)+'-'+id,keys=Object.keys(p.variantAttrs||{})
+ if(!keys.length&&ozVLocked(p))return notify('已锁定商品缺少规格，请先在卖家后台核对')
+ if(!keys.length){notify('请先补齐原商品规格，再新增变体');return ozVEdit(p)}
+ if(!values){
+  modal('新变体 · '+esc(p.name),`<p>${p.model?'加入现有分组 · '+esc(p.model):'原商品 '+esc(p.offerId)+' 将与新变体一起申请分组'}。请修改至少一个规格值，货号自动生成。</p><div class="ozVBand">${keys.map((a,i)=>`<label>${esc(a)}<input data-new-spec="${esc(a)}" list="ozNew${i}" value="${esc(p.variantAttrs[a])}"><datalist id="ozNew${i}">${ozAspectOptions(a,p.cat).map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist></label>`).join('')}</div><div class="actions">${ozPBtn('生成草稿','ozVBuild',ozPk(p))}</div>`,true,'ozMgDlg')
+  return
+ }
+ const proposed=JSON.parse(values)
+ if(keys.some(k=>!proposed[k])||ozCardGroup(p).some(x=>ozComboKey(x.variantAttrs)===ozComboKey(proposed)))return notify('请补齐规格，不能与现有变体重复')
+ const tiers=keys.map(k=>proposed[k])
+ const chart=ozDb.templates.find(t=>t.type==='sizechart'&&t.scope.cat===p.cat&&t.status!=='disabled'&&(!t.scope.shops?.length||t.scope.shops.includes(p.shop)))
+ const draft={id,offerId,anchorOffer:p.model?'':p.offerId,sizeChartTplId:chart?.id||'',assignee:state.user,claimedBy:state.user,claimedAt:nowStr(),name:p.name,shop:p.shop,cat:p.cat,attrs:{...p.attrs},brand:p.brand,model:p.model||(ozGroupTargets(p).includes(p.name)?offerId:p.name),groupMode:p.model?'join':'create',price:p.price,minPrice:p.minPrice,oldPrice:p.oldPrice,stock:0,desc:p.desc||'',weight:p.weight,dim:{...p.dim},warehouseId:ozWarehouses.find(w=>w.shop===p.shop&&w.active!==false&&Object.hasOwn(p.stocks||{},w.kind))?.id||ozWarehouses.find(w=>w.shop===p.shop&&w.active!==false)?.id,images:ozVariantMedia(p).map((s,i)=>s||'示例素材 '+(i+1)),tier:keys.map((name,i)=>({name,options:[tiers[i]]})),skus:[{offerId,tiers,spec:tiers.join(' / '),price:p.price,cost:p.cost,stock:0,barcode:'',video:p.video||''}],source:{type:'手工',cost:p.cost},createdAt:nowStr().slice(5,16),updatedAt:nowStr().slice(5,16),history:[[nowStr().slice(5,16),'复制变体 · 请调整规格并核对素材']]}
+ if(!confirm('在采集箱创建一份可编辑草稿？请核对规格与素材后再发布。'))return
+ if(ozVCommit(()=>{ozDb.seq.draft++;ozDb.drafts.unshift(draft)})){ozEditSnap=null;ozDraftEditModal(id);notify('已生成草稿，请核对规格、素材及包装')}
+}
+function ozVEdit(p){
+ const locked=ozVLocked(p)
+ modal('规格与素材 · '+esc(p.offerId),`<div class="ozVBand">${ozCatVariantAttrs(p.cat).map(a=>`<label>${esc(a)}<input data-va="${esc(a)}" value="${esc(p.variantAttrs?.[a]||'')}" ${locked?'readonly':''}></label>`).join('')}<label>主图序号（0 继承）<input type="number" id="ozVImage" min="0" max="${ozVariantMedia(p).length}" value="${+p.imageIndex||0}"></label><label>视频素材编号<input id="ozVVideo" value="${esc(p.video||'')}"></label></div><div class="ozVMedia">${ozVariantMedia(p,false).map((m,i)=>`<span>${ozImgTile(m,i,p.cat)}<b>素材 ${i+1}</b></span>`).join('')}</div><p>${locked?'已入仓或售出，规格锁定':'请按实际商品填写，入仓或售出后规格可能锁定'} · 可选素材 ${ozVariantMedia(p).length} 张</p><div class="actions">${ozPBtn('提交变更','ozVUpdate',ozPk(p))}</div>`,true,'ozMgDlg')
+}
+function ozVariantAct(d){
+ const k=d.key||'',p=ozP(k)
+ if(d.act==='ozVPage'){ozVPage(d);return true}
+ if(d.act==='ozVTasks'){ozVTasks(k);return true}
+ if(d.act==='ozVTask'){ozVTask(k);return true}
+ if(d.act==='ozVView'){if(p&&ozInScope(p.shop))ozVView(p);return true}
+ if(roleOf()==='只读')return true
+ if(['ozVConfirm','ozVMismatch'].includes(d.act)){
+  const task=ozVJobs().find(t=>t.id===k&&t.status==='已完成')
+  if(task&&!task.undone&&task.after?.every(a=>ozP(ozPk(a))&&JSON.stringify(a)===JSON.stringify(ozVSnapshot(ozP(ozPk(a)))))&&confirm('仅记录本次人工核对结果，不更改平台商品。继续？')&&ozVCommit(()=>{
+   task.storefront=d.act==='ozVConfirm'?'已人工确认':'展示不一致'
+   task.checkedBy=state.user;task.checkedAt=nowStr()
+  }))ozVTask(k)
+ }
+ else if(d.act==='ozVBatch')ozVBatch()
+ else if(d.act==='ozVCheck')ozVAdvance(ozVJobs().find(t=>t.id===k))
+ else if(d.act==='ozVVerify'||d.act==='ozVIndependent')ozVVerify(ozTaskById(k),d.act==='ozVIndependent')
+ else if(d.act==='ozVMerge'){
+  const list=JSON.parse(d.ids).map(ozP).filter(x=>x&&ozInScope(x.shop))
+  const base=list.find(x=>x.model)||list[0]
+  if(!base||list.length<2||list.some(x=>x.shop!==base.shop||x.brand!==base.brand||x.cat!==base.cat||x.audit==='归档'||x.model&&x.model!==base.model))notify('请勾选同店、同品牌、同类目、未归档商品，已有分组最多一个')
+  else ozCardMergeModal(ozPk(base),list.filter(x=>x!==base).map(ozPk))
+ }
+ else if(!p||!ozInScope(p.shop)||p.audit==='归档')return false
+ else if(d.act==='ozVNew')ozVNew(p,d.values)
+ else if(d.act==='ozVBuild')ozVNew(p,JSON.stringify(Object.fromEntries([...dialog.querySelectorAll('[data-new-spec]')].map(el=>[el.dataset.newSpec,el.value.trim()]))))
+ else if(d.act==='ozVEdit')ozVEdit(p)
+ else if(d.act==='ozVDefault'){
+  const g=ozCardGroup(p)
+  if(g.some(x=>ozVBusy(x)))notify('请先完成商品卡变更')
+  else if(ozVCommit(()=>g.forEach(x=>x.main=x===p)))ozVView(p)
+ }
+ else if(d.act==='ozVUpdate'){
+  const imageIndex=+ozOvEl('ozVImage'),variantAttrs=Object.fromEntries([...dialog.querySelectorAll('[data-va]')].map(el=>[el.dataset.va,el.value.trim()]).filter(a=>a[1]))
+  if(!Number.isInteger(imageIndex)||imageIndex<0||imageIndex>ozVariantMedia(p).length||!Object.keys(variantAttrs).length)notify('请核对规格和主图序号')
+  else ozVQueue('编辑变体',[{...ozVSnapshot(p),variantAttrs,imageIndex,video:ozOvEl('ozVVideo')}],p.model)
+ }
+ else return false
+ return true
+}
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('dialog.ozMgDlg'))ozMergePreview()})
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('dialog.ozMgDlg'))ozMergePreview()})
 // 在线商品详情：与编辑弹窗同一套左右分栏骨架 —— 左侧概况 / 价格 / 库存 / 调价记录，右侧主图、基础信息、类目属性、SKU、商品详情、物流包装
 function ozProductModal(key){
  const p=ozP(key);if(!p)return
  const sh=ozShop(p.shop),catRec=ozCategoryAttr.find(c=>c.cat===p.cat),dict=ozCatAttrs(p.cat),attrs=p.attrs||{},brand=p.brand||'Нет бренда'
- const imgs=Array.isArray(p.images)?p.images:Array.from({length:+p.images||0},(_,i)=>'主图 '+(i+1))
+ const imgs=ozVariantMedia(p)
  const stocks=Object.entries(p.stocks||{}),sum=stocks.reduce((a,[,v])=>a+(+v||0),0)
  const sug=ozSuggestPrice(p),age=ozMinAge(p),disc=p.oldPrice>p.price?Math.round((1-p.price/p.oldPrice)*100):0
  const logs=(ozDb.priceLog||[]).filter(l=>l.shop===p.shop&&l.offerId===p.offerId).slice(0,4)
@@ -929,12 +1435,13 @@ function ozProductModal(key){
  const attrCells=dict.map(([n,t,req,hint])=>{const v=attrs[n],empty=v===undefined||String(v).trim()==='';return `<div><dt>${esc(n)} <em>${esc(t)}${req==='必填'?' · 必填':' · 选填'}</em></dt><dd>${empty?(req==='必填'?ozTag('必填未填写','bad'):'<span class="muted">—</span>'):esc(v)}${hint?`<small class="ozDetHint">${hintHtml(hint)}</small>`:''}</dd></div>`}).join('')
   +Object.keys(attrs).filter(n=>!names.includes(n)&&String(attrs[n]||'').trim()).map(n=>`<div><dt>${esc(n)}</dt><dd>${esc(attrs[n])}</dd></div>`).join('')
  const skus=p.skus||[]
+ const agg=ozCardAgg(p),isGroup=agg.len>1
  const skuHtml=skus.length
   ?`<div class="ozSkuScroll"><table class="ozSkuTbl"><thead><tr><th>规格值</th><th>SKU 货号 offer_id</th><th>条码</th><th>价格（₽）</th><th>库存</th></tr></thead><tbody>${skus.map(x=>`<tr><td>${esc(x.spec||'—')}</td><td>${esc(x.offerId||'—')}</td><td>${esc(x.barcode||'—')}</td><td>${ozMoney(x.price)}</td><td>${ozNum(x.stock)}</td></tr>`).join('')}</tbody></table></div>`
   :`<dl class="ozDetGrid"><div><dt>规格</dt><dd>单规格商品（1 个 SKU）</dd></div><div><dt>卖家货号 offer_id</dt><dd><b>${esc(p.offerId)}</b></dd></div><div><dt>Ozon SKU</dt><dd>${p.sku?esc(p.sku):'<span class="muted">未分配（审核通过后由 Ozon 分配）</span>'}</dd></div><div><dt>售价 / 可售库存</dt><dd>${ozMoney(p.price)} / ${ozNum(sum)} 件</dd></div></dl>`
  const side=`<aside class="ozEdSide">
   <div class="ozEdCard"><h4>商品卡概况</h4><div class="ozEdShop">${ozShopCell(p.shop)}<small>Client-Id ${esc(sh.clientId)} · ${esc(sh.scheme)}</small></div>
-   <dl class="ozEdMeta"><dt>审核状态</dt><dd>${ozBadge(p.audit)}</dd><dt>offer_id</dt><dd>${esc(p.offerId)}</dd><dt>SKU</dt><dd>${p.sku?esc(p.sku):'未分配'}</dd><dt>条码</dt><dd>${esc(p.barcode||'—')}</dd><dt>类目</dt><dd>${esc(p.cat)}${catRec?`<br><small>type_id ${catRec.typeId}</small>`:''}</dd><dt>品牌</dt><dd>${esc(brand)}</dd><dt>评价</dt><dd>${p.rating?p.rating+'★ · '+ozNum(p.reviews)+' 条':'暂无评价'}</dd><dt>上架时间</dt><dd>${esc(p.createdAt||'—')}</dd><dt>最近更新</dt><dd>${esc(p.updatedAt||'—')}</dd></dl></div>
+   <dl class="ozEdMeta"><dt>审核状态</dt><dd>${ozBadge(p.audit)}</dd><dt>offer_id</dt><dd>${esc(p.offerId)}</dd><dt>SKU</dt><dd>${p.sku?esc(p.sku):'未分配'}</dd><dt>条码</dt><dd>${esc(p.barcode||'—')}</dd><dt>类目</dt><dd>${esc(p.cat)}${catRec?`<br><small>type_id ${catRec.typeId}</small>`:''}</dd><dt>品牌</dt><dd>${esc(brand)}</dd><dt>型号名称</dt><dd>${p.model?esc(p.model):'<span class="muted">未填</span>'}</dd><dt>共用商品卡</dt><dd>${isGroup?`${agg.len} 个变体 · 默认展示项 ${esc(agg.main.offerId)}`:'独立商品卡'}</dd><dt>评价</dt><dd>${p.rating?p.rating+'★ · '+ozNum(p.reviews)+' 条':'暂无评价'}</dd><dt>上架时间</dt><dd>${esc(p.createdAt||'—')}</dd><dt>最近更新</dt><dd>${esc(p.updatedAt||'—')}</dd></dl></div>
   <div class="ozEdCard"><h4>价格（₽）</h4>
    <dl class="ozEdMeta"><dt>售价</dt><dd><b style="font-size:15px">${ozMoney(p.price)}</b>${disc?` <span class="ozTag ok">−${disc}%</span>`:''}</dd><dt>划线价</dt><dd>${ozPriceOr(p.oldPrice)}</dd><dt>促销限制</dt><dd>${ozPriceOr(p.minPrice)}<br><small>${age} 天前更新${age>30?' · 已超 30 天':''}</small></dd><dt>价格指数</dt><dd>${ozIdxTag(p.idx)}</dd><dt>建议价</dt><dd>${sug?`<b class="ozBlue">${ozMoney(sug)}</b>${ozSuggestFloored(p)?'<br><small>已按最低价兜底</small>':''}`:'<span class="muted">无需调价</span>'}</dd><dt>成本价 · 毛利</dt><dd>${(()=>{const c=ozCostOf(p),mg=c?ozCostMargin(p,c):null;return c?`<b>¥${c.toFixed(2)}</b>${mg?` · 毛利率 <span class="${mg.pct<0?'danger':''}">${ozPct1(mg.pct)}</span>`:''}<br><small>${esc(ozCostSrcTxt(p))}${p.costAt?' · '+esc(p.costAt):''}</small>`:'<span class="muted">待绑定</span>'})()}${roleOf()==='只读'?'':` <button type="button" class="ozCostBtn" data-act="ozCostEdit" data-key="${esc(key)}">${ozCostOf(p)?'改成本':'绑定成本'}</button>`}</dd></dl></div>
   <div class="ozEdCard"><h4>库存 <b class="${sum===0?'bad':ozIsLow(p)?'warn':'ok'}">${sum===0?'售罄':ozIsLow(p)?'低库存':'正常'}</b></h4>
@@ -950,7 +1457,12 @@ function ozProductModal(key){
    <dl class="ozDetGrid"><div><dt>商品名称 name</dt><dd><b>${esc(p.name)}</b></dd></div><div><dt>品牌 brand</dt><dd>${esc(brand)}</dd></div><div><dt>类目 category</dt><dd>${esc(p.cat)}${catRec?` <small>type_id ${catRec.typeId}</small>`:''}</dd></div><div><dt>卖家货号 / Ozon SKU</dt><dd>${esc(p.offerId)} / ${p.sku?esc(p.sku):'未分配'}</dd></div><div><dt>条形码 barcode</dt><dd>${esc(p.barcode||'—')}</dd></div><div><dt>上架 / 最近更新</dt><dd>${esc(p.createdAt||'—')} / ${esc(p.updatedAt||'—')}</dd></div></dl></div>
   <div class="ozEdSec"><h4>3 · 类目属性<small>${esc(p.cat)} · 按 /v1/description-category/attribute 字典 · ${dict.length?'共 '+dict.length+' 项':'该类目属性字典未登记'}</small></h4>
    ${dict.length?`<dl class="ozDetGrid">${attrCells}</dl>`:`<p class="hintTxt">演示环境属性字典覆盖 9 个常用类目；当前类目未登记字典${Object.keys(attrs).length?`，已保存属性：${esc(Object.entries(attrs).map(([k,v])=>k+'='+v).join('、'))}`:'，仅维护名称 / 品牌 / 价格 / 库存'}。</p>`}</div>
-  <div class="ozEdSec"><h4>4 · SKU 规格<small>/v3/product/import items[].offers${skus.length?' · 共 '+skus.length+' 个 SKU':''}</small></h4>${skuHtml}</div>
+  <div class="ozEdSec"><h4>4 · 共用商品卡<small>Ozon 按「型号名称」把同店 / 同类目 / 同品牌的独立商品合并为一张卡${isGroup?' · 当前卡 '+agg.len+' 个变体':''}</small></h4>
+   ${isGroup?`<div class="ozDlgMeta"><span>型号名称 <b>${esc(p.model)}</b></span><span>默认展示项 <b>${esc(agg.main.offerId)}</b></span><span>卡级评价 <b>${agg.rating?agg.rating+'★ '+ozNum(agg.reviews)+' 条':'暂无'}</b></span></div>
+   <div class="ozSkuScroll"><table class="ozSkuTbl"><thead><tr><th>角色</th><th>变体特征（类目预设）</th><th>货号 offer_id</th><th>Ozon SKU</th><th>价格</th><th>库存</th><th>审核</th><th>操作</th></tr></thead><tbody>${agg.group.map(x=>`<tr class="${x===p?'cur':''}"><td>${x.main?'<span class="ozTag ok">默认展示项</span>':'<span class="ozTag gray">变体</span>'}</td><td>${esc(ozVariantTxt(x))}</td><td><code>${esc(x.offerId)}</code></td><td>${x.sku?esc(x.sku):'未分配'}</td><td>${ozMoney(x.price)}</td><td>${ozNum(sumStock(x))}</td><td>${ozBadge(x.audit)}</td><td>${x===p?'<span class="ozOlSub">当前查看</span>':`<button type="button" class="ozLinkBtn" data-act="ozDetail" data-kind="product" data-key="${esc(ozPk(x))}">查看</button>`}</td></tr>`).join('')}</tbody></table></div>
+   <p class="hintTxt">同一型号名称的所有变体必须同店 / 同类目 / 同品牌，变体特征值不能重复；评价与评分以平台实际展示为准。</p>`
+   :`<dl class="ozDetGrid"><div><dt>型号名称</dt><dd>${p.model?esc(p.model):'<span class="muted">未填（独立商品卡）</span>'}</dd></div><div><dt>变体特征</dt><dd>${p.model?esc(ozVariantTxt(p)):(ozCatCanMerge(p.cat)?'可合并本类目变体特征：'+esc(ozCatVariantAttrs(p.cat).join(' / ')):'该类目无变体特征，不能合并')}</dd></div><div><dt>卖家货号 / Ozon SKU</dt><dd>${esc(p.offerId)} / ${p.sku?esc(p.sku):'未分配'}</dd></div><div><dt>售价 / 可售库存</dt><dd>${ozMoney(p.price)} / ${ozNum(sum)} 件</dd></div></dl>${skuHtml&&skus.length?skuHtml:''}`}
+   ${roleOf()==='只读'?'':`<div class="ozCardActs">${ozCatCanMerge(p.cat)?`<button type="button" class="ozOpr ozOpr--sec" data-act="ozCardMerge" data-key="${esc(key)}">${isGroup?'并入其他商品 / 转移':'合并商品卡'}</button>`:'<span class="ozTag warn">该类目没有平台预设的变体特征，不能合并为一张商品卡</span>'}${isGroup?`<button type="button" class="ozOpr ozOpr--sec" data-act="ozCardSplit" data-key="${esc(key)}">拆分 / 移出变体</button>`:''}</div>`}</div>
   <div class="ozEdSec"><h4>5 · 商品详情 description<small>随 /v3/product/import 提交 · 支持 &lt;p&gt; &lt;ul&gt; &lt;li&gt; &lt;b&gt;</small></h4>
    <div class="ozDescPrev">${p.desc&&String(p.desc).trim()?ozDescHtml(p.desc):'<span class="muted">暂无商品描述，点下方「编辑商品」补充卖点、参数与包装清单。</span>'}</div></div>
   <div class="ozEdSec"><h4>6 · 物流与包装</h4>
@@ -997,7 +1509,7 @@ function ozOnlineEditSnap(){
 function ozOnlineEditModal(key){
  const p0=ozP(key);if(!p0)return
  state.ozOEOffer=ozPk(p0)
- if(state.ozOEImgsFor!==state.ozOEOffer){ozOEImgs=Array.isArray(p0.images)?p0.images.slice():Array.from({length:+p0.images||0},()=>'');state.ozOEImgsFor=state.ozOEOffer}
+ if(state.ozOEImgsFor!==state.ozOEOffer){ozOEImgs=ozVariantMedia(p0);state.ozOEImgsFor=state.ozOEOffer}
  const sn=state.ozOESnap||{},p={...p0,...sn,stocks:p0.stocks}
  const sh=ozShop(p.shop),cat=state.ozOECat||p.cat,catRec=ozCategoryAttr.find(c=>c.cat===cat),catChanged=cat!==p0.cat
  const attrs=ozCatAttrs(cat).filter(([n])=>n!=='名称'&&n!=='品牌')
@@ -1006,8 +1518,8 @@ function ozOnlineEditModal(key){
   ?`<label>${esc(wh)} <em>只读</em><input value="${ozNum(q)} 件" disabled></label>`
   :`<label>${esc(wh)} 仓位库存 <em>卖家仓 · 可改</em><input data-ozwh="${esc(wh)}" type="number" min="0" step="1" value="${q}"><span class="ozFldErr"></span></label>`).join('')
  const skus=p.skus||[]
- const skuHtml=skus.length?`<div class="ozSkuScroll"><table class="ozSkuTbl"><thead><tr><th>规格值</th><th>SKU 货号</th><th>价格（₽）</th><th>库存</th></tr></thead><tbody>${skus.map(x=>`<tr><td>${esc(x.spec||'—')}</td><td>${esc(x.offerId||'—')}</td><td>${ozMoney(x.price)}</td><td>${ozNum(x.stock)}</td></tr>`).join('')}</tbody></table></div><p class="hintTxt">变体 SKU 在采集箱 / 导入阶段维护（/v3/product/import items[].offers）；此处只读展示。</p>`
-  :`<p class="hintTxt">单规格商品：当前商品卡只对应 offer_id <b>${esc(p.offerId)}</b> 一个 SKU。变体 SKU 在采集箱 / 导入阶段维护（/v3/product/import items[].offers）。</p>`
+ const skuHtml=skus.length?`<div class="ozSkuScroll"><table class="ozSkuTbl"><thead><tr><th>规格值</th><th>SKU 货号</th><th>价格（₽）</th><th>库存</th></tr></thead><tbody>${skus.map(x=>`<tr><td>${esc(x.spec||'—')}</td><td>${esc(x.offerId||'—')}</td><td>${ozMoney(x.price)}</td><td>${ozNum(x.stock)}</td></tr>`).join('')}</tbody></table></div><p class="hintTxt">在「管理变体」中维护规格、素材与商品卡关系；此处只读展示。</p>`
+  :`<p class="hintTxt">单规格商品：当前商品卡只对应 offer_id <b>${esc(p.offerId)}</b> 一个 SKU。在「管理变体」中维护规格、素材与商品卡关系。</p>`
  // 左侧保存校验：按已保存值 + 当前快照预检，保存时以最新输入为准
  const curAttrs=catChanged?{}:(p.attrs||{})
  const initAttrs={...curAttrs}
@@ -1036,7 +1548,7 @@ function ozOnlineEditModal(key){
    ${attrs.length?`<div class="ozEdAttrs">${attrRows}</div>`:'<p class="hintTxt">该类目属性字典未登记（演示覆盖 9 个常用类目），仅可修改名称 / 品牌 / 价格 / 库存。</p>'}
    ${catChanged?'<p class="hintTxt">已更换类目：属性按新类目重新填写，原类目属性值不会保留。</p>':''}
   </div>
-  <div class="ozEdSec"><h4>3 · SKU 规格<small>/v3/product/import items[].offers${skus.length?' · 共 '+skus.length+' 个 SKU':''}</small></h4>${skuHtml}</div>
+  <div class="ozEdSec"><h4>3 · SKU 规格<small>/v3/product/import items[].offer_id${skus.length?' · 共 '+skus.length+' 个 SKU':''}</small></h4>${skuHtml}</div>
   <div class="ozEdSec"><h4>4 · 媒体（主图）<small>第 1 张为主图 · 支持本地上传（自动压缩）· <span id="ozOEImgCnt">${ozOEImgs.length} / 10</span></small></h4>
    <div class="ozImgGrid" id="ozOEImgGrid">${ozOEImgsInner()}</div></div>
   <div class="ozEdSec"><h4>5 · 价格（₽）<small>/v1/product/import/prices</small></h4>
@@ -1058,4 +1570,171 @@ function ozOnlineEditModal(key){
   </div>
  </section>`
  modal('编辑商品 · '+esc(p.name),`<div class="ozEd">${side}${main}</div><div class="actions"><small class="ozEdFootTip">${esc(p.offerId)} · ${esc(sh.name)} · 资料变更重进审核中 · 改价 /v1/product/import/prices · 库存 /v2/products/stocks</small>${btn('取消','draftCancel')}<button class="primary" data-act="ozOnlineEditDo" data-key="${esc(state.ozOEOffer)}">保存修改</button></div>`,true,'ozEdDlg')
+}
+
+// 编辑行保持挂载，跨页切换不丢输入和选择。
+function ozVPage(d){
+ const bar=document.getElementById(d.key),list=bar?.ozRows
+ if(!list)return
+ if(!list.length){bar.innerHTML='<span>没有匹配项，请修改搜索条件</span>';return}
+ const size=+(bar.querySelector('select')?.value||10),max=Math.ceil(list.length/size),page=Math.min(max,Math.max(1,+d.page||1))
+ list.forEach((el,i)=>{el.hidden=i<(page-1)*size||i>=page*size})
+ bar.ozPage=page
+ const all=bar.ozRows[0].closest('#ozSkuBody')&&document.getElementById('ozVAll')
+ if(all)ozMatrixReview()
+ bar.innerHTML=`共 ${list.length} 条 · 第 ${page} / ${max} 页 <select aria-label="每页条数">${[10,20,50].map(n=>`<option ${n===size?'selected':''}>${n}</option>`).join('')}</select>${[-1,1].map(n=>`<button type="button" data-act="ozVPage" data-key="${d.key}" data-page="${page+n}" ${page+n<1||page+n>max?'disabled':''}>${n<0?'上一页':'下一页'}</button>`).join('')}`
+}
+// 保留跨页勾选，筛选和定位只改变可见行。
+function ozMatrixReview(focus=false){
+ const box=document.getElementById('ozSkuBody')
+ if(!box)return true
+ const list=[...box.querySelectorAll('tr[data-i]')],ids=new Set(),barcodes=new Set()
+ let selected=0,active=0,total=0,first=null
+ const min=+ozOvEl('ozDMin')||0
+ for(const row of list){
+  const input=k=>row.querySelector('[data-f="'+k+'"]')
+  const enabled=row.querySelector('[data-on]').checked
+  const id=input('offerId').value.trim(),barcode=input('barcode').value.trim()
+  const price=+input('price').value,stock=+input('stock').value
+  const old=+input('oldPrice').value,floor=+input('minPrice').value||min
+  if(row.querySelector('[data-vpick]').checked)selected++
+  row.classList.toggle('ozVOff',!enabled)
+  row.querySelectorAll('[aria-invalid]').forEach(x=>{x.removeAttribute('aria-invalid');x.removeAttribute('title')})
+  if(!enabled)continue
+  active++
+  const fail=(field,message)=>{
+   const el=input(field);el.setAttribute('aria-invalid','true');el.title=message
+   if(!first)first={el,row,message}
+  }
+  if(!ozOfferValid(id)||ids.has(id))fail('offerId',ids.has(id)?'货号重复':'请填写有效货号')
+  if(barcode&&barcodes.has(barcode))fail('barcode','条码重复')
+  if(!(price>0)||price<floor||price<min)fail('price','售价须大于零且不低于最低价')
+  if(old&&old<price)fail('oldPrice','划线价低于售价')
+  if(!input('stock').disabled&&(!input('stock').value||!Number.isSafeInteger(stock)||stock<0))fail('stock','请填写非负整数库存')
+  if(!input('stock').disabled)total+=stock
+  ids.add(id);if(barcode)barcodes.add(barcode)
+ }
+ const info=document.getElementById('ozVCount')
+ const stock=document.getElementById('ozDStock')
+ if(stock&&list.length){stock.readOnly=true;stock.value=total;stock.title='按启用的 SKU 库存合计，卖家仓请在矩阵中修改'}
+ const visible=list.filter(r=>!r.hidden),pickAll=document.getElementById('ozVAll')
+ if(pickAll){
+  const count=visible.filter(r=>r.querySelector('[data-vpick]').checked).length
+  pickAll.checked=!!count&&count===visible.length
+  pickAll.indeterminate=!!count&&!pickAll.checked
+ }
+ if(info)info.textContent='启用 '+active+' / '+list.length+' · 跨页已选 '+selected+' · '+(box.querySelector('[data-f="stock"]:disabled')?'平台仓不写库存':'库存 '+total)+(first?' · '+first.message:'')
+ if(first&&focus){
+  const bar=box.ozPager
+  if(bar)ozVPage({key:bar.id,page:1+Math.floor(list.indexOf(first.row)/Number(bar.querySelector('select').value))})
+  const details=first.el.closest('details');if(details)details.open=true
+  first.el.focus();first.el.scrollIntoView({block:'center'});notify(first.message)
+ }
+ return !first
+}
+function ozVFilter(el){
+ const box=dialog.querySelector(el.dataset.vfilter),bar=box?.ozPager
+ if(!bar)return
+ const q=el.value.trim().toLowerCase()
+ bar.ozRows=bar.ozAll.filter(x=>{
+  const match=(x.textContent+' '+(x.dataset.vsearch||'')).toLowerCase().includes(q)
+  x.hidden=!match;return match
+ })
+ ozVPage({key:bar.id})
+}
+function ozSplitSummary(){
+ const mode=ozOvEl('ozSplitMode'),box=document.getElementById('ozSpSummary')
+ if(!box)return
+ const rows=[...dialog.querySelectorAll('[data-spick]')],n=mode==='all'?rows.length:rows.filter(x=>x.checked).length
+ rows.forEach(x=>x.disabled=mode==='all')
+ const name=document.getElementById('ozSplitName')
+ name.disabled=mode!=='new'
+ const remain=rows.length-n
+ const msg=mode==='new'?'新组 '+n+' 件':n+' 件独立展示'
+ box.textContent=remain===1?msg+' · 余下 1 件也将独立展示':msg+' · 原组保留 '+remain+' 件'
+ dialog.querySelector('[data-act="ozCardSplitDo"]').disabled=!n||mode==='new'&&(n<2||!name.value.trim())
+}
+document.addEventListener('input',e=>{
+ const el=e.target
+ if(el.dataset.vfilter)ozVFilter(el)
+ if(el.id==='ozMgModel'||el.hasAttribute('data-mgpick')||el.hasAttribute('data-mgatt')){
+  const ack=document.getElementById('ozSameItem');if(ack){ack.checked=false;ozMergePreview()}
+ }
+ if(el.closest('#ozSkuBody')||el.id==='ozDMin')ozMatrixReview()
+ if(el.id==='ozSplitMode'||el.id==='ozSplitName'||el.hasAttribute('data-spick'))ozSplitSummary()
+ if(el.id==='ozDBrand'){
+  const target=document.getElementById('ozVTarget'),dr=ozDraftById(ozEditSkusId)
+  if(!target||!dr)return
+  target.innerHTML='<option value="">选择分组</option>'+ozGroupTargets({...dr,brand:el.value.trim()}).map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')
+  if(ozOvEl('ozVMode')==='join')document.getElementById('ozDModel').value=''
+ }
+})
+function ozStockMode(){
+ const stock=document.getElementById('ozDStock')
+ if(!stock)return
+ const wh=ozWarehouses.find(w=>String(w.id)===ozOvEl('ozDWh'))
+ const locked=!ozStockWritable(wh?.kind)
+ stock.readOnly=locked||!!document.querySelector('#ozSkuBody tr[data-i]')
+ stock.title=locked?'平台仓库存不可在此写入':stock.readOnly?'启用组合合计':'卖家仓库存'
+ if(locked)stock.value=0
+ dialog.querySelectorAll('#ozSkuBody [data-f="stock"]').forEach(el=>{
+  el.disabled=locked
+  el.title=locked?'平台仓只读':''
+ })
+ ozMatrixReview()
+}
+let ozVPageSeq=0
+new MutationObserver(()=>{
+ document.querySelectorAll('dialog[open] :is(#ozSkuBody,#ozTfSkuBody,.ozSkuResult tbody,.ozVRows,.ozMgList,.ozSkuTbl tbody),.ozVarBox').forEach(box=>{
+  const rows=[...box.children].filter(x=>x.matches('tr:not(.ozSkuEmpty),.ozMgRow:not(.ozMgMain),.ozVarRow'))
+  if(!rows.length||box.ozFirst===rows[0])return
+  box.ozFirst=rows[0];box.ozPager?.remove()
+  const bar=document.createElement('div');bar.className='ozVPager';bar.id='ozVP'+(++ozVPageSeq);bar.ozRows=bar.ozAll=rows;box.ozPager=bar
+  if(box.querySelector('[data-spick]'))ozSplitSummary()
+  ;(box.closest('table')||box).after(bar);ozVPage({key:bar.id})
+ })
+}).observe(document.body,{childList:true,subtree:true})
+document.addEventListener('change',e=>{
+ const el=e.target
+ if(el.id==='ozVAll'){
+  dialog.querySelectorAll('#ozSkuBody tr[data-i]:not([hidden]) [data-vpick]').forEach(x=>x.checked=el.checked)
+  ozMatrixReview()
+ }
+ if(el.id==='ozVField'){
+  const val=document.getElementById('ozVValue')
+  val.disabled=['copy','enable','disable'].includes(el.value)
+  val.placeholder=({prefix:'例 MT-26',pct:'例 -10',packing:'30×20×3',imageIndex:'0 继承主图'})[el.value]||'输入值'
+  val.value=''
+ }
+ if(el.closest('.ozVPager'))ozVPage({key:el.parentNode.id})
+ if(el.id==='ozVMode'){
+  const model=document.getElementById('ozDModel')
+  if(!model.readOnly&&!model.disabled)model.dataset.created=model.value
+  model.disabled=el.value==='solo';model.readOnly=el.value==='join'
+  model.value=model.disabled?'':model.readOnly?ozOvEl('ozVTarget'):model.dataset.created||''
+ }
+ if(el.id==='ozVTarget'){
+  const mode=document.getElementById('ozVMode')
+  mode.value='join';mode.dispatchEvent(new Event('change',{bubbles:true}))
+ }
+ if(el.id==='ozDWh')ozStockMode()
+})
+
+function ozVariantSignals(products){
+ const groups=new Map()
+ products.filter(p=>p.model&&p.audit!=='归档').forEach(p=>{
+  const key=ozCardKey(p)
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(p)
+ })
+ const alerts=[]
+ groups.forEach(g=>{
+  const p=g[0],axes=ozCatVariantAttrs(p.cat).map(k=>new Set(g.map(x=>x.variantAttrs?.[k]).filter(Boolean)).size).filter(Boolean)
+  const distinct=new Set(g.map(x=>ozComboKey(x.variantAttrs))).size
+  const missing=Math.max(0,axes.reduce((n,a)=>n*a,1)-distinct)
+  const low=g.filter(x=>x.audit==='已上架'&&sumStock(x)<10).length,prices=g.map(x=>x.price)
+  const issues=[missing?'缺 '+missing+' 种组合':'',low?low+' 款低库存':'',Math.max(...prices)>Math.min(...prices)*1.3?'价差超过 30%':'',distinct<g.length?'规格重叠':''].filter(Boolean)
+  if(issues.length)alerts.push(ozPBtn(esc(p.model)+' · '+issues.join(' / '),'ozVView',ozPk(p),'sec',' title="'+esc(ozShop(p.shop).name+' · '+p.model+' · '+issues.join(' / '))+'"'))
+ })
+ return alerts.length?`<div class="ozVBar"><b>变体巡检 · ${alerts.length} 组</b><small>所选店铺完整分组 · 低库存 &lt;10 件</small>${alerts.slice(0,3).join('')}${alerts.length>3?`<details><summary>其余 ${alerts.length-3} 组</summary><div class="ozVMore">${alerts.slice(3).join('')}</div></details>`:''}</div>`:''
 }

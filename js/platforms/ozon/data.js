@@ -499,6 +499,23 @@ const ozCategoryAttr=[
 // 需要尺码表的服装 / 鞋靴叶子类目（演示：仅这两个类目展示尺码表区块并参与预检）
 const OZ_SIZECHART_CATS=['服装 / T恤','鞋靴 / 运动鞋']
 const ozCatNeedsSizeChart=cat=>OZ_SIZECHART_CATS.includes(cat)
+// —— 类目变体特征（Ozon 按类目预设，卖家不能自定义；空数组 = 该类目不支持变体，不能按型号合并为一张商品卡） ——
+const OZ_VARIANT_ATTRS={
+ '电子 / 耳机':['颜色'],
+ '电子 / 充电器':['颜色'],
+ '电子 / 键盘':['颜色','规格'],
+ '电子 / 音频':[],
+ '家居 / 装饰':['颜色','规格'],
+ '家居 / 照明':['颜色','色温','规格'],
+ '家居 / 收纳':['颜色','容量','规格'],
+ '家居 / 厨具':['颜色','规格'],
+ '美妆 / 美妆工具':['颜色'],
+ '服装 / T恤':['颜色','尺码'],
+ '鞋靴 / 运动鞋':['颜色','尺码']
+}
+const OZ_MERGE_KEY='型号名称'
+const ozCatVariantAttrs=cat=>OZ_VARIANT_ATTRS[cat]||[]
+const ozCatCanMerge=cat=>ozCatVariantAttrs(cat).length>0
 // 公共货源类目 → Ozon 类目（仅演示映射；实际以 /v1/description-category/tree 逐级选择）
 const OZ_CAT_MAP={'数码音频':'电子 / 音频','电脑配件':'电子 / 键盘','家居照明':'家居 / 照明','家居厨房':'家居 / 厨具','家居收纳':'家居 / 收纳','美妆个护':'美妆 / 美妆工具'}
 const ozCatAttrs=cat=>((ozCategoryAttr.find(c=>c.cat===cat)||{}).attrs||[])
@@ -538,18 +555,65 @@ const ozSkuDraftSeed=[
 ]
 function ozSkuDraftBuild(o){
  const d=ozDraftFrom({...o,ready:1,st:o.st,pb:o.pb})
- const skus=o.rows.map(([code,spec,price,stock,barcode,status,err])=>({offerId:o.off+'-'+code,spec,tiers:[spec],price,stock,barcode,demoBusy:err==='busy'?true:undefined,demoUnknown:err==='unknown'?true:undefined}))
+ const skus=o.rows.map(([code,spec,price,stock,barcode,status,err])=>({offerId:o.off+'-'+code,spec,tiers:[spec],variantAttrs:{[o.tier[0]]:spec},price,stock,barcode,demoBusy:err==='busy'?true:undefined,demoUnknown:err==='unknown'?true:undefined}))
  const results=o.rows.map(([code,spec,price,stock,barcode,status,err,reason])=>({offerId:o.off+'-'+code,spec,barcode,price,stock,status,attempt:1,reason:status==='成功'?'':reason,code:status==='成功'?'':{barcode:'DEMO_BARCODE',busy:'DEMO_BUSY',unknown:'DEMO_UNKNOWN'}[err]||''}))
  const ok=results.filter(r=>r.status==='成功'),pend=results.some(r=>r.status==='待核实'),failN=results.filter(r=>r.status==='失败').length
  const kind=(ozWarehouseSeed.find(w=>w.id===d.warehouseId)||{}).kind||'',writable=['FBS','rFBS'].includes(kind)
  const task={id:o.pb,shop:o.sh,draftId:o.id,offerId:o.off,offerIds:skus.map(x=>x.offerId),name:o.name,cat:o.cat,results,status:pend?'待核实':ok.length?'部分成功':'失败',attempt:1,operator:o.by||'u1',createdAt:'2026-'+o.at,updatedAt:'2026-'+o.up,failReason:pend?'':(failN?failN+' 个变体导入失败':'')}
- Object.assign(d,{skus,tier:[{name:o.tier[0],options:o.tier[1]}],stock:skus.reduce((a,x)=>a+x.stock,0),pubState:pend?'发布中':'部分成功',taskId:o.pb,productOfferId:ok[0]?ok[0].offerId:'',failReason:task.failReason,updatedAt:o.up})
+ Object.assign(d,{skus,tier:[{name:o.tier[0],options:o.tier[1]}],model:o.name,stock:skus.reduce((a,x)=>a+x.stock,0),pubState:pend?'发布中':'部分成功',taskId:o.pb,productOfferId:ok[0]?ok[0].offerId:'',failReason:task.failReason,updatedAt:o.up})
  d.history=[[o.up,pend?o.pb+' · 待核实 '+results.filter(r=>r.status==='待核实').length+' 个变体未返回结果':o.pb+' · 成功 '+ok.length+' · 失败 '+failN],[o.up,'提交 /v3/product/import，生成发布任务 '+o.pb],[o.at,'创建多规格草稿（'+o.tier[0]+'：'+o.tier[1].join(' / ')+'）']]
- const cards=ok.map(r=>{const row=skus.find(x=>x.offerId===r.offerId);return {offerId:r.offerId,sku:0,shop:o.sh,name:o.name,cat:o.cat,brand:'Нет бренда',attrs:{...d.attrs},weight:d.weight,dim:{...d.dim},price:row.price,oldPrice:o.old||0,minPrice:o.min||0,stocks:{[kind]:writable?row.stock:0},idx:0,audit:'审核中',images:o.img||0,rating:0,reviews:0,share:0,skus:[{...row}]}})
+ const cards=ok.map((r,ci)=>{const row=skus.find(x=>x.offerId===r.offerId);return {offerId:r.offerId,sku:0,shop:o.sh,name:o.name,cat:o.cat,brand:'Нет бренда',model:o.name,main:ci===0,variantAttrs:{[o.tier[0]]:row.spec},attrs:{...d.attrs},weight:d.weight,dim:{...d.dim},price:row.price,oldPrice:o.old||0,minPrice:o.min||0,stocks:{[kind]:writable?row.stock:0},idx:0,audit:'审核中',images:o.img||0,rating:0,reviews:0,share:0,skus:[{...row}]}})
  return {draft:d,task,cards}
 }
 const ozSkuDrafts=[]
 ozSkuDraftSeed.forEach(o=>{const b=ozSkuDraftBuild(o);ozSkuDrafts.push(b.draft);ozPublishSeed.push(b.task);b.cards.forEach(c=>ozProductSeed.push(c))})
+
+// —— 共用商品卡（按同一「型号名称」合并为一张商品卡 · 同一店铺 / 类目 / 品牌）与疑似重复卡演示样本 ——
+// 每个变体仍是独立商品（独立 offer_id / Ozon SKU），型号名称完全一致才合并到同一张卡；卡级评价挂在主 SKU 上
+const ozCardMergeSeed=[
+ // 服装 / T恤 · 4 个变体（颜色 × 尺码）共用一张卡
+ {offerId:'MT-TSH-100-BK-M',sku:1720382131,shop:1,name:'Sun-100 纯棉圆领T恤',cat:'服装 / T恤',brand:'Нет бренда',model:'Sun-100 纯棉圆领T恤',main:true,variantAttrs:{'颜色':'黑色','尺码':'M'},price:1290,oldPrice:1690,minPrice:1000,stocks:{rFBS:40},idx:.96,audit:'已上架',images:5,rating:4.7,reviews:38,share:3},
+ {offerId:'MT-TSH-100-BK-L',sku:1720382132,shop:1,name:'Sun-100 纯棉圆领T恤',cat:'服装 / T恤',brand:'Нет бренда',model:'Sun-100 纯棉圆领T恤',variantAttrs:{'颜色':'黑色','尺码':'L'},price:1290,oldPrice:1690,minPrice:1000,stocks:{rFBS:35},idx:.97,audit:'已上架',images:5,rating:4.7,reviews:0,share:0},
+ {offerId:'MT-TSH-100-WH-M',sku:1720382133,shop:1,name:'Sun-100 纯棉圆领T恤',cat:'服装 / T恤',brand:'Нет бренда',model:'Sun-100 纯棉圆领T恤',variantAttrs:{'颜色':'白色','尺码':'M'},price:1290,oldPrice:1690,minPrice:1000,stocks:{rFBS:32},idx:.95,audit:'已上架',images:5,rating:4.7,reviews:0,share:0},
+ {offerId:'MT-TSH-100-WH-L',sku:1720382134,shop:1,name:'Sun-100 纯棉圆领T恤',cat:'服装 / T恤',brand:'Нет бренда',model:'Sun-100 纯棉圆领T恤',variantAttrs:{'颜色':'白色','尺码':'L'},price:1290,oldPrice:1690,minPrice:1000,stocks:{rFBS:28},idx:.98,audit:'已上架',images:5,rating:4.7,reviews:0,share:0},
+ // 鞋靴 / 运动鞋 · 3 个变体共用一张卡（其中一个库存偏低，演示卡级库存汇总）
+ {offerId:'BL-SHOE-RL-BK42',sku:1620114921,shop:0,name:'RunLite 轻量缓震跑鞋',cat:'鞋靴 / 运动鞋',brand:'Нет бренда',model:'RunLite 轻量缓震跑鞋',main:true,variantAttrs:{'颜色':'黑色','尺码':'42'},price:3490,oldPrice:4290,minPrice:2800,stocks:{FBO:26,FBS:8},idx:1.01,audit:'已上架',images:6,rating:4.6,reviews:22,share:3},
+ {offerId:'BL-SHOE-RL-BK43',sku:1620114922,shop:0,name:'RunLite 轻量缓震跑鞋',cat:'鞋靴 / 运动鞋',brand:'Нет бренда',model:'RunLite 轻量缓震跑鞋',variantAttrs:{'颜色':'黑色','尺码':'43'},price:3490,oldPrice:4290,minPrice:2800,stocks:{FBO:18,FBS:6},idx:1.02,audit:'已上架',images:6,rating:4.6,reviews:0,share:0},
+ {offerId:'BL-SHOE-RL-WH42',sku:1620114923,shop:0,name:'RunLite 轻量缓震跑鞋',cat:'鞋靴 / 运动鞋',brand:'Нет бренда',model:'RunLite 轻量缓震跑鞋',variantAttrs:{'颜色':'白色','尺码':'42'},price:3590,oldPrice:4390,minPrice:2880,stocks:{FBO:0,FBS:5},idx:1.05,audit:'已上架',images:6,rating:4.6,reviews:0,share:0},
+ // 家居 / 照明 · 3 个变体（颜色 × 色温，店 1）
+ {offerId:'MT-LMP-N1-WH30',sku:1720382201,shop:1,name:'Nordic 护眼台灯 N1',cat:'家居 / 照明',brand:'Нет бренда',model:'Nordic 护眼台灯 N1',main:true,variantAttrs:{'颜色':'白色','色温':'3000K'},price:1990,oldPrice:2590,minPrice:1590,stocks:{rFBS:28},idx:.94,audit:'已上架',images:5,rating:4.8,reviews:31,share:2},
+ {offerId:'MT-LMP-N1-WH60',sku:1720382202,shop:1,name:'Nordic 护眼台灯 N1',cat:'家居 / 照明',brand:'Нет бренда',model:'Nordic 护眼台灯 N1',variantAttrs:{'颜色':'白色','色温':'6000K'},price:1990,oldPrice:2590,minPrice:1590,stocks:{rFBS:24},idx:.96,audit:'已上架',images:5,rating:4.8,reviews:0,share:0},
+ {offerId:'MT-LMP-N1-BK30',sku:1720382203,shop:1,name:'Nordic 护眼台灯 N1',cat:'家居 / 照明',brand:'Нет бренда',model:'Nordic 护眼台灯 N1',variantAttrs:{'颜色':'黑色','色温':'3000K'},price:2090,oldPrice:2690,minPrice:1670,stocks:{rFBS:19},idx:1.03,audit:'已上架',images:5,rating:4.8,reviews:0,share:0},
+ // 家居 / 收纳 · 4 个变体（颜色 × 容量，店 1）
+ {offerId:'MT-BOX-60G',sku:1720382211,shop:1,name:'FoldMax 可折叠收纳箱',cat:'家居 / 收纳',brand:'Нет бренда',model:'FoldMax 可折叠收纳箱',main:true,variantAttrs:{'颜色':'雾灰','容量':'60L'},price:2490,oldPrice:2990,minPrice:1990,stocks:{rFBS:46},idx:.92,audit:'已上架',images:5,rating:4.6,reviews:27,share:2},
+ {offerId:'MT-BOX-60W',sku:1720382212,shop:1,name:'FoldMax 可折叠收纳箱',cat:'家居 / 收纳',brand:'Нет бренда',model:'FoldMax 可折叠收纳箱',variantAttrs:{'颜色':'米白','容量':'60L'},price:2490,oldPrice:2990,minPrice:1990,stocks:{rFBS:38},idx:.95,audit:'已上架',images:5,rating:4.6,reviews:0,share:0},
+ {offerId:'MT-BOX-40G',sku:1720382213,shop:1,name:'FoldMax 可折叠收纳箱',cat:'家居 / 收纳',brand:'Нет бренда',model:'FoldMax 可折叠收纳箱',variantAttrs:{'颜色':'雾灰','容量':'40L'},price:1990,oldPrice:2490,minPrice:1590,stocks:{rFBS:33},idx:.97,audit:'已上架',images:5,rating:4.6,reviews:0,share:0},
+ {offerId:'MT-BOX-40W',sku:1720382214,shop:1,name:'FoldMax 可折叠收纳箱',cat:'家居 / 收纳',brand:'Нет бренда',model:'FoldMax 可折叠收纳箱',variantAttrs:{'颜色':'米白','容量':'40L'},price:1990,oldPrice:2490,minPrice:1590,stocks:{rFBS:12},idx:1.08,audit:'已上架',images:5,rating:4.6,reviews:0,share:0},
+ // 电子 / 键盘 · 4 个变体（颜色 × 规格，店 0）
+ {offerId:'BL-KB-K1-WH87',sku:1620114951,shop:0,name:'KeyPro 机械键盘 K1',cat:'电子 / 键盘',brand:'Нет бренда',model:'KeyPro 机械键盘 K1',main:true,variantAttrs:{'颜色':'奶白','规格':'87键'},price:3590,oldPrice:4390,minPrice:2880,stocks:{FBS:18},idx:.98,audit:'已上架',images:6,rating:4.8,reviews:41,share:3},
+ {offerId:'BL-KB-K1-BK87',sku:1620114952,shop:0,name:'KeyPro 机械键盘 K1',cat:'电子 / 键盘',brand:'Нет бренда',model:'KeyPro 机械键盘 K1',variantAttrs:{'颜色':'深空灰','规格':'87键'},price:3590,oldPrice:4390,minPrice:2880,stocks:{FBS:15},idx:1.00,audit:'已上架',images:6,rating:4.8,reviews:0,share:0},
+ {offerId:'BL-KB-K1-WH104',sku:1620114953,shop:0,name:'KeyPro 机械键盘 K1',cat:'电子 / 键盘',brand:'Нет бренда',model:'KeyPro 机械键盘 K1',variantAttrs:{'颜色':'奶白','规格':'104键'},price:3990,oldPrice:4790,minPrice:3200,stocks:{FBS:12},idx:1.02,audit:'已上架',images:6,rating:4.8,reviews:0,share:0},
+ {offerId:'BL-KB-K1-BK104',sku:1620114954,shop:0,name:'KeyPro 机械键盘 K1',cat:'电子 / 键盘',brand:'Нет бренда',model:'KeyPro 机械键盘 K1',variantAttrs:{'颜色':'深空灰','规格':'104键'},price:3990,oldPrice:4790,minPrice:3200,stocks:{FBO:9,FBS:6},idx:1.04,audit:'已上架',images:6,rating:4.8,reviews:0,share:0},
+ // 家居 / 厨具 · 3 个变体（颜色 × 规格，店 1）
+ {offerId:'MT-POT-20W',sku:1720382231,shop:1,name:'ChefLite 不粘炒锅',cat:'家居 / 厨具',brand:'Нет бренда',model:'ChefLite 不粘炒锅',main:true,variantAttrs:{'颜色':'奶白','规格':'20cm'},price:2190,oldPrice:2790,minPrice:1750,stocks:{rFBS:30},idx:.93,audit:'已上架',images:5,rating:4.7,reviews:24,share:2},
+ {offerId:'MT-POT-24W',sku:1720382232,shop:1,name:'ChefLite 不粘炒锅',cat:'家居 / 厨具',brand:'Нет бренда',model:'ChefLite 不粘炒锅',variantAttrs:{'颜色':'奶白','规格':'24cm'},price:2490,oldPrice:3090,minPrice:1990,stocks:{rFBS:22},idx:.96,audit:'已上架',images:5,rating:4.7,reviews:0,share:0},
+ {offerId:'MT-POT-24B',sku:1720382233,shop:1,name:'ChefLite 不粘炒锅',cat:'家居 / 厨具',brand:'Нет бренда',model:'ChefLite 不粘炒锅',variantAttrs:{'颜色':'曜黑','规格':'24cm'},price:2490,oldPrice:3090,minPrice:1990,stocks:{rFBS:16},idx:1.01,audit:'已上架',images:5,rating:4.7,reviews:0,share:0},
+ // 美妆 / 美妆工具 · 2 个变体（颜色，店 2）
+ {offerId:'BL-BRS-8PK',sku:1730182261,shop:2,name:'SoftGlow 化妆刷 8 支装',cat:'美妆 / 美妆工具',brand:'Нет бренда',model:'SoftGlow 化妆刷 8 支装',main:true,variantAttrs:{'颜色':'樱花粉'},price:1190,oldPrice:1590,minPrice:950,stocks:{FBP:60},idx:.91,audit:'已上架',images:5,rating:4.5,reviews:18,share:2},
+ {offerId:'BL-BRS-8MT',sku:1730182262,shop:2,name:'SoftGlow 化妆刷 8 支装',cat:'美妆 / 美妆工具',brand:'Нет бренда',model:'SoftGlow 化妆刷 8 支装',variantAttrs:{'颜色':'薄荷绿'},price:1190,oldPrice:1590,minPrice:950,stocks:{FBP:48},idx:.94,audit:'已上架',images:5,rating:4.5,reviews:0,share:0},
+ // 电子 / 耳机 · 2 个变体（颜色，店 0）
+ {offerId:'BL-TWS-P2-BK',sku:1620114971,shop:0,name:'SoundAir P2 降噪耳机',cat:'电子 / 耳机',brand:'Нет бренда',model:'SoundAir P2 降噪耳机',main:true,variantAttrs:{'颜色':'曜石黑'},price:2790,oldPrice:3490,minPrice:2230,stocks:{FBO:34,FBS:10},idx:.99,audit:'已上架',images:6,rating:4.6,reviews:29,share:3},
+ {offerId:'BL-TWS-P2-WH',sku:1620114972,shop:0,name:'SoundAir P2 降噪耳机',cat:'电子 / 耳机',brand:'Нет бренда',model:'SoundAir P2 降噪耳机',variantAttrs:{'颜色':'云雾白'},price:2790,oldPrice:3490,minPrice:2230,stocks:{FBO:22,FBS:8},idx:1.03,audit:'已上架',images:6,rating:4.6,reviews:0,share:0},
+ // 电子 / 音频 · 类目无变体特征（不可合并，无型号、无变体）——演示非所有类目都能合并
+ {offerId:'BL-SPK-M1',sku:1620114981,shop:0,name:'SoundBox 便携蓝牙音箱',cat:'电子 / 音频',brand:'Нет бренда',price:2990,oldPrice:3690,minPrice:2390,stocks:{FBO:15},idx:1.00,audit:'已上架',images:5,rating:4.5,reviews:12,share:1},
+ // 疑似重复商品卡（同店 / 同类目 / 同品牌 + 名称完全一致，且都未填型号名称）：列表顶部据此提示合并
+ {offerId:'MT-HOM-A1X',sku:1720382141,shop:1,name:'北欧风陶瓷花瓶 三件套',cat:'家居 / 装饰',brand:'Нет бренда',price:2690,oldPrice:3490,minPrice:2150,stocks:{rFBS:22},idx:1.02,audit:'已上架',images:6,rating:4.7,reviews:19,share:2},
+ // 第二组疑似重复卡（家居 / 装饰，演示多组提示与分别去合并）
+ {offerId:'MT-HOM-C1',sku:1720382240,shop:1,name:'原木风桌面收纳架',cat:'家居 / 装饰',brand:'Нет бренда',price:1690,oldPrice:2190,minPrice:1350,stocks:{rFBS:17},idx:1.04,audit:'已上架',images:5,rating:4.4,reviews:0,share:0},
+ {offerId:'MT-HOM-C1X',sku:1720382241,shop:1,name:'原木风桌面收纳架',cat:'家居 / 装饰',brand:'Нет бренда',price:1690,oldPrice:2190,minPrice:1350,stocks:{rFBS:21},idx:.99,audit:'已上架',images:5,rating:4.4,reviews:8,share:1}
+]
+// 置顶展示，在线商品首屏按商品卡分组即可看到共用商品卡与疑似重复卡
+ozCardMergeSeed.slice().reverse().forEach(c=>ozProductSeed.unshift(c))
 
 // —— 搜索词（/v1/search-queries/top-russian 口径，需 Premium Pro；覆盖 3 家已授权店铺，offerId 关联商品卡）——
 const ozSearchQueries=[
@@ -858,11 +922,12 @@ const ozDefaults=()=>({
  finRecon:{},
  priceLog:ozPriceLogSeed.map(x=>({...x})),
  costLog:[],
+ mergeLog:[],
  discountTasks:ozDiscountSeed.map(x=>({...x})),
  strategies:ozStrategySeed.map(x=>JSON.parse(JSON.stringify(x))),
  adStrategies:ozAdStrategySeed.map(x=>JSON.parse(JSON.stringify(x))),
- drafts:ozDraftSeed.concat(ozDraftExtra.map(ozDraftFrom),ozSkuDrafts).map(d=>({desc:'',skus:[],tier:[],skuName:'',tplId:'',tplName:'',sizeChartTplId:'',...d,attrs:{...(d.attrs||{})},dim:{...d.dim},images:[...(d.images||[])],history:(d.history||[]).map(h=>[...h])})),
- seq:{task:7240,supply:3020,promo:5045,review:3010,draft:1135,plog:7010,dt:8025,strategy:4030,adst:9005,wh:20},
+ drafts:ozDraftSeed.concat(ozDraftExtra.map(ozDraftFrom),ozSkuDrafts).map(d=>({desc:'',skus:[],tier:[],skuName:'',tplId:'',tplName:'',sizeChartTplId:'',model:'',...d,attrs:{...(d.attrs||{})},dim:{...d.dim},images:[...(d.images||[])],history:(d.history||[]).map(h=>[...h])})),
+ seq:{task:7240,supply:3020,promo:5045,review:3010,draft:1135,plog:7010,dt:8025,strategy:4030,adst:9005,wh:20,merge:6100},
  // 补货计划参数（第 109 轮）：lead = 备货提前期（天），safe = 安全天数；可售天数 ≤ lead 为紧急、≤ lead + safe 为预警
  restockCfg:{lead:7,safe:7}
 })
@@ -973,7 +1038,7 @@ function ozLoad(){
   const have=new Set((raw[key]||[]).map(x=>x[idKey]));const add=def[key].filter(x=>!have.has(x[idKey]))
   raw[key]=(raw[key]||[]).concat(add)
  }
- ;['products','postings','returns','supplies','warehouses','actions','promos','campaigns','publishTasks','templates','reviews','questions','chats','payouts','reports','withdraws','drafts','priceLog','discountTasks','strategies','adStrategies'].forEach(k=>merge(k,k==='products'?'offerId':k==='postings'?'no':'id'))
+ ;['products','postings','returns','supplies','warehouses','actions','promos','campaigns','publishTasks','templates','reviews','questions','chats','payouts','reports','withdraws','drafts','priceLog','discountTasks','strategies','adStrategies','mergeLog'].forEach(k=>merge(k,k==='products'?'offerId':k==='postings'?'no':'id'))
  // 旧版 reports 是无店铺归属的静态文件标签，改用本地导出模板。
  raw.reports=def.reports
  if(!raw.restockCfg||typeof raw.restockCfg!=='object')raw.restockCfg={...def.restockCfg}
@@ -993,7 +1058,22 @@ function ozLoad(){
  raw.products=(raw.products||[]).map(p=>{if(p.attrs!==undefined&&p.desc!==undefined)return {brand:'',attrs:{},desc:'',weight:0,dim:{l:0,w:0,h:0},skus:[],...p};return {...ozProductFull(p),...p,attrs:{...ozProductFull(p).attrs,...(p.attrs||{})}}})
  // 旧缓存的商品卡没有条码 / 库存警戒线 / 上架与更新时间 / 采购成本，按种子派生值补齐（不覆盖已有修改）
  raw.products.forEach(p=>{const f=ozProductFull(p);p.barcode=p.barcode||f.barcode;p.stockWarn=+p.stockWarn||f.stockWarn;p.createdAt=p.createdAt||f.createdAt;p.updatedAt=p.updatedAt||f.updatedAt;p.cost=+p.cost||f.cost})
- raw.drafts=(raw.drafts||[]).map(d=>{d={attrs:{},images:[],dim:{l:0,w:0,h:0},history:[],desc:'',skus:[],tier:[],skuName:'',tplId:'',tplName:'',sizeChartTplId:'',pubState:'',...(d)};if(!Array.isArray(d.tier))d.tier=[];return d})
+ // 共用商品卡（第 116 轮）：旧缓存商品卡补 型号名称 / 变体特征 / 主 SKU 标记；多规格草稿发布的旧商品卡按草稿名称归为同一型号
+ raw.products.forEach(p=>{p.model=p.model||'';p.variantAttrs=p.variantAttrs||{};if(p.main===undefined)p.main=false})
+ raw.products.forEach(p=>{if(!('intendedModel' in p)&&!p.model&&p.skus&&p.skus.length&&p.name){p.model=p.name;const s=p.skus[0]||{};if(!Object.keys(p.variantAttrs).length)p.variantAttrs={'规格':s.spec||(s.tiers||[]).join(' / ')||''}}})
+ // 共用商品卡 / 疑似重复卡演示样本固定排在商品列表最前，旧缓存合并种子后也能在在线商品首屏看到
+ const mergeFront=[],mergeIds=new Set()
+ ozCardMergeSeed.forEach(s=>{const p=raw.products.find(x=>x.offerId===s.offerId);if(p){mergeFront.push(p);mergeIds.add(p)}})
+ if(mergeFront.length)raw.products=mergeFront.concat(raw.products.filter(p=>!mergeIds.has(p)))
+ if(!Array.isArray(raw.mergeLog))raw.mergeLog=[]
+ raw.drafts=(raw.drafts||[]).map(d=>{
+  d={attrs:{},images:[],dim:{l:0,w:0,h:0},history:[],desc:'',skus:[],tier:[],skuName:'',tplId:'',tplName:'',sizeChartTplId:'',pubState:'',model:'',...(d)}
+  if(!Array.isArray(d.tier))d.tier=[]
+  const tn=(d.tier[0]||{}).name||d.skuName||'规格'
+  d.skus=(d.skus||[]).map(s=>{const m={...s};if(!m.variantAttrs||!Object.keys(m.variantAttrs).length){const v=(m.tiers||[]).length?m.tiers.join(' / '):(m.spec||'');m.variantAttrs=d.tier.length&&m.tiers?.length===d.tier.length?Object.fromEntries(d.tier.map((t,i)=>[t.name,m.tiers[i]])):v?{[tn]:v}:{}}return m})
+  if(!d.groupMode&&d.skus.length&&!d.model&&d.name)d.model=d.name
+  return d
+ })
  raw.templates=(raw.templates||[]).map(t=>{
   const sd=ozTplSeed.find(x=>x.id===t.id)||{}
   const n={scope:{cat:'',shops:[]},version:1,status:'active',...(sd||{}),...(t||{})}
@@ -1026,6 +1106,7 @@ function ozLoad(){
  raw.seq.promo=Math.max(+raw.seq.promo||0,def.seq.promo,maxNo(raw.promos,/^SP-(\d+)$/))
  raw.seq.dt=Math.max(+raw.seq.dt||0,def.seq.dt,maxNo(raw.discountTasks,/^DT-(\d+)$/))
  raw.seq.wh=Math.max(+raw.seq.wh||0,def.seq.wh,maxNo(raw.warehouses,/^WH-F(\d+)$/))
+ raw.seq.merge=Math.max(+raw.seq.merge||0,def.seq.merge,maxNo(raw.mergeLog,/^MR-(\d+)$/))
  return raw
 }
 const ozCpc=c=>c.type.includes('CPC')
@@ -1060,15 +1141,15 @@ function ozVariantDemo(db){
   if(db.drafts.some(d=>d.id===id)||db.products.some(p=>p.shop===1&&p.offerId.startsWith(prefix+'-'))||submitted&&db.publishTasks.some(t=>t.id==='PB-ARC'))continue
   const source=ozDraftSeed.find(d=>d.id==='OD-1003'),name=submitted?'弧光阅读台灯 · 四色款':'云影床头灯 · 四色款'
   const options=['米白','墨黑','雾蓝','浅绿']
-  const skus=options.map((spec,i)=>({offerId:prefix+'-'+['WH','BK','BL','GN'][i],spec,tiers:[spec],price:2290+i*50,stock:10+i,barcode:String((submitted?29101000:29102000)+(i===3?0:i)),demoBusy:i===2,demoUnknown:!submitted&&i===2}))
-  const d={...JSON.parse(JSON.stringify(source)),id,name,attrs:{...source.attrs,'名称':name},offerId:prefix,skus,tier:[{name:'颜色',options}],stock:46,createdAt:at,updatedAt:at,history:[[at,'创建四色演示草稿']],sourceProduct:null,source:{type:'手工',cost:24},claimedAt:at}
+  const skus=options.map((spec,i)=>({offerId:prefix+'-'+['WH','BK','BL','GN'][i],spec,tiers:[spec],variantAttrs:{'颜色':spec},price:2290+i*50,stock:10+i,barcode:String((submitted?29101000:29102000)+(i===3?0:i)),demoBusy:i===2,demoUnknown:!submitted&&i===2}))
+  const d={...JSON.parse(JSON.stringify(source)),id,name,model:name,attrs:{...source.attrs,'名称':name},offerId:prefix,skus,tier:[{name:'颜色',options}],stock:46,createdAt:at,updatedAt:at,history:[[at,'创建四色演示草稿']],sourceProduct:null,source:{type:'手工',cost:24},claimedAt:at}
   db.drafts.unshift(d)
   if(!submitted)continue
   const results=skus.map((x,i)=>({...x,status:i<2?'成功':'失败',attempt:1,reason:i===2?'模拟服务繁忙，可直接重试':i===3?'条码与米白款重复，请修改':'',code:i===2?'DEMO_BUSY':i===3?'DEMO_BARCODE':''}))
   Object.assign(d,{taskId:'PB-ARC',pubState:'部分成功',productOfferId:skus[0].offerId,failReason:'2 个变体导入失败'})
   d.history.unshift([at,'PB-ARC · 2 个成功，2 个失败'])
   db.publishTasks.unshift({id:d.taskId,shop:1,draftId:id,name,cat:d.cat,offerId:prefix,offerIds:skus.map(x=>x.offerId),results,status:'部分成功',attempt:1,operator:'u1',createdAt:'2026-'+at,updatedAt:'2026-'+at,failReason:d.failReason})
-  skus.slice(0,2).forEach((x,i)=>db.products.push(ozProductFull({shop:1,name,cat:d.cat,brand:d.brand,attrs:{...d.attrs},weight:d.weight,dim:{...d.dim},offerId:x.offerId,price:x.price,minPrice:d.minPrice,oldPrice:d.oldPrice,stocks:{rFBS:x.stock},sku:i?0:9123456701,audit:i?'审核中':'已上架',images:2,skus:[{...x}],idx:0,share:0,reviews:0,rating:0})))
+  skus.slice(0,2).forEach((x,i)=>db.products.push(ozProductFull({shop:1,name,cat:d.cat,brand:d.brand,model:name,main:i===0,variantAttrs:{'颜色':x.spec},attrs:{...d.attrs},weight:d.weight,dim:{...d.dim},offerId:x.offerId,price:x.price,minPrice:d.minPrice,oldPrice:d.oldPrice,stocks:{rFBS:x.stock},sku:i?0:9123456701,audit:i?'审核中':'已上架',images:2,skus:[{...x}],idx:0,share:0,reviews:0,rating:0})))
  }
  return db
 }
@@ -1243,7 +1324,44 @@ function ozVariantDemo(db){
   members,autoAdd:[]})
 })()
 
-let ozDb=ozVariantDemo(ozAdNormalize(ozLoad()))
+function ozVariantUpgrade(db){
+ db.mergeLog ||= []
+ // 只修正原始演示样本的通用填充值，保留商家维护的规格、描述与价格。
+ if(!db.variantCatalogV2){
+  for(const p of db.products){
+   if(p.shop!==1||p.model&&p.model!==p.name)continue
+   const tee=p.offerId.startsWith('MT-TSH-100-')&&p.name==='Sun-100 纯棉圆领T恤'
+   const vase=/^MT-HOM-A1X?$/.test(p.offerId)&&p.name==='北欧风陶瓷花瓶 三件套'
+   const shelf=/^MT-HOM-C1X?$/.test(p.offerId)&&p.name==='原木风桌面收纳架'
+   if(!tee&&!vase&&!shelf)continue
+   if(p.attrs?.['材质']==='ABS'&&(tee||vase)&&p.desc?.includes('材质：ABS</li>')){
+    p.attrs['材质']=tee?'棉':'陶瓷'
+    p.desc=p.desc.replace('材质：ABS</li>','材质：'+p.attrs['材质']+'</li>')
+   }
+   if(!tee&&!Object.keys(p.variantAttrs||{}).length&&!db.mergeLog.some(t=>t.shop===p.shop&&t.offers?.includes(p.offerId))){
+    p.variantAttrs={颜色:p.offerId.endsWith('X')?'米白':'雾蓝'}
+   }
+  }
+  db.variantCatalogV2=true
+ }
+ const arc=db.publishTasks.find(t=>t.id==='PB-ARC'&&t.draftId==='OD-ARC')
+ if(arc?.results?.some(r=>r.status==='成功'&&!db.products.some(x=>x.shop===arc.shop&&x.offerId===r.offerId))){
+  const sample=ozVariantDemo({drafts:[],products:[],publishTasks:[]})
+  sample.products.filter(p=>arc.results.some(r=>r.status==='成功'&&r.offerId===p.offerId)&&!db.products.some(x=>x.shop===p.shop&&x.offerId===p.offerId)).forEach(p=>db.products.push(p))
+ }
+ db.seq.merge=Math.max(+db.seq.merge||0,...db.mergeLog.map(x=>+x.id.split('-').pop()||0))
+ if(!db.matrixDemo){
+  const base=ozDraftSeed.find(d=>d.id==='OD-1003')
+  const images=['#253044','#ffffff','#2160cf'].map(fill=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320"><rect width="320" height="320" fill="#eef2fa"/><path d="M123 48Q160 83 197 48L241 64 296 130 250 170 222 143V275H98V143L70 170 24 130 79 64Z" fill="${fill}" stroke="#afbcd2" stroke-width="2"/><path d="M117 51Q160 109 203 51M99 260H221M83 68L98 143M237 68L222 143" stroke="#93a6c3" stroke-width="3" fill="none"/><path fill="#ff9954" d="M180 114h24v6h-24z"/></svg>`))
+  const colors=['黑色','白色','蓝色'],sizes=['S','M','L','XL'],name='海岸系列 · 纯棉短袖'
+  const skus=colors.flatMap((颜色,i)=>sizes.map((尺码,j)=>({tiers:[颜色,尺码],spec:颜色+' / '+尺码,variantAttrs:{颜色,尺码},imageIndex:i+1,offerId:'COAST-'+['BK','WH','BL'][i]+'-'+尺码,stock:18+j,price:1290+j*50,cost:32,barcode:''})))
+  if(!db.drafts.some(x=>x.id==='OD-COAST'||x.offerId==='COAST')&&!db.products.some(x=>x.shop===1&&x.offerId.startsWith('COAST-')))
+   db.drafts.unshift({...JSON.parse(JSON.stringify(base)),id:'OD-COAST',images,shop:1,claimedBy:'u1',assignee:'u1',claimedAt:'12-16 17:46',sourceProduct:null,source:{type:'手工',cost:32},desc:'纯棉短袖 · 三色四码',name,offerId:'COAST',cat:'服装 / T恤',brand:'Coast',model:'COAST-26',attrs:{名称:name,品牌:'Coast',适用人群:'成人',材质:'棉'},sizeChartTplId:'TP-401',price:1290,oldPrice:1690,minPrice:1000,weight:0.3,dim:{l:30,w:22,h:3},tier:[{name:'颜色',options:colors},{name:'尺码',options:sizes}],skus,stock:234,taskId:null,pubState:'',productOfferId:'',history:[['12-16 17:46','建立三色四码草稿']],updatedAt:'12-16 17:46'})
+  db.matrixDemo=true
+ }
+ return db
+}
+let ozDb=ozVariantUpgrade(ozVariantDemo(ozAdNormalize(ozLoad())))
 // 结算单 2026-12A 的本期应计由 ozDaily() 派生（与账面日表同源，结算单对账恒等），须在 ozDb 就绪后计算
 const ozNetOf=r=>r.gmv-r.refund-(r.commission+r.logistics+r.returnFee+r.storage+r.acquiring+r.other)
 function ozFinNormalize(db){

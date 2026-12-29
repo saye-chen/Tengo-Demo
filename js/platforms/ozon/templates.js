@@ -482,7 +482,7 @@ function ozTplProdModal(){
    ${!rec.scope.cat?'<p class="hintTxt">未限定类目：模板只带基本信息 / 规格 SKU / 媒体 / 价格 / 物流 / 详情；类目属性在草稿里按实际类目填写。</p>':attrRows?`<div class="ozEdAttrs">${attrRows}</div>`:'<p class="hintTxt">该类目除 名称 / 品牌（已在上方基本信息填写）外没有其他类目属性。</p>'}
   </div>
   <div class="ozEdSec"><h4>3 · 商品规格与 SKU<small>变体规格（如 颜色 / 尺码）→ 自动生成 SKU 组合 · 每个 SKU 一个 offer_id（留空则创建商品时自动生成）</small></h4>
-   ${tierOn?`<div class="tierBlock" id="ozTierBox">${ozTierEditorHtml(rec.tier,'ozTf',{gen:'ozTfSkuGen',add:'ozTfTierAdd',clear:'ozTfTierClear',del:'ozTfTierDel',optDel:'ozTfTierOptDel',optAdd:'ozTfTierOptAdd'})}</div>${hasTier?`<div id="ozTfSkuWrap">${ozTfSkuTableHtml()}</div>`:''}`:`<div class="tierBlock" id="ozTierBox"><button type="button" class="tierEnable" data-act="ozTfTierAdd">${icon('Plus',16)} 开启商品规格</button><p class="hintTxt">不开启即单规格商品：按单规格预设（第 5 块采购成本 / 售价）创建草稿；有颜色、尺码等变体时开启，按规格名 + 规格值自动生成 SKU 组合。</p></div>`}
+   ${tierOn?`<div class="tierBlock" id="ozTierBox">${ozTierEditorHtml(rec.tier,'ozTf',{gen:'ozTfSkuGen',add:'ozTfTierAdd',clear:'ozTfTierClear',del:'ozTfTierDel',optDel:'ozTfTierOptDel',optAdd:'ozTfTierOptAdd'},ozCatVariantAttrs(rec.scope.cat))}</div>${hasTier?`<div id="ozTfSkuWrap">${ozTfSkuTableHtml()}</div>`:''}`:`<div class="tierBlock" id="ozTierBox"><button type="button" class="tierEnable" data-act="ozTfTierAdd">${icon('Plus',16)} 开启商品规格</button><p class="hintTxt">不开启即单规格商品：按单规格预设（第 5 块采购成本 / 售价）创建草稿；有颜色、尺码等变体时开启，按规格名 + 规格值自动生成 SKU 组合。</p></div>`}
    <div class="ozSkuFoot"><small class="hintTxt">每条 SKU 的采购成本（¥）用于引用定价模板算售价；创建商品时若未引用定价模板，则用此处的预设售价（可留 0，到草稿里补价）。</small></div>
   </div>
   <div class="ozEdSec"><h4>4 · 媒体（主图）<small>选填 · 第 1 张为主图 · 支持本地上传（自动压缩）· <span id="ozTfImgCnt">${(rec.images||[]).length} / 10</span></small></h4>
@@ -534,6 +534,12 @@ function ozTplProdSave(){
   if(!(rec.dim.l>0&&rec.dim.w>0&&rec.dim.h>0))return notify('未引用物流模板时，请填写完整的包装尺寸（长 × 宽 × 高 cm）')
  }
  if((rec.tier||[]).length&&rec.tier.some(t=>!t.name||!t.options.length))return notify('规格维度需填写规格名并至少 1 个规格值')
+ if(ozTfHasTier(rec)){
+  const names=rec.tier.map(t=>t.name),allowed=ozCatVariantAttrs(rec.scope.cat)
+  if(new Set(names).size!==names.length||names.some(n=>!allowed.includes(n)))return notify('请按当前类目选择不重复的规格维度')
+  if(!rec.skus.some(r=>r.enabled!==false))return notify('请保留至少一个启用组合')
+  if(rec.skus.some(r=>r.tiers?.length!==names.length||rec.tier.some((t,i)=>!t.options.includes(r.tiers[i]))))return notify('规格已变化，请重新生成组合')
+ }
  if(ozTfHasTier(rec)&&!rec.skus.length)return notify('请按规格生成 SKU 组合')
  const ids=(rec.skus||[]).map(s=>s.offerId||'').filter(Boolean)
  if(new Set(ids).size!==ids.length)return notify('SKU 预设货号不能重复')
@@ -681,6 +687,7 @@ function ozTplNextOffer(si,prefix){
  return ozTplOfferTaken(si,off)?'':off
 }
 // 每店创建结果预览（与实际创建共用同一口径：offer_id 避让 / 定价公式 / 仓库归属 / 尺码表归属）
+const ozVariantPreset=s=>({enabled:s.enabled!==false,imageIndex:s.imageIndex||0,video:s.video||'',packing:s.packing||'',weight:s.weight||0,oldPrice:s.oldPrice||0,minPrice:s.minPrice||0})
 function ozTplPlan(t,si,prefix){
  const cat=t.scope.cat||'',lg=ozTplRefLogi(t),pr=ozTplRefPrice(t),sc=ozTplRefSc(t),hasTier=ozTfHasTier(t)
  const tplSkus=(t.skus||[]).filter(s=>s.spec||s.offerId||s.cost||s.price)
@@ -833,13 +840,13 @@ function ozTplCreateDo(id){
   if(hasTier){
    let sn2=0;const usedSku=new Set([mainOffer])
    const nextSku=()=>{let x,guard=0;do{x=mainOffer+'-'+String(++sn2).padStart(2,'0')}while((usedSku.has(x)||ozTplOfferTaken(si,x))&&++guard<1000);usedSku.add(x);return x}
-   skus=plan.tplSkus.map(s=>({tiers:[...(s.tiers||[])],spec:s.spec||(s.tiers||[]).join(' / '),offerId:s.offerId&&!ozTplOfferTaken(si,s.offerId)&&!usedSku.has(s.offerId)?(usedSku.add(s.offerId),s.offerId):nextSku(),price:+s.price||0,stock:0,barcode:'',cost:+s.cost||0}))
+   skus=plan.tplSkus.map(s=>({...ozVariantPreset(s),tiers:[...(s.tiers||[])],spec:s.spec||(s.tiers||[]).join(' / '),offerId:s.offerId&&!ozTplOfferTaken(si,s.offerId)&&!usedSku.has(s.offerId)?(usedSku.add(s.offerId),s.offerId):nextSku(),price:+s.price||0,stock:0,barcode:'',cost:+s.cost||0}))
    cost0=+(skus[0]||{}).cost||0
    if(plan.fm){let priced=0;skus.forEach(s=>{if(s.cost>0){s.price=plan.fm.calc(s.cost);priced++}});if(priced){const pos=skus.filter(s=>s.price>0).map(s=>s.price);if(pos.length)price=Math.max(...pos)}}
   }
   const d={id:'OD-'+(++ozDb.seq.draft),shop:si,offerId:mainOffer,name,cat,brand,attrs,images:JSON.parse(JSON.stringify(t.images||[])),
-   price,oldPrice,minPrice,warehouseId:plan.whId,stock:Math.max(0,Math.round(+t.stock||0)),weight:plan.weight,dim:plan.dim,desc:t.desc||'',
-   tier,skus,skuName:'',sourceProduct:null,source:{type:'模板创建',cost:cost0,tplId:t.id,tplName:t.name},
+   price,oldPrice,minPrice,warehouseId:plan.whId,stock:hasTier?0:Math.max(0,Math.round(+t.stock||0)),weight:plan.weight,dim:plan.dim,desc:t.desc||'',
+   tier,skus,model:hasTier?mainOffer:'',groupMode:'create',skuName:'',sourceProduct:null,source:{type:'模板创建',cost:cost0,tplId:t.id,tplName:t.name},
    claimedBy:state.user,claimedAt:now,assignee:state.user,taskId:null,pubState:'',failReason:'',productOfferId:'',
    tplId:t.id,tplName:t.name,sizeChartTplId:plan.scId,createdAt:now,updatedAt:ts,
    history:[[ts,'基于商品模板 '+t.id+'「'+t.name+'」创建'+(refNote(lg,pr,plan.scId)?'（展开引用：'+refNote(lg,pr,plan.scId)+'）':'')]]}
@@ -936,7 +943,7 @@ function ozDSaveTplDo(id){
  const st=(((document.getElementById('ozDSTSt')||{}).value)||'active')
  const hasTier=(d.tier||[]).some(t=>(t.options||[]).length)
  const cost0=+(d.source||{}).cost||0
- const skus=hasTier?(d.skus||[]).map(s=>({spec:s.spec||(s.tiers||[]).join(' / '),tiers:[...(s.tiers||[])],offerId:'',cost:+s.cost||cost0,price:+s.price||0})):[{spec:'',offerId:'',cost:cost0,price:+d.price||0}]
+ const skus=hasTier?(d.skus||[]).map(s=>({...ozVariantPreset(s),spec:s.spec||(s.tiers||[]).join(' / '),tiers:[...(s.tiers||[])],offerId:'',cost:+s.cost||cost0,price:+s.price||0})):[{spec:'',offerId:'',cost:cost0,price:+d.price||0}]
  const rec={id:ozTplNextId('product'),type:'product',name:nm,status:st==='disabled'?'disabled':'active',version:1,scope:{cat:d.cat||'',shops:[]},
   title:d.name||'',desc:d.desc||'',brand:d.brand||'Нет бренда',attrs:d.cat?{...(d.attrs||{})}:{},
   tier:hasTier?JSON.parse(JSON.stringify(d.tier)):[],skus,images:[...(d.images||[])],
@@ -1047,8 +1054,8 @@ function ozTplAct(d){
   }
   if(d.act==='ozTfTierAdd'){
    ozTplProdSnapDom()
-   if(rec.tier.length>=2)return notify('规格最多 2 个（如 颜色 × 尺码）'),true
-   rec.tier.push({name:'',options:[]});ozTplProdRerender();return true
+   const available=ozCatVariantAttrs(rec.scope.cat).filter(n=>!rec.tier.some(t=>t.name===n));if(!available.length)return notify('请检查适用类目及剩余规格'),true
+   rec.tier.push({name:available[0],options:[]});ozTplProdRerender();return true
   }
   if(d.act==='ozTfTierDel'){ozTplProdSnapDom();rec.tier.splice(+k,1);if(!rec.tier.length)rec.skus=[{spec:'',offerId:'',cost:+((rec.skus||[])[0]||{}).cost||0,price:rec.price||0}];ozTplProdRerender();return true}
   if(d.act==='ozTfTierClear'){ozTplProdSnapDom();rec.tier=[];rec.skus=[{spec:'',offerId:'',cost:+((rec.skus||[])[0]||{}).cost||0,price:rec.price||0}];ozTplProdRerender();return true}
@@ -1057,8 +1064,8 @@ function ozTplAct(d){
    const inp=document.querySelector('.tierOptInput[data-ti="'+i+'"][data-pre="ozTf"]'),vals=String((inp&&inp.value)||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean)
    if(!t)return true
    if(!vals.length)return notify('请输入规格值，如 黑色'),true
-   vals.forEach(v=>{if(!t.options.includes(v)&&t.options.length<20)t.options.push(v)})
-   if(vals.some(v=>!t.options.includes(v)))notify('每个规格最多 20 个规格值，已忽略超出的部分')
+   vals.forEach(v=>{if(!t.options.includes(v))t.options.push(v)})
+
    if(!ozTfRegen()){const ni=document.getElementById('ozTfTierName_'+i);if(ni)ni.focus()}
    ozTplProdRerender();return true
   }

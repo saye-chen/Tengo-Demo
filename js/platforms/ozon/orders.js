@@ -70,7 +70,7 @@ function ozPostingList(){
  const head=[...(canPick?[ozOrdCkAll(pg.rows.length&&pg.rows.every(p=>picked.includes(p.no)))]:[]),'货件 / 店铺','模式 / 状态','商品 / 货号','金额','创建 / 时效','物流 / 原因','操作']
  const rows=pg.rows.map(p=>{
   const no=esc(p.no)
-  const items=p.items.map(i=>`${esc(i.name)} × ${esc(i.qty)}<br><small>${esc(i.offerId)}</small>`).join('<br>')
+  const items=p.items.map(i=>`${esc(i.name)} × ${esc(i.qty)}<br><small>${esc(i.offerId)} ${esc(ozVariantTxt(ozP(p.shop+"|"+i.offerId)||{}))}</small>`).join('<br>')
   const related=ozDb.returns.filter(r=>r.shop===p.shop&&r.posting===p.no)
   const actions=(ozSellerJob(p)?btn('去履约','ozFulGo',no):'')+related.map(r=>`<button class="text" data-act="ozDetail" data-kind="return" data-key="${esc(r.id)}">退货详情</button>`).join('')
   return [...(canPick?[ozOrdCk(p.no)]:[]),
@@ -100,7 +100,7 @@ function ozPostingModal(no){
  modal('货件 · '+esc(p.no),ozKvTable([
   ['店铺 / 模式',ozShopCell(p.shop)+' '+ozTag(p.scheme,'info')],
   ['状态',ozBadge(OZ_STATUS[p.status])+(p.overdue?' <span class="ozTag bad">已逾期</span>':'')],
-  ['商品',p.items.map(i=>`${esc(i.name)}（${esc(i.offerId)}）× ${i.qty} · ${ozMoney(i.price)}`).join('<br>')],
+  ['商品',p.items.map(i=>`${esc(i.name)}（${esc(i.offerId)} ${esc(ozVariantTxt(ozP(p.shop+"|"+i.offerId)||{}))}）× ${i.qty} · ${ozMoney(i.price)}`).join('<br>')],
   ['金额',`<b>${ozMoney(ozPostingAmount(p))}</b>`],
   ['创建 / 时效',`${esc(p.created)} · ${esc(p.shipBy||'—')}`],
   ['标签 / 标记码',`${p.label?esc(p.label):'—'}${p.marked?' · 标记码 '+esc(p.markCodes?.join('、')||p.markCode||'已写入'):''}`],

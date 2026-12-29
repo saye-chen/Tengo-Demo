@@ -67,6 +67,11 @@ function facts(shop){
 function aggregate(rows){
  const result={}
  for(const k of Object.keys(rows[0])){
+   // 广告日数据已精确到分，跨店和跨日均按整数分累加，再计算广告指标。
+   if(k==='ads'||k==='adSales'){
+     result[k]=rows.reduce((total,row)=>total+Math.round(row[k]*100),0)/100
+     continue
+   }
    result[k]=Array.isArray(rows[0][k])?rows[0][k].map((_,j)=>sum(rows.map(r=>r[k][j]))):sum(rows.map(r=>r[k]))
  }
  return {...result,

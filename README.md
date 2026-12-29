@@ -246,7 +246,7 @@ flowchart LR
 ### 3.2 各平台经营模式摘要
 
 - **Shopee**：多站点跨境 + 本土店；已升级 CNSC 店铺走全球商品链路（merchant + shop 双令牌），未升级 / 本土 / SIP 走店铺级 `product.*`；已实现 9 个业务分组 + 经营明细（经营分析 / 店铺对比 / 经营诊断 / 待办中心）+ AI 自动化。完整流程与 API 见 [docs/platforms/shopee.md](docs/platforms/shopee.md)。
-- **Ozon**：一店一 Client-Id，Seller API 与 Performance API 分列；4 种仓型决定库存读写权限；无全球商品层，商品卡操作用 `店铺|offer_id`；营销为平台活动 / 我的促销 / 促销码 / 折扣申请 / 批量策略；订货与仓储含 FBO/FBP 供货单与补货计划；AI 自动化有 19 类触发源与 13 个引擎动作。详见 [docs/platforms/ozon.md](docs/platforms/ozon.md)。
+- **Ozon**：一店一 Client-Id，Seller API 与 Performance API 分列；4 种仓型决定库存读写权限；无全球商品层，商品卡操作用 `店铺|offer_id`；规格矩阵从类目特征生成，启用组合按货号分批导入（每批至多 100 个），新建分组、加入已有型号和独立发布共用一套草稿。从独立商品追加变体时保留来源货号，目标型号与已核验分组分开，买家端展示差异由商家人工记录，合并、拆分、编辑和恢复经本地任务跟踪。默认展示项仅影响 Tengo，拆分保留每项规格、价格与库存；商品资料支持按商品卡分组 / 按 SKU 平铺切换；营销为平台活动 / 我的促销 / 促销码 / 折扣申请 / 批量策略；订货与仓储含 FBO/FBP 供货单与补货计划；AI 自动化有 19 类触发源与 13 个引擎动作。详见 [docs/platforms/ozon.md](docs/platforms/ozon.md)。
 - **TikTok Shop**：内容电商，10 个一级模块：经营概览（看板 / 经营分析 / 商品分析 / 内容与达人分析 / 经营诊断）、AI 自动化、商品管理（采集箱 / 在线商品 / 发布记录 / 模板管理）、内容运营（短视频 / 直播 / 发布记录 / 内容日历 / 素材库 / 内容分析）、达人联盟（达人广场 / 合作邀约 / 样品管理 / 佣金计划 / 达人结算）、营销活动（平台活动 / 店铺促销 / 优惠券）、广告投放（7 页签：广告概览 / 广告计划 / 广告组 / 广告素材 / 广告规则 / 效果报表 / 账户与同步）、订单与履约（订单总览 / 订单管理 / 批量发货 / 物流追踪 / 退货售后）、客户运营（评价管理 / 买家问答 / 买家聊天）、财务对账（财务概览 / 结算单 / 交易明细 / 对账中心 / 利润分析）；订单记录渠道来源与物流责任，履约复用 `pkFul*` 公共交接 / 退货策略。详见 [docs/platforms/tiktok.md](docs/platforms/tiktok.md)。
 - **TEMU**：托管供货，全托管走选品提报 → 报价 → 核价 → 备货单 → 入库 → 结算；半托管走上架商品 → 订单发货；无广告 / 联盟 / 内容。详见 [docs/platforms/temu.md](docs/platforms/temu.md)。
 - **SHEIN**：托管供货，核心为供款提报 → 买手选款 → 上新计划 → 备货 → 结算；另有活动报名与调价；无广告 / 联盟 / 内容。详见 [docs/platforms/shein.md](docs/platforms/shein.md)。
@@ -344,7 +344,7 @@ flowchart LR
 - **数据变化**：内容排期、素材、视频 / 直播记录、达人合作记录、佣金与结算。
 - **状态流转**：视频 审核中 / 已发布 / 发布失败；直播 直播中 / 预告 / 已结束；邀约 / 样品 待处理 → 已寄出 / 已完成。
 - **平台差异**：Shopee 内容账号归属已授权店铺；TikTok Shop 达人联盟是一级模块；Ozon 客户运营为评价 / 问答 / 聊天；美客多为问答 / 评价 / 会话。
-- **API 边界**：Shopee `v2.livestream.*` / `v2.media.*` / `v2.video.*`；TikTok 内容与联盟接口待核对；本地素材与排期为 Tengo 自研。
+- **API 边界**：Shopee `v2.livestream.*` / `v2.media.*` / `v2.video.*`；TikTok 内容与联盟接口按平台文档逐项区分已核验能力和待核对权限；本地素材与排期为 Tengo 自研。
 
 ### 4.9 订单与履约
 
@@ -549,18 +549,18 @@ flowchart LR
 | `js/platforms/temu/pages.js` | TEMU 页面分派 `<key>Page` 与写动作 `PLAT_DO.temu` |
 | `js/platforms/temu/platform.js` | TEMU 平台描述符 `window.TENGO_PLAT.temu`（nav / shops / page / detail） |
 | `js/platforms/tiktok/ads.js` | TikTok Shop 广告投放（7 页签：广告概览 / 广告计划 / 广告组 / 广告素材 / 广告规则 / 效果报表 / 账户与同步）与 `ad*` 写命令 |
-| `js/platforms/tiktok/affiliate.js` | TikTok Shop 达人联盟（达人广场 / 合作邀约 / 样品管理 / 佣金计划 / 达人结算）与 `creator*` / `invite*` / `sample*` / `plan*` / `cs*` 写命令 |
+| `js/platforms/tiktok/affiliate.js` | TikTok Shop 达人联盟（达人广场 / 合作邀约 / 样品管理 / 佣金计划 / 达人结算）。邀约限本店在售商品，模拟接受和样品申请分开，定向样品按 inviteId 回写进度。公开合作申请独立审核，签收后跟进内容履约。佣金计划仅参考报价，佣金按同店订单本地复核。命令包括 `creator*` / `invite*` / `sample*` / `plan*` / `cs*` 写命令 |
 | `js/platforms/tiktok/api-docs.js` | TikTok Shop 38 条页面接口文档条目 |
 | `js/platforms/tiktok/automation.js` | TikTok Shop AI 自动化（规则列表 / 执行记录 / 模板规则，规则弹窗与执行引擎 `ai*` 命令） |
-| `js/platforms/tiktok/content.js` | TikTok Shop 内容运营（短视频 / 直播 / 发布记录 / 内容日历 / 素材库 / 内容分析）与 `video*` / `live*` / `schedule*` / `asset*` / `cmReply` 写命令 |
-| `js/platforms/tiktok/dashboard.js` | TikTok Shop 经营概览（经营看板 / 经营分析 / 商品分析 / 内容与达人分析 / 经营诊断） |
-| `js/platforms/tiktok/data.js` | TikTok Shop 种子数据与同源派生（`ttBoard` / `ttAdAgg` / `ttSettleAgg` / `ttProfitShop` / `ttTxns` / `ttDiagnostics` 等）、`pkLoad` 旧缓存兼容 |
+| `js/platforms/tiktok/content.js` | TikTok Shop 内容运营（短视频 / 直播 / 发布记录 / 内容日历 / 素材库 / 内容分析）与 `video*` / `live*` / `schedule*` / `asset*` / `cmReply` 写命令。同店素材与在售商品绑定，视频排期通过 `videoId` 关联草稿，手动提交后由任务查询回写。直播预告通过 `liveId` 关联排期和同店选品。独立提醒可手动完成。内容趋势按顶部时间与下单日统计有效渠道订单，累计表现取 `ttOvContent`。卖家分析和创作者发布权限分离，发布、回复、直播控制仅模拟 |
+| `js/platforms/tiktok/dashboard.js` | TikTok Shop 经营概览（BI 主看板：经营信号条 / 核心 KPI 环比 + 迷你趋势 / 内容与成交、广告、履约、盈利四组小卡 / 可切换指标趋势（本期 vs 上期）/ 渠道环图与内容带货效率 / 店铺对比矩阵 / 商品排行（随所选时间范围）与待办；经营分析：近 7 / 14 / 30 天时间范围切换 + 上期环比（店铺对比、成交与退款趋势含上期成交虚线、市场对比、客单价、店铺 × 渠道、订单结构含物流责任 / 退款原因 / 周内分布、利润拆解瀑布）；商品分析：近 7 / 14 / 30 天切换（默认 30 天）+ KPI + 商品排行（动销筛选 / 退款率 / 退款率排序）+ 类目帕累托（含退款率）+ 品牌与价格带 + 库存诊断 + 商品转化 + 商品趋势；内容与达人分析（短视频 / 直播含场均 / 内容趋势近 14 天 / 达人带货含层级筛选 + 达人分层与类目分布 / 佣金状态筛选 + 搜索）；经营诊断（按店铺异常分布 + 级别筛选 + 搜索 + 高分在前）；BI 图表：客单价趋势 / 分渠道成交趋势 / 商品成交 TOP10 / 视频播放 TOP8 / 库存诊断分布 / 短视频·直播·达人成交 TOP8 / 佣金状态构成 / 诊断类别分布 + 级别环形）与 `ttOv*` / `ttOvWindow` 同源派生、图表零件 |
+| `js/platforms/tiktok/data.js` | TikTok Shop 种子数据与同源派生（`ttBoard` / `ttProdStats`（支持日期窗口）/ `ttAdAgg` / `ttSettleAgg` / `ttProfitShop` / `ttTxns` / `ttDiagnostics` 等；订单覆盖近 60 天、结算单按订单账期派生）、`pkLoad` 旧缓存兼容 |
 | `js/platforms/tiktok/finance.js` | TikTok Shop 财务对账（财务概览 / 结算单 / 交易明细 / 对账中心 / 利润分析）与 `finRecon*` 写命令 |
 | `js/platforms/tiktok/marketing.js` | TikTok Shop 营销活动（平台活动 / 店铺促销 / 优惠券）与 `actJoin*` / `promo*` / `coupon*` 写命令 |
 | `js/platforms/tiktok/orders.js` | TikTok Shop 订单与履约（订单总览 / 订单管理 / 批量发货 / 物流追踪 / 退货售后），复用 `pkFulActions` 并扩展订单备注 |
 | `js/platforms/tiktok/pages.js` | TikTok Shop 页面分派 `ttPage` 与详情汇总 `ttDetail`（含 `pkDetail` 各 kind 详情） |
 | `js/platforms/tiktok/platform.js` | TikTok Shop 平台描述符 `window.TENGO_PLAT.tiktok`（10 模块 nav / shops / page / detail / dispatchSummary） |
-| `js/platforms/tiktok/products.js` | TikTok Shop 商品管理（采集箱 / 在线商品 / 发布记录 / 模板管理）与 `draft*` / `prod*` / `task*` / `tpl*` 写命令 |
+| `js/platforms/tiktok/products.js` | TikTok Shop 商品管理（一页一形态：采集箱 = 发布队列条 + 左筛选栏 + 草稿卡片清单；在线商品 = 指标带 + 资料 / 价格 / 库存三视图 + 右侧经营洞察栏；发布记录 = 状态分布条 + 失败原因 chips + 按日时间线；模板管理 = 类型入口卡 + 卡片网格分页）；发布商品表单（商品信息 / 模板带值 / SKU 表 / 物流履约 + 发布检查清单）、SKU 表改价 / 改库存、表格预览批量改价 / 调库存、失败重发先修正草稿（`taskQuery/Do`、`taskRetry/Do`、`draftEditGo`）与 `draft*` / `prod*` / `task*` / `tpl*` 写命令；`pages.js` 的 `ttProdDetail` 为在线商品详情弹窗 |
 | `js/platforms/tiktok/service.js` | TikTok Shop 客户运营（评价管理 / 买家问答 / 买家聊天）与 `reviewReply*` / `qaAnswer*` / `chat*` 写命令 |
 | `js/platforms/tiktok/ui.js` | TikTok Shop 共享组件（`tt*`：表格 / 页签 / 工具条 / 履约流程 `ttFlow`、`TTD` 写命令注册表） |
 | `js/shared/api-docs-public.js` | 公共工作台页面接口文档条目 |
@@ -631,6 +631,7 @@ flowchart LR
 - 图表类型按数据关系选择：趋势用柱 + 线（本期 + 上期），占比用环形 / 占比条，排行用横向柱，漏斗分环节同量纲。
 - **卡片留白规则**：卡片高度贴合内容，1200 / 1440 宽度下卡片底部与内容区空白 ≤ 16–20px，不留大片空白；卡片宽度随所在栅格列自适应，不照搬宽设计稿导致内部留白；图表 / 统计条尺寸贴合卡片实际宽度；不做「大卡装一条小数据」，多个小指标优先 2×2 等紧凑分组，不整行等分拉伸；单店 / 空范围时隐藏无意义卡片或替换为说明，不用空卡、拉伸卡片占满行；同行多卡等高时用辅助说明 / 脚注补位，不靠留白硬撑高度；表格型卡片行高定死，不出现空行撑高。
 - 指标必须同源：看板广告花费 = 广告模块同源聚合；看板成交 / 订单 / 退款 / 利润与订单、财务同源。
+- 经营看板分层骨架：经营信号条（一句话结论 + 快捷入口）→ 核心 KPI（环比徽标 + 按日迷你趋势）→ 分组指标小卡（按经营模式分组）→ 可切换指标的趋势图（本期 vs 上期）→ 结构卡（渠道环图 / 内容带货效率）→ 店铺对比矩阵（占比条 + 退款率 + 利润 + 健康灯）→ 排行与待办。TikTok Shop 按内容电商口径分组为「内容与成交 / 广告投放 / 履约与售后 / 费用与盈利」，经营分析带利润拆解瀑布（净结算 → 扣减项 → 预估利润）；经营分析 / 商品分析可切换近 7 / 14 / 30 天窗口并带上一等长周期环比（`ttOvWindow`），内容与达人 / 经营诊断明细页签带状态 / 级别筛选 + 搜索。
 
 ### 8.3 列表与筛选
 
@@ -741,7 +742,7 @@ flowchart LR
 | 角色权限 | u1 / u2 / u3 分别遍历路由与关键按钮 | 只读不可写、运营不可删除 / 授权 / 核销 / 重置、管理员全部通过 |
 | 数据隔离 | 切换平台后检查存储键与 `state.pf[key]` | 一个平台写操作不改变其他平台数据 |
 | 跨平台回归 | 六平台路由 × 3 角色 + 管理员逐页点击（避开重置动作） | 0 异常、0 坏值、弹窗可关闭 |
-| 关键等式 | Shopee：`report(scoped()).now.ads == adAgg(adCampaigns(), state.days).spend`；Ozon：`ozReport` 本期 / 上期与 `ozDaily` 汇总一致；TikTok：`ttBoard().spend == ttAdAgg(ttScope()).spend`、`ttSettleAgg().net == Σ settlements.net` 且 `net = gross − platformFee − creatorFee − refundDeduct`、`ttProfitShop().profit = net − adSpend − cogs + diff` | 严格相等（金额 2 位小数） |
+| 关键等式 | Shopee：`report(scoped()).now.ads == adAgg(adCampaigns(), state.days).spend`；Ozon：`ozReport` 本期 / 上期与 `ozDaily` 汇总一致；TikTok：`ttBoard().spend == ttAdAgg(ttScope()).spend`、`ttSettleAgg().net == Σ settlements.net` 且 `net = gross − platformFee − creatorFee − refundDeduct`、`ttProfitShop().profit = net − adSpend − cogs + diff`、`Σ ttProfitShop().profit == ttOvProfit().profit`、`Σ ttOvSeries().daily == ttOvAgg(区间)` | 严格相等（金额 2 位小数） |
 | 状态机验证 | 发布 / 审核 / 活动 / 促销 / 退货 / 供货单状态流转 | 仅允许合法状态迁移，非法操作不可用或拦截 |
 | 业务主流程 | Shopee 发布主链路、Ozon 发布与模板创建商品、描述符平台写动作、履约交接与退货 | 关键步骤可走通并正确回写数据 |
 | 异常与边界 | 预检失败、待核实先查询、重复补货、只读仓位、写失败恢复 | 不崩溃、不丢勾选、不重复写入 |

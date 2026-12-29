@@ -1943,3 +1943,143 @@ button.ozAutoHero:hover{transform:translateY(-1px);box-shadow:0 6px 18px color-m
 .ozFinEqLegend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px}
 @media(max-width:900px){.ozFinEqLegend{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ozFinFlowEq .ozFinFlowKey{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+/* 第 116 轮 · 共用商品卡（按型号名称合并）：列表视角切换、展开变体、合并 / 拆分弹窗、合并记录 */
+.ozGrpTgl{display:flex;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}
+.ozGrpTgl>span{font-size:12px;font-weight:700;color:#3b4660}
+.ozGrpTgl>button{height:28px;padding:0 12px;border:1px solid #d7deea;border-radius:8px;background:#fff;color:#3b4660;font-size:12.5px;cursor:pointer}
+.ozGrpTgl>button.on{border-color:#005bff;background:#eef4ff;color:#005bff;font-weight:700}
+.ozGrpTgl>small{font-size:11.5px;color:#8a93a8}
+.ozCardMeta{flex-wrap:wrap;gap:5px}
+.ozLinkBtn{border:0;background:none;padding:0 2px;color:#005bff;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.ozGrpSub>td{background:#f7faff;padding:8px 10px 10px!important}
+.ozVarBox{border:1px solid #e2eaf8;border-radius:10px;background:#fff;padding:8px 10px}
+.ozVarHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#5c6880;margin-bottom:6px}
+.ozVarHead b{color:#25324d}
+.ozVarRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 4px;border-top:1px dashed #e6ecf6;font-size:12.5px;color:#3b4660}
+.ozVarRow:first-of-type{border-top:0}
+.ozVarRow .ozVarAttr{min-width:150px;font-weight:700;color:#1a2339}
+.ozVarRow code{font-size:11.5px;color:#5c6880;background:#f2f5fb;border-radius:5px;padding:1px 6px}
+.ozVarRow .ozVarSku{min-width:96px;font-size:11.5px;color:#8a93a8}
+.ozMgList{border:1px solid #e2eaf8;border-radius:10px;overflow:hidden;margin:8px 0}
+.ozMgHead{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;background:#f2f6fd;font-size:11.5px;font-weight:700;color:#3b4660}
+.ozMgRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-top:1px solid #edf1f8}
+.ozMgRow.ozMgMain{background:#f8fbff}
+.ozMgRow.blocked{opacity:.62}
+.ozMgPick{display:flex;align-items:center;gap:8px;min-width:0;flex:1;font-size:12.5px;color:#25324d;cursor:pointer}
+.ozMgPick>span{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.ozMgPick b{font-size:12.5px;color:#1a2339}
+.ozMgPick code{font-size:11px;color:#5c6880;background:#f2f5fb;border-radius:5px;padding:1px 5px}
+.ozMgPick em{font-style:normal;font-size:11px;color:#8a93a8}
+.ozMgAttr{display:flex;gap:6px;flex:none}
+.ozMgAttr select,.ozMgAttr input{height:28px;border:1px solid #d7deea;border-radius:7px;padding:0 7px;font-size:12px;color:#25324d;background:#fff;max-width:120px}
+.ozMgAttr input{width:96px}
+.ozMgPrev{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 10px;border-radius:9px;background:#f4f8ff;border:1px solid #dce8fb;font-size:12px;color:#3b4660;margin:6px 0}
+.ozMgPrev b{color:#005bff}
+.ozMgErr{color:#c2372b;font-weight:600;line-height:1.6}
+.ozMgLog{margin-top:10px}
+.ozModelFld{margin:0 0 10px;padding:9px 11px;border:1px solid #e2eaf8;border-radius:10px;background:#f8faff}
+.ozModelFld label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:#25324d}
+.ozModelFld label em{font-style:normal;font-weight:400;font-size:11px;color:#8a93a8}
+.ozModelFld input{height:32px;border:1px solid #d7deea;border-radius:8px;padding:0 9px;font-size:13px;color:#25324d;max-width:420px}
+.ozModelFld input:disabled{background:#f1f4f9;color:#8a93a8}
+.ozModelFld .hintTxt{margin:5px 0 0}
+.ozCardActs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ozSkuTbl tr.cur td{background:#f4f9ff}
+select.tdName{flex:1;min-width:0;height:30px;border:1px solid #d7deea;border-radius:7px;padding:0 7px;font-size:12.5px;color:#25324d;background:#fff}
+/* 第 155 轮 · 共用商品卡操作指引与多组重复卡提示 */
+.ozGuide{background:#f4f8ff;border:1px solid #d6e4ff;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:12.5px;line-height:1.7;color:#2a3a55}
+.ozGuide>b{color:#005bff;margin-right:6px}
+.ozGuide ol{margin:4px 0 0;padding-left:18px}
+.ozGuide li{margin:2px 0}
+.ozGuide .ozTag{margin:0 2px}
+.ozDupItem{display:inline-block;margin:2px 0}
+.ozDupItem .ozLinkBtn{margin-left:6px}
+/* 第 156 轮 · 疑似重复商品卡提示：分组行 + 实体按钮 */
+.ozAlert.ozDupAlert{padding:12px 14px}
+.ozDupAlert .ozAlertTx{display:flex;flex-direction:column;gap:8px}
+.ozDupHint,.ozDupFoot{font-size:12px;color:#8a6417}
+.ozDupList{display:flex;flex-direction:column;gap:6px}
+.ozDupRow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fffdf7;border:1px solid #f0ddb4;border-radius:8px;padding:7px 10px}
+.ozDupInfo{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.ozDupInfo b{color:#5c3d00;font-size:12.5px}
+.ozDupInfo code{font-size:11.5px;color:#8a6417;background:#f8eed8;border-radius:4px;padding:1px 6px}
+.ozAlertTx .ozDupBtn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border:1px solid #005bff;border-radius:6px;background:#005bff;color:#fff;font-size:12px;font-weight:600;text-decoration:none;cursor:pointer;line-height:1}
+.ozAlertTx .ozDupBtn:hover{background:#0046c7;border-color:#0046c7}
+/* 第 157 轮 · 合并弹窗多变体特征输入 / 锁定型号 */
+.ozMgRow{align-items:flex-start}
+.ozMgAttr{flex-wrap:wrap;justify-content:flex-end;max-width:54%}
+.ozMgA{display:flex;align-items:center;gap:4px}
+.ozMgA span{font-size:11px;color:#6b7890;white-space:nowrap}
+.ozMgA input{width:86px}
+.ozMgAttr input[readonly]{background:#f2f5fa;color:#6b7890}
+.ozMgLock{display:block;margin-top:4px;font-size:11.5px;color:#8a6417}
+
+/* Ozon 商品卡与规格工作区 */
+.ozVBand,.ozVHero,.ozVBar,.ozVPager{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0;font-size:13px}
+.ozVBand,.ozVHero{border:1px solid #d8e6ff;background:linear-gradient(105deg,#edf5ff,#f7fbff);padding:14px;border-radius:12px;color:#24476d}
+.ozVBand label{display:grid;gap:6px;flex:1 1 150px;min-width:0;font-weight:600}
+.ozVBand small{flex-basis:100%;font-size:12px;color:#506a88}
+.ozVHero b,.ozVBar b{color:#005bff;margin-right:auto;font-size:15px}
+.ozVBar,.ozVPager{background:white;border:1px solid #e1e7ef;border-radius:10px;padding:9px 12px}
+.ozVBar input,.ozVBar select,.ozVBand select,.ozVBand input,.ozVPager select,.ozVExtra select{min-width:0;width:auto;max-width:100%;font:inherit;background:white;border:1px solid #ccd9ee;border-radius:7px;padding:7px}
+.ozVBar #ozVValue{width:100px;margin:0}
+.ozVTable input[type=checkbox]{width:14px;min-width:14px;accent-color:#005bff}
+.ozVTable td{white-space:nowrap}
+.ozVTable summary{color:#005bff;cursor:pointer}
+.ozVExtra{display:grid;grid-template-columns:repeat(2,105px);gap:8px;text-align:left;padding:8px}
+.ozVPager{justify-content:flex-end;color:#54657c;font-size:12px}
+.ozVPager button{border:1px solid #dae3ef;border-radius:6px;background:#f6f9ff;color:#005bff;padding:5px 9px}
+.ozVPager button:disabled{opacity:.45}
+.ozMgRow[hidden],.ozVarRow[hidden],.ozVRows tr[hidden],.ozSkuTbl tr[hidden],.ozSkuResult tr[hidden]{display:none!important}
+dialog.ozMgDlg.wide{width:min(1040px,94vw);max-width:94vw}
+.ozMgDlg .wrap{overflow:auto}
+.ozMgDlg table{width:100%;font-size:13px}
+.ozMgDlg th,.ozMgDlg td{text-align:left;padding:9px;border-bottom:1px solid #edf1f8}
+.ozMgDlg th{background:#f4f8ff;color:#486286}
+.ozMgDlg .ozOpr{margin:2px}
+.ozVMedia{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0;color:#586c86;font-size:12px}
+.ozVMedia>span{display:flex;align-items:center;gap:6px;padding:5px;background:#f2f6ff;color:#285da9;border-radius:8px}
+.ozVMedia img,.ozVMedia .ozImgPh{width:36px;height:36px;border-radius:6px;object-fit:cover;overflow:hidden}
+.ozVMedia .ozImgPh small{display:none}
+.ozEdDlg .ozEdSide{max-height:calc(90vh - 96px);overflow:auto}
+.ozEdDlg>.actions{z-index:4;box-sizing:border-box;max-width:calc(100% + 44px)}
+.ozEdDlg .tierCard .tierVals{margin-top:5px}
+.ozEdDlg .ozVBand label{margin:0;align-self:end}
+.ozEdDlg .ozVBand :is(input,select){margin:0;width:100%}
+.ozEdDlg .ozVTable input[type=checkbox]{min-width:14px!important;width:14px!important}
+.ozEdDlg .ozVTable td:nth-child(3){width:22%}
+.ozVBar .ozOpr{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ozVThumb{display:inline-flex;width:34px;height:34px;vertical-align:middle;margin-right:6px;border-radius:8px;overflow:hidden;background:#eff5ff}
+.ozVThumb img,.ozVThumb .ozImgPh{width:100%;height:100%;object-fit:cover}
+.ozVThumb small{display:none}
+
+.ozVSummary{margin:8px 0;padding:9px 12px;border-radius:8px;background:#eef5ff;color:#174b95;font-weight:600;font-size:12px;font-variant-numeric:tabular-nums}
+.ozVTable .ozVOff{background:#f5f7fa;color:#778399}
+.ozVTable .ozVOff input:not([type=checkbox]){opacity:.62}
+.ozVTable input[aria-invalid=true]{border-color:#d73345!important;background:#fff4f5;box-shadow:0 0 0 2px #ffe3e6}
+.ozVTable th:first-child,.ozVTable td:first-child{width:34px;text-align:center}
+dialog .ozVSearch{box-sizing:border-box;width:100%;padding:11px 13px;margin:6px 0 10px;border:1px solid #cedcf1;border-radius:9px;font-size:13px}
+.ozVMore{display:grid;gap:6px;max-height:210px;overflow:auto}
+.ozMgDlg .ozVBar input[type=checkbox]{width:16px;accent-color:#005bff}
+.ozMgDlg .ozVAxes td,.ozMgDlg .ozVAxes th{white-space:nowrap}
+.ozMgDlg .ozVRows code{overflow-wrap:anywhere}
+.ozVOverview{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;background:#fff;border:1px solid #dae4f4;border-radius:12px;padding:10px 14px;margin:0 0 12px}
+.ozVOverview .ozVBar{border:0;padding:0;margin:0;gap:8px}
+.ozVOverview .ozVBar:nth-child(2){order:3;flex-basis:100%;border-top:1px solid #edf1fa;padding-top:7px}
+.ozVOverview .ozVBar b{font-size:13px;margin-right:5px}
+.ozVOverview .ozVBar small{display:none}
+.ozVOverview .ozOpr{font-size:12px;max-width:218px;white-space:nowrap}
+.ozVSuggestions{margin-left:auto;font-size:13px;color:#9b550d}
+.ozVSuggestions[open]{flex-basis:100%;order:4}
+.ozVSuggestions summary{cursor:pointer;font-weight:600}
+.ozVList .ozOlProd{align-items:center;gap:7px}
+.ozVList .ozOlProdTx{flex:1;min-width:0}
+.ozVList .ozOlProdTx>b,.ozVList .ozVRef{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ozVList .ozVRef{font-size:11px;color:#52637a;line-height:18px}
+.ozVList .ozOlThumb{width:36px;height:36px;flex:0 0 36px;overflow:hidden}
+.ozVList .ozOlThumb img{width:100%;height:100%;object-fit:cover}
+.ozVList .ozOps{gap:4px;flex-wrap:nowrap}
+.ozVList .ozOpr{padding:0 7px;font-size:12px}
+.ozVList .ozOlTbl td{padding:9px 6px}
+.ozVList .ozOlTbl th{padding-inline:6px}
+.ozVList .ozOlTbl{min-width:908px}
