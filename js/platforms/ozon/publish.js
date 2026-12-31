@@ -17,10 +17,9 @@ function ozPbState(t){
  return {key:(card&&card.audit)||t.audit||'已上架',card,sku:(card?card.sku:t.sku)||0,reject:card?(card.reject||''):''}
 }
 function ozTaskDur(t){
- const a=String(t.createdAt||'').slice(0,16),b=String(t.updatedAt||a).slice(0,16)
- if(a.length<16||b.length<16)return '—'
- const p=s=>{const [d,t]=s.split(' '),[y,m,dd]=d.split('-').map(Number),[hh,mm]=t.split(':').map(Number);return Date.UTC(y,m-1,dd)/60000+hh*60+mm}
- const m=Math.max(0,p(b)-p(a))
+ const minutes=value=>Date.parse(String(value||'').trim().replaceAll('/','-').replace(' ','T').slice(0,16)+'Z')/60000
+ const m=minutes(t.updatedAt||t.createdAt)-minutes(t.createdAt)
+ if(!Number.isFinite(m)||m<0)return '—'
  return m>=60?Math.floor(m/60)+' 小时 '+(m%60)+' 分钟':m+' 分钟'
 }
 // 结果列文案：先告诉用户发生了什么，再给下一步；技术原因收进详情
@@ -29,11 +28,11 @@ function ozTaskReason(t){
  if(t.status==='失败'){
   const r=t.failReason||'平台返回发布失败'
   const code=t.errorCode||''
-  let tip='回到采集箱「编辑」修复后，点「重新发布」（只重发这一条任务）。'
-  if(/^ATTR_/.test(code))tip='回到采集箱「编辑」改掉属性值（按类目字典选值），通过预检后再「重新发布」。'
-  else if(/^IMAGE_/.test(code))tip='回到采集箱「编辑」换一张无水印、尺寸 ≥ 300×300 的主图后再「重新发布」。'
-  else if(/^REQUIRED_/.test(code))tip='回到采集箱「编辑」补齐该类目的必填属性（如认证证书）后再「重新发布」。'
-  else if(/^WEIGHT_/.test(code))tip='回到采集箱「编辑」核对重量（≤ 25 kg）、包装尺寸或更换发货仓后再「重新发布」。'
+  let tip='回到采集箱「修复并发布」修复后，点「重新发布」（只重发这一条任务）。'
+  if(/^ATTR_/.test(code))tip='回到采集箱「修复并发布」改掉属性值（按类目字典选值），通过预检后再「重新发布」。'
+  else if(/^IMAGE_/.test(code))tip='回到采集箱「修复并发布」换一张无水印、尺寸 ≥ 300×300 的主图后再「重新发布」。'
+  else if(/^REQUIRED_/.test(code))tip='回到采集箱「修复并发布」补齐该类目的必填属性（如认证证书）后再「重新发布」。'
+  else if(/^WEIGHT_/.test(code))tip='回到采集箱「修复并发布」核对重量（≤ 25 kg）、包装尺寸或更换发货仓后再「重新发布」。'
   return {text:r,tip}
  }
  return null
@@ -90,10 +89,27 @@ function ozSkuSettle(t,d,queried=false){
  t.updatedAt=now;t.failReason=failed?failed+' 个变体导入失败':''
  Object.assign(d,{pubState:unresolved?'发布中':failed?(success.length?'部分成功':'发布失败'):'已发布',productOfferId:success[0]?.offerId||'',updatedAt:now.slice(5),failReason:t.failReason})
  ozDraftHistory(d,t.id+' · '+ozSkuSummary(t))
- if(!ozSave()){ozRestorePublish(t,oldT);ozRestorePublish(d,oldD);ozDb.products.splice(0,ozDb.products.length,...oldCards);notify('本地保存失败，导入结果未确认，请重新查询');return false}
+ const job=t.status==='成功'?ozVVerify(t,false,true):null
+ if(!ozSave()){
+  if(job?.publication){ozDb.mergeLog.shift();ozDb.seq.merge--}
+  ozRestorePublish(t,oldT);ozRestorePublish(d,oldD);ozDb.products.splice(0,ozDb.products.length,...oldCards);notify('本地保存失败，导入结果未确认，请重新查询');return false}
+ ozFollowPlan(job)
  return true
 }
 const ozBatchReady=t=>ozSkuFail(t).filter(r=>!ozSkuIssue(t,r,r.barcode)).map(r=>({r,barcode:r.barcode}))
+// 资料类退回必须先纠正，只有确认失败、通过预检的原任务可直接重试。
+function ozRetryCount(t,d=ozDraftById(t.draftId)){
+ if(!d||ozBoxTask(d)!==t||!['部分成功','失败'].includes(t.status)||ozSkuLive(t).length||!ozInScope(t.shop))return 0
+ if(t.results)return ozBatchReady(t).length
+ if(/^(ATTR_|IMAGE_|REQUIRED_|WEIGHT_|PREFLIGHT_|RESULT_UNKNOWN)/.test(t.errorCode||''))return 0
+ return ozRetryAllowed(t,d)&&!ozDraftErrors(d).length?1:0
+}
+function ozRetryButton(t){
+ const d=ozDraftById(t.draftId)
+ if(!d||ozBoxTask(d)!==t||roleOf()==='只读')return ''
+ if(ozRetryCount(t,d))return btn('重新发布','ozTaskRetry',t.id,'primary')
+ return ozDraftLocked(d)?'':btn('修复资料','ozDEdit',d.id,'primary')
+}
 function ozSkuRetry(t,selected){
  if(!t?.results||roleOf()==='只读'||!ozInScope(t.shop)||!['失败','部分成功'].includes(t.status)||ozSkuLive(t).length||!selected.length||new Set(selected.map(x=>x.r)).size!==selected.length)return 0
  const d=ozDraftById(t.draftId)
@@ -127,25 +143,34 @@ function ozSkuSubmit(id){
  }
  ozSave();render();ozSkuModal(t);ozPubKick([id])
 }
-function ozSkuModal(t){
+function ozSkuModal(t,failedOnly=false){
  if(!ozInScope(t.shop))return notify('任务不在当前店铺范围')
  const busy=ozSkuLive(t).length>0||['处理中','待核实'].includes(t.status),write=roleOf()!=='只读',retry=write&&!busy&&ozSkuFail(t).length
+ const source=ozDraftById(t.draftId)
+ const online=source&&ozBoxTask(source)===t&&ozBoxOffers(source).length?btn('查看在线商品','ozBoxOnline',source.id):''
  const rows=t.results.map((r,i)=>{
   const card=r.status==='成功'&&ozP(t.shop+'|'+r.offerId),edit=retry&&r.status==='失败'
   const pick=edit? `<input type="checkbox" data-sku-index="${i}" aria-label="重发 ${esc(r.offerId)}" ${ozSkuIssue(t,r,r.barcode)?'':'checked'}>`:''
   const field=edit?`<input type="text" maxlength="64" aria-label="${esc(r.offerId)} 条码" value="${esc(r.barcode||'')}" oninput="this.closest('tr').querySelector('input[type=checkbox]').checked=true">`:esc(r.barcode||'—')
-  return `<tr><td>${pick}第 ${r.batch||1} 批</td><td><b>${esc(r.spec||'单规格')}</b><br><code>${esc(r.offerId)}</code></td><td>${ozMoney(r.price)}<br><small>库存 ${ozNum(r.stock)}</small></td><td>${field}</td><td>${ozBadge(r.status)}<br><small>提交 ${r.attempt} 次</small></td><td>${card?esc(card.audit)+(card.sku?' · '+esc(card.sku):'')+'<br>'+btn('查看商品','ozDetail',ozPk(card)).replace('data-act=', 'data-kind="product" data-act='):esc(r.reason||(r.status==='成功'?'商品卡待核实':'等待查询'))}<small>${esc(r.code||'')}</small></td></tr>`
+  return `<tr data-sku-result="${esc(r.status)}"><td>${pick}第 ${r.batch||1} 批</td><td><b>${esc(r.spec||'单规格')}</b><br><code>${esc(r.offerId)}</code></td><td>${ozMoney(r.price)}<br><small>库存 ${ozNum(r.stock)}</small></td><td>${field}</td><td>${ozBadge(r.status)}<br><small>提交 ${r.attempt} 次</small></td><td>${card?'<span data-plan-audit="'+esc(r.offerId)+'">'+esc(card.audit)+(card.sku?' · '+esc(card.sku):'')+'</span><br>'+btn('查看商品','ozDetail',ozPk(card)).replace('data-act=', 'data-kind="product" data-act='):esc(r.reason||(r.status==='成功'?'商品卡待核实':'等待查询'))}<small>${esc(r.code||'')}</small></td></tr>`
  }).join('')
  const history=(t.tries||[]).map(x=>`<p>第 ${x.n} 次 · ${esc(x.at)} · ${esc(ozMember(x.by).name)}<br>${(x.rows||[]).map(r=>esc(r.offerId+' '+r.status+' '+(r.reason||''))).join(' ｜ ')}</p>`).join('')
  modal('SKU 发布结果 · '+esc(t.id),`<section class="ozSkuResult" data-sku-task="${esc(t.id)}">
  <header><div><b>${esc(t.name)}</b><br>${esc(ozShop(t.shop).name)} · ${esc(t.draftId)} · 第 ${t.attempt} 次提交</div><strong>${esc(ozSkuSummary(t))}</strong></header>
- <p>${retry?'只勾选确认失败的变体。修改条码会自动勾选该行，演示可将末位改为 9。':'成功表示导入完成，商品审核状态单独显示。'} 成功项已锁定 · 本次 ${t.batches?.length||Math.ceil(t.results.length/100)} 批（模拟）。${ozGroupCheckButton(t)}</p>
+ <p>${retry?'只勾选确认失败的变体。修改条码会自动勾选该行，演示可将末位改为 9。':'成功表示导入完成，商品审核状态单独显示。'} 成功项已锁定 · 本次 ${t.batches?.length||Math.ceil(t.results.length/100)} 批（模拟）。<span class="ozPlanProgress">${ozGroupCheckButton(t)}</span></p>
+ ${ozSkuFail(t).length?`<label class="ozBoxOnly"><input type="checkbox" id="ozFailedOnly" ${failedOnly?'checked':''}> 只看失败货号（${ozSkuFail(t).length}）</label>`:''}
  <input class="ozVSearch" data-vfilter=".ozSkuResult tbody" placeholder="搜索货号、规格或导入状态，跨页勾选会保留">
  <div class="wrap"><table><thead><tr><th>批次</th><th>规格 / 卖家货号</th><th>报价 / 库存</th><th>条码</th><th>导入结果</th><th>审核 / 处理建议</th></tr></thead><tbody>${rows}</tbody></table></div>
  <details><summary>提交记录与本次货号 · ${esc(t.updatedAt)}</summary>${history}<p>本次提交 · ${esc((t.lastOffers||t.offerIds).join('、'))}</p><small>本地模拟 /v3/product/import → /v1/product/import/info，DEMO 错误码仅用于演示。</small></details>
  ${retry?'<div class="ozVSummary">仅重发已勾选的失败货号，包含筛选隐藏项。提交前请核对清单。</div>':''}
  <div class="ozSkuFeedback"  role="alert"></div>
- <div class="actions">${btn('关闭','draftCancel')}${busy&&write?btn('查询结果','ozTaskQuery',t.id,'primary'):retry?btn('仅重发勾选的失败项','ozSkuRetry',t.id,'primary'):''}</div></section>`,true,'ozSkuDialog')
+ <div class="actions">${btn('关闭','draftCancel')}${online}${busy&&write?btn('查询结果','ozTaskQuery',t.id,'primary'):retry?btn('仅重发勾选的失败项','ozSkuRetry',t.id,'primary'):''}</div></section>`,true,'ozSkuDialog')
+ const filter=document.getElementById('ozFailedOnly')
+ if(filter){
+  const apply=()=>ozVFilter(dialog.querySelector('.ozSkuResult .ozVSearch'))
+  filter.onchange=apply
+  if(failedOnly)queueMicrotask(()=>{if(filter.isConnected)apply()})
+ }
 }
 function ozCreateCard(dr,row){
  const price=+row.price,kind=ozDraftWh(dr).kind,draftCost=+row.cost||+((dr.source||{}).cost)||0
@@ -195,10 +220,11 @@ function ozPubKick(ids,delay=1500){
   setTimeout(()=>{
    ozPubTimers.delete(id)
    const tt=ozTaskById(id);if(!tt||tt.status!=='处理中')return
+   if(tt.resumeImport&&(roleOf()==='只读'||!ozInScope(tt.shop)))return
    const saved=ozPubSettle(tt);if(saved===false){notify('本地保存失败，导入结果未确认，请重新查询');return}
    if(!ozSave()){notify('本地保存失败，请重新查询');return}
    if(tt.results&&dialog.open&&dialog.querySelector('[data-sku-task]')?.dataset.skuTask===id)ozSkuModal(tt)
-   if(state.ozRoute==='ozon/商品管理/发布记录'||state.ozRoute==='ozon/商品管理/采集箱')render()
+   if(['ozon/商品管理/在线商品','ozon/商品管理/发布记录','ozon/商品管理/采集箱'].includes(state.ozRoute))render()
    notify('发布任务 '+id+' 结果：'+tt.status+(tt.status==='失败'?' · '+tt.failReason:''))
   },delay)
  })
@@ -213,7 +239,7 @@ function ozPubSubmit(drs){
   const id='PB-'+(++ozDb.seq.task)
   ozDb.publishTasks.unshift({id,shop:dr.shop,draftId:dr.id,offerId:dr.offerId,name:dr.name||'',cat:dr.cat||'',status:'处理中',audit:'',sku:0,attempt:1,operator:state.user,createdAt:now,updatedAt:now,failReason:'',errorCode:''})
   ozBindDraft(ozTaskById(id),dr)
-  if(dr.skus?.length)ozSkuStart(ozTaskById(id),dr)
+  if(dr.skus?.length){ozTaskById(id).resumeImport=true;ozSkuStart(ozTaskById(id),dr)}
   dr.taskId=id;dr.pubState='发布中';dr.failReason='';dr.updatedAt=now.slice(5,16);ozDraftHistory(dr,'提交 /v3/product/import，生成发布任务 '+id)
   ids.push(id)
  })
@@ -242,7 +268,7 @@ function ozPubChart(base){
 const ozTaskPolicy={
  id:t=>t.id,inScope:t=>ozInScope(t.shop),
  query:t=>['处理中','待核实','审核中'].includes(ozPbState(t).key),
- retry:t=>['部分成功','失败'].includes(t.status)
+ retry:t=>ozRetryCount(t)>0
 }
 function ozPublishPage(){
  const all=ozDb.publishTasks.filter(t=>ozInScope(t.shop))
@@ -257,7 +283,8 @@ function ozPublishPage(){
  const cnt={全部:base.length};PB_KEYS.forEach(k=>cnt[k]=0)
  base.forEach(t=>{const k=ozPbState(t).key;if(cnt[k]!=null)cnt[k]++})
  let list=base.filter(t=>!tab||ozPbState(t).key===tab)
- if(q)list=list.filter(t=>[t.id,...ozTaskOffers(t),t.offerId,t.name,t.cat,t.draftId||'',t.failReason||'',(ozPbCard(t)||{}).reject||'',ozShop(t.shop).name,ozMember(t.operator||'u1').name||''].join(' ').toLowerCase().includes(q))
+ if(q&&base.some(t=>t.id.toLowerCase()===q))list=list.filter(t=>t.id.toLowerCase()===q)
+ else if(q)list=list.filter(t=>[t.id,...ozTaskOffers(t),t.offerId,t.name,t.cat,t.draftId||'',t.failReason||'',(ozPbCard(t)||{}).reject||'',ozShop(t.shop).name,ozMember(t.operator||'u1').name||''].join(' ').toLowerCase().includes(q))
  list.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))
  const pg=ozPage(list,10)
  const selection=pkTaskSelection(list,pg.rows,state.ozTPpick||[],ozTaskPolicy)
@@ -275,13 +302,22 @@ function ozPublishPage(){
   else if(st.key==='被拒')res=`<div>${ozBadge('被拒')}</div><div class="reasonTxt">${esc(st.reject||'平台审核未通过')}</div><button type="button" class="failLink" data-act="ozTaskDetail" data-key="${esc(t.id)}">怎么处理 →</button>`
   else if(st.key==='已上架')res=`<div>${ozBadge('已上架')}</div><div class="okId">${st.sku?'SKU <b>'+esc(st.sku)+'</b>':'商品卡已上架'}</div>`
   else res=`<div>${ozBadge(st.key)}</div><div class="okId muted">${st.key==='归档'?'商品卡已归档，未在售':'商品卡未提交审核'}</div>`
+  const grouping=t.results&&t.status==='成功'&&ozTaskCards(t).some(p=>p.intendedModel||p.model)
   let main=''
-  if(t.results&&t.status!=='成功')main=btn('SKU 结果','ozTaskDetail',t.id,'primary')
+  if(grouping){
+   const plan=ozVJobs().find(x=>x.publication===t.id)
+   if(plan&&!plan.undone)res+='<div class="okId">商品卡 · '+esc(plan.status)+'</div>'
+   main=btn('变体进度','ozTaskDetail',t.id,'primary')
+  }
+  else if(t.results&&t.status!=='成功')main=btn('SKU 结果','ozTaskDetail',t.id,'primary')
+  else if(!canPick)main=''
   else if(t.status==='待核实'||t.status==='处理中')main=btn('查询结果','ozTaskQuery',t.id,'primary')
-  else if(t.status==='失败')main=btn('重新发布','ozTaskRetry',t.id,'primary')
+  else if(t.status==='失败')main=ozRetryButton(t)
   else if(st.key==='审核中'&&st.card)main=btn('查询审核','ozAuditPoll',ozPk(st.card),'primary')
   else if(st.key==='被拒'&&st.card)main=btn('重新提交','ozReaudit',ozPk(st.card),'primary')
-  const acts=`<div class="ozTkActs">${main}${st.card?`<button class="text" data-act="ozDetail" data-kind="product" data-key="${esc(ozPk(st.card))}">查看商品</button>`:''}${t.results&&t.status!=='成功'?'':btn(t.results?'SKU 结果':'详情','ozTaskDetail',t.id)}${!t.results&&t.draftId&&ozDraftById(t.draftId)&&!ozDraftLocked(ozDraftById(t.draftId))?btn('编辑草稿','ozDEdit',t.draftId):''}</div>`
+  const source=ozDraftById(t.draftId)
+  const linked=source&&ozBoxTask(source)===t
+  const acts=`<div class="ozTkActs">${main}${linked&&ozBoxOffers(source).length?btn('查看在线商品','ozBoxOnline',source.id):st.card?`<button class="text" data-act="ozDetail" data-kind="product" data-key="${esc(ozPk(st.card))}">查看商品</button>`:''}${t.results&&main?'':btn(t.results?'SKU 结果':'详情','ozTaskDetail',t.id)}</div>`
   return [
    ...(canPick?[`<input type="checkbox" data-oztpick="${esc(t.id)}" ${picked.includes(t.id)?'checked':''} aria-label="选择任务${esc(t.id)}">`]:[]),
    `<span title="提交 ${esc(t.createdAt||'—')} · 更新 ${esc(t.updatedAt||'—')}">${esc(String(t.createdAt||'').slice(5,16))}</span><br><small>耗时 ${esc(ozTaskDur(t))}</small>`,
@@ -336,7 +372,7 @@ function ozTaskDetailModal(id){
  const trySec=(t.attempt||1)>1?`<h4 class="formSec">历次提交记录 <small class="muted">首次提交 ${esc(t.firstAt||'未记录')}</small></h4><ul class="ozPlainList">${tryList}</ul>`:''
  const snap=dr?ozKvTable([['商品名称',esc(dr.name||'—')],['offer_id / 类目',`${esc(dr.offerId||'—')} / ${esc(dr.cat||'—')}`],['售价 / 划线 / 最低',`${ozMoney(dr.price)} / ${ozMoney(dr.oldPrice)} / ${ozMoney(dr.minPrice)}`],['库存 / 发货仓',`${ozNum(dr.stock)} · ${esc((ozWarehouses.find(w=>w.id===dr.warehouseId)||{}).name||'—')}`],['重量 / 包装尺寸',`${dr.weight||0} kg · ${(dr.dim||{}).l||0}×${(dr.dim||{}).w||0}×${(dr.dim||{}).h||0} cm`],['主图 / SKU 行',`${(dr.images||[]).length} 张 / ${(dr.skus||[]).length} 个`]])
   :'<p class="hintTxt">原草稿已清理（只保留任务留痕），可通过「在线商品」按 offer_id 核对商品卡状态。</p>'
- const acts=`${t.status==='待核实'||t.status==='处理中'?`<button class="primary" data-act="ozTaskQuery" data-key="${esc(t.id)}">重新查询结果</button>`:''}${t.status==='失败'?`<button class="primary" data-act="ozTaskRetry" data-key="${esc(t.id)}">重新发布</button>`:''}${t.status==='成功'&&st.key==='审核中'&&card?`<button class="primary" data-act="ozAuditPoll" data-key="${esc(ozPk(card))}">查询审核结果</button>`:''}${t.status==='成功'&&st.key==='被拒'&&card?`<button class="primary" data-act="ozReaudit" data-key="${esc(ozPk(card))}">重新提交审核</button>`:''}${card?`<button data-act="ozDetail" data-kind="product" data-key="${esc(ozPk(st.card))}">查看商品卡</button>`:''}${dr&&!['发布中','已发布'].includes(dr.pubState)?btn('编辑草稿','ozDEdit',dr.id):''}${btn('关闭','draftCancel')}`
+ const acts=roleOf()==='只读'?btn('关闭','draftCancel'):`${t.status==='待核实'||t.status==='处理中'?`<button class="primary" data-act="ozTaskQuery" data-key="${esc(t.id)}">重新查询结果</button>`:''}${t.status==='失败'?ozRetryButton(t):''}${t.status==='成功'&&st.key==='审核中'&&card?`<button class="primary" data-act="ozAuditPoll" data-key="${esc(ozPk(card))}">查询审核结果</button>`:''}${t.status==='成功'&&st.key==='被拒'&&card?`<button class="primary" data-act="ozReaudit" data-key="${esc(ozPk(card))}">重新提交审核</button>`:''}${card?`<button data-act="ozDetail" data-kind="product" data-key="${esc(ozPk(st.card))}">查看商品卡</button>`:''}${dr&&t.status!=='失败'&&!ozDraftLocked(dr)&&roleOf()!=='只读'?btn('编辑草稿','ozDEdit',dr.id):''}${btn('关闭','draftCancel')}`
  modal('发布任务 · '+esc(t.id),`
   <div class="wrap"><table><tbody>
    ${ozRow('任务 / 状态',`<b>${esc(t.id)}</b> ${ozBadge(t.status)}${t.status==='成功'?' '+ozBadge(st.key):''}${st.sku?' <small class="muted">SKU '+esc(st.sku)+'</small>':''}${st.key==='被拒'&&st.reject?' <small style="color:#c2372b">'+esc(st.reject)+'</small>':''}`)}
@@ -378,6 +414,8 @@ function ozTaskRetry(id){
  if(!ozRetryAllowed(t,dr))return notify('草稿已进入其他任务或超出当前店铺范围，请刷新记录')
  const errs=ozDraftErrors(dr)
  if(errs.length)return modal('草稿还没修好 · '+esc(t.id),`<p class="hintTxt">重新发布前草稿要通过发布预检，当前还有 ${errs.length} 项待完善：</p><ul class="ozPlainList">${errs.map(x=>`<li style="color:#c2372b">✗ ${esc(x.label)}${x.hint?' <small>'+esc(x.hint)+'</small>':''}</li>`).join('')}</ul><div class="actions">${btn('去编辑草稿','ozDEdit',dr.id,'primary')}${btn('关闭','draftCancel')}</div>`,true)
+ if(!ozRetryCount(t,dr))return notify('请先修复退回的商品资料')
+ if(!confirm('重新提交失败货号 '+dr.offerId+'？'))return
  const now=nowStr().slice(0,16),oldT=JSON.parse(JSON.stringify(t)),oldD=JSON.parse(JSON.stringify(dr))
  ozBindDraft(t,dr)
  t.firstAt=t.firstAt||t.createdAt
@@ -401,7 +439,7 @@ function ozTaskExport(sel){
  try{const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ozon_发布记录_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);notify('已导出 '+sel.length+' 条 Ozon 发布任务为 CSV')}catch(_){notify('导出失败：浏览器不支持 Blob 下载')}
 }
 // 发布记录动作分派：返回 true 表示已处理
-function ozPubAct(d){
+function ozPubAct(d,boxTasks=null){
  const k=d.key||''
  if(d.act==='ozPTab'){state.ozPt=state.ozPt===k?'':k;state.ozPg=1;render();return true}
  if(d.act==='ozPubClear'){state.ozPt='';state.ozPShop='';state.ozPUser='';state.ozPRange='';state.ozQ='';state.ozPg=1;render();return true}
@@ -425,13 +463,15 @@ function ozPubAct(d){
  }
  if(d.act==='ozTaskBatchQueryDo'){
   if(roleOf()==='只读')return true
-  const ts=(state.ozTPpick||[]).map(ozTaskById).filter(t=>pkTaskAllowed(t,ozTaskPolicy,'query'))
+  const ts=(boxTasks||state.ozTPpick||[]).map(ozTaskById).filter(t=>pkTaskAllowed(t,ozTaskPolicy,'query'))
   let ok=0,fail=0,partial=0,unknown=0,up=0
   ts.forEach(t=>{
    if(t.status==='成功'){ozTaskCards(t).forEach(p=>{if(ozCardAuditApprove(p))up++});return}
    const saved=ozPubSettle(t,true);if(saved===false||['待核实','处理中'].includes(t.status))unknown++;else if(t.status==='成功')ok++;else if(t.status==='部分成功')partial++;else fail++
   })
-  state.ozTPpick=[];ozSave();dialog.close();notify('已重新查询 '+ts.length+' 条任务：发布成功 '+ok+' / 部分成功 '+partial+' / 待核实 '+unknown+' / 失败 '+fail+(up?' / 审核通过 '+up:''));render();return true
+  if(boxTasks)state.ozDpick=ozBoxPicked().filter(d=>!boxTasks.includes(d.taskId)).map(d=>d.id)
+  else state.ozTPpick=[]
+  ozSave();dialog.close();notify('已重新查询 '+ts.length+' 条任务：发布成功 '+ok+' / 部分成功 '+partial+' / 待核实 '+unknown+' / 失败 '+fail+(up?' / 审核通过 '+up:''));render();return true
  }
  if(d.act==='ozTaskBatchRetry'){
   const ts=(state.ozTPpick||[]).map(ozTaskById).filter(t=>pkTaskAllowed(t,ozTaskPolicy,'retry'))
@@ -450,7 +490,7 @@ function ozPubAct(d){
  if(d.act==='ozTaskBatchRetryDo'){
   if(roleOf()==='只读')return true
   const now=nowStr().slice(0,16),ids=[],skip=[]
-  ;(state.ozTPpick||[]).map(ozTaskById).filter(t=>pkTaskAllowed(t,ozTaskPolicy,'retry')).forEach(t=>{
+  ;(boxTasks||state.ozTPpick||[]).map(ozTaskById).filter(t=>pkTaskAllowed(t,ozTaskPolicy,'retry')).forEach(t=>{
    const dr=t.draftId?ozDraftById(t.draftId):null
    if(t.results){
     const n=ozSkuRetry(t,ozBatchReady(t))
@@ -468,7 +508,9 @@ function ozPubAct(d){
    if(!ozSave()){ozRestorePublish(t,oldT);ozRestorePublish(dr,oldD);skip.push(t.id);return}
    ids.push(t.id)
   })
-  state.ozTPpick=skip;ozSave();dialog.close()
+  if(boxTasks)state.ozDpick=ozBoxPicked().filter(d=>!ids.includes(d.taskId)||skip.includes(d.taskId)).map(d=>d.id)
+  else state.ozTPpick=skip
+  ozSave();dialog.close()
   if(!ids.length){notify('所选失败任务的草稿未通过预检或已清理，均未重发：'+skip.join('、'));return render(),true}
   notify('已批量重新提交 '+ids.length+' 条发布任务：'+ids.join('、')+(skip.length?'；跳过 '+skip.length+' 条（草稿待修复 / 已清理，保留勾选）':''));render();ozPubKick(ids,1200);return true
  }

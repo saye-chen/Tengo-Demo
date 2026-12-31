@@ -113,6 +113,8 @@ dialog.ozEdDlg{width:min(1080px,96vw)!important;padding:20px 22px}
 @media(max-width:820px){.ozEd{flex-direction:column}.ozEdSide{flex:none;width:100%;position:static}}
 .ozDraftList .prodCell .thumb img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
 .ozEdCatFld{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;gap:3px}
+.ozEdCatRO{padding:7px 10px;border:1px dashed #d9dceb;border-radius:8px;background:#f7f8fc;color:#5b6180;font-size:13px}
+.ozEdCatRO b{color:#1f2a44;font-weight:600}
 .ozCatCols{grid-template-columns:repeat(2,minmax(0,1fr));height:212px}
 .ozCatTid{color:#98a1b5;font-weight:400;font-size:11px;margin-left:4px}
 .ozSkuBar{font-size:12px;color:#5b6180;margin:10px 0 6px}.ozSkuBar b{color:#1f2a44}
@@ -320,7 +322,7 @@ dialog:has(.ozDlgHero){width:min(560px,94vw)}
 /* 操作列固定「主操作 + 次操作 + ⋯」三段：编辑 / 任务 / 商品卡 / 详情 / 再发布 中选一个当次操作，低频动作收进 ⋯ */
 .ozDkCard{padding:4px 14px 8px}
 .ozDkCard .wrap{overflow-x:auto}
-.ozDkTbl{min-width:1104px}
+.ozDkTbl{min-width:940px}
 .ozDkTbl .ozOlThumb{overflow:hidden;border-radius:11px}
 .ozDkTbl .ozOlThumb img{width:100%;height:100%;object-fit:cover;display:block}
 .ozDkTbl .ozOlThumb.no{background:#f4f6fb;color:#98a1b5;box-shadow:inset 0 0 0 1px #e6e9f2}
@@ -2083,3 +2085,69 @@ dialog .ozVSearch{box-sizing:border-box;width:100%;padding:11px 13px;margin:6px 
 .ozVList .ozOlTbl td{padding:9px 6px}
 .ozVList .ozOlTbl th{padding-inline:6px}
 .ozVList .ozOlTbl{min-width:908px}
+
+/* 发布编辑器：规格选择、商品卡去向与发布摘要 */
+.ozEdDlg :is(.ozCardPlan,.ozVBand label,.tierBlock)[hidden]{display:none!important}
+.ozTypeRow,.ozSpecSwitch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ozTypeRow{justify-content:space-between;color:#586a85;font-size:12px;padding:4px 0}
+.ozSpecSwitch{border:1px solid #dce4f1;background:#f2f6fc;padding:3px;border-radius:9px;gap:2px}
+.ozSpecSwitch button{padding:6px 18px;font:inherit;font-weight:600;border:0;background:none;border-radius:6px;cursor:pointer;color:#53637b}
+.ozSpecSwitch button[aria-pressed=true]{background:white;color:#005bff;box-shadow:0 1px 4px #24476d24;opacity:1;cursor:default}
+.ozCardPlan .ozVBand{padding:10px 12px;margin-bottom:6px;gap:8px 14px}
+.ozCardPlan .ozVBand label{grid-template-columns:auto minmax(0,1fr);align-items:center;flex-basis:230px;color:#24476d}
+.ozEdDlg #ozPlanTotal{color:#005bff;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ozEdDlg .actions button{flex-shrink:0}
+.ozMergeTip{color:#204b88;background:#f1f6ff;border-left:3px solid #005bff;padding:10px 12px;border-radius:5px;font-size:13px}
+.ozEdSec>.ozEdRow:last-child,.ozEdSec>.ozDescBar{margin-bottom:0}
+.ozEdDlg #ozDPrice[readonly]{background:#f3f7fc;color:#456487}
+.ozEdDlg .ozTypeRow{scroll-margin-top:46px}
+.ozEdDlg .ozSpecSwitch button[aria-pressed=true],.ozEdDlg .actions .primary,.ozMgDlg .ozMergeActions .primary:not(:disabled){background:#005bff;color:white}
+.ozMgDlg .ozMergeActions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:sticky;bottom:0;z-index:3;background:white}
+.ozMergeActions .ozMgPrev{flex:1 1 100%;margin:0;overflow-wrap:anywhere}
+.ozMergeActions label{display:flex;align-items:center;gap:7px;margin:0 auto 0 0;color:#234568;font-size:13px}
+.ozMergeActions input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:#005bff}
+.ozPlanProgress{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* 采集箱按当前选择提供可执行动作，数字为符合条件的草稿份数 */
+.ozBoxDock{display:flex;flex-wrap:wrap;align-items:center;gap:5px;border:1px solid #c8dfff;background:#eff6ff;border-radius:12px;padding:9px 12px;margin-bottom:12px}
+.ozBoxDock strong{font-size:13px;color:#164583;margin-right:4px}
+.ozBoxDock button,.ozBoxTable button{font:inherit;font-size:12px;border:1px solid #d8e6fc;background:white;color:#164583;border-radius:7px;padding:6px 9px;cursor:pointer}
+.ozBoxDock button:hover,.ozBoxTable button:hover{color:#005bff;border-color:#91baff}
+.ozBoxDock button b{font-variant-numeric:tabular-nums;color:#005bff}
+.ozBoxDock .risk,.ozBoxDock .risk b{color:#b63930}
+.ozBoxDock button:last-child{margin-left:auto;background:transparent;border-color:transparent}
+.ozDkTbl .dxActs button.primary{background:#005bff;color:white;box-shadow:none}
+.ozDkTbl .dxActs button.primary:hover{background:#004ad4}
+.ozDkTbl .dxActs button:not(.primary):not(.text){color:#154d94;background:#edf5ff}
+.ozDkTbl .dxActs .dxMoreBtn{flex:none}
+.ozBoxTable{table-layout:fixed}
+.ozBoxTable td{white-space:normal;overflow-wrap:anywhere;font-size:13px}
+.ozBoxTable th:first-child{width:16%}
+.ozBoxTable th:nth-child(3):not(:last-child){width:12%}
+.ozBoxTable th:nth-child(5){width:13%}
+.ozBoxStores{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:8px;margin-bottom:15px}
+.ozBoxStores label,.ozBoxOnly{display:flex;align-items:center;gap:7px;padding:9px;color:#24476d;border:1px solid #dce4f1;border-radius:9px;font-size:13px;cursor:pointer}
+.ozBoxStores label:has(:checked),.ozBoxOnly:has(:checked){color:#005bff;background:#eff6ff;border-color:#aacbff}
+.ozBoxStores input,.ozBoxOnly input{width:15px;margin:0;accent-color:#005bff}
+.ozBoxDock button{padding-inline:5px}
+.ozDlgPicks>span[hidden]{display:none!important}
+
+/* 在线商品 · 变体列表与规格矩阵 */
+dialog.ozVManager.wide{width:min(1120px,95vw);padding:18px 22px}
+.ozVManager [hidden]{display:none!important}
+.ozVManager .ozVBar,.ozVManager .ozVPager{margin:6px 0;padding:3px 0;border:0;gap:8px}
+.ozVManager .ozVHero{justify-content:space-between;padding:10px 14px;margin:8px 0}
+.ozVContext{font-size:12px;color:#506584;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ozVContext .ozOpr{margin-left:auto}
+.ozVManager .ozVBar .ozVSearch{flex:1;min-width:190px;margin:0}
+.ozVManager .ozOpr--sec,.ozVManager [data-act=ozVTab]{background:transparent;border:0;color:#005bff;font-size:12px;padding:5px;cursor:pointer}
+.ozVManager [data-act=ozVTab]{color:#506584;font-size:14px;padding:8px 12px;font-weight:600;border-radius:6px}
+.ozVManager [aria-pressed=true],.ozVManager .ozOpr--sec:hover,.ozVManager .ozVTarget td,.ozVManager #ozVTools{background:#edf4ff;color:#005bff}
+.ozVManager .ozOpr--pri{background:#005bff;box-shadow:none}
+.ozVManager td,.ozVManager th{vertical-align:middle;padding:7px 5px;white-space:nowrap}
+.ozVManager input[type=checkbox]{width:15px;height:15px;accent-color:#005bff}
+.ozVIdentity{display:flex;align-items:center}
+.ozVIdentity b,.ozVIdentity div .ozOpr{display:inline-block;max-width:clamp(145px,18vw,245px);overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.ozVIdentity div .ozOpr{padding:2px 0;color:#506584;font-weight:400}
+.ozVManager .ozVIdentity div > small{display:inline;margin-left:5px;color:#62738b}
+.ozVManager [data-qty="0"] [title] .ozOpr{color:#a95000}

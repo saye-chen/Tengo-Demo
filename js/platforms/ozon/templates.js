@@ -678,6 +678,142 @@ function ozScSave(){
  ozScForm=null;ozSave();dialog.close();notify('已保存尺码表模板 '+id+'（v'+old.version+'）');render()
 }
 
+// ================= 采集箱「按模板创建」入口：一个弹窗选目标店铺 + 商品模板，确认后直接进入商品编辑表单 =================
+// 店铺 = 当前账号下全部已授权店铺（不受顶部范围限制）；模板适用范围 / 停用状态实时约束可选性
+const OZ_NEW_TPL_PS=5 // 弹窗内店铺 / 模板列表每页 5 条
+let ozNewTplPg={shop:1,tpl:1}
+function ozDraftTplModal(){
+ const shops=ozonShops()
+ if(!shops.length)return notify('当前账号下没有已授权的 Ozon 店铺，请先到「公共 → 平台店铺」完成 Ozon 授权')
+ ozNewTplPg={shop:1,tpl:1}
+ const tpls=ozDb.templates.filter(t=>t.type==='product').sort((a,b)=>(((a.status||'active')==='disabled')-((b.status||'active')==='disabled'))||String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))
+ const tplRows=tpls.map(t=>{
+  const dis=(t.status||'active')==='disabled',hasTier=ozTfHasTier(t),skus=(t.skus||[]).filter(s=>s.spec||s.offerId||s.cost||s.price),lim=ozTplShops(t)
+  const q=[t.id,t.name,t.title||'',(t.scope||{}).cat||'',lim.map(i=>ozShop(i).name+' '+ozShop(i).short).join(' ')].join(' ').toLowerCase()
+  return `<label class="ozWhPick ozNewTplRow" data-q="${esc(q)}" style="margin-bottom:6px;${dis?'opacity:.55;cursor:not-allowed':''}"><input type="radio" name="ozDTplTpl" value="${esc(t.id)}" ${dis?'disabled':''}><span><b>${esc(t.name)} ${ozTplStateTag(t)}</b><small><code>${esc(t.id)}</code> · v${t.version||1} · ${esc((t.scope||{}).cat||'不限类目')} / ${lim.length?esc(lim.map(i=>ozShop(i).short).join('、')):'全部店铺'} · ${hasTier?'规格 '+esc((t.tier||[]).map(x=>x.name).filter(Boolean).join(' × '))+' → '+skus.length+' 个 SKU':'单规格'} · 已创建 ${ozTplCreated(t.id)} 份${dis?' · 已停用，启用后才能创建商品':''}</small></span></label>`
+ }).join('')
+ const shopRows=shops.map(s=>`<label class="ozWhPick ozNewTplShop" data-q="${esc([s.name,s.short,s.clientId,s.scheme,s.owner].join(' ').toLowerCase())}" style="margin-bottom:6px"><input type="checkbox" name="ozDTplShop" value="${s.i}" checked><span><b>${esc(s.name)}</b><small>Client-Id ${esc(s.clientId)} · ${esc(s.scheme)}<i class="why" style="font-style:normal;color:#b45309"></i></small></span></label>`).join('')
+ const side=`<aside class="ozEdSide">
+  <div class="ozEdCard"><h4>目标店铺 <small>已授权 ${shops.length} 家 · <b id="ozNewTplShopSel">已选 ${shops.length}</b> 家 · 每店 1 份草稿</small></h4>
+   <div class="dxSearch" style="margin:0 0 6px">${icon('Search',14)}<input id="ozNewTplShopQ" placeholder="搜索店铺名称 / 简称 / Client-Id" aria-label="搜索店铺"></div>
+   <div class="ozDescBar" style="margin:0 0 6px"><button type="button" class="text" data-act="ozDNewTplAll">全选当前结果</button><button type="button" class="text" data-act="ozDNewTplNone">清空当前结果</button></div>
+   <div class="ozEdShops">${shopRows}<p class="hintTxt" id="ozNewTplShopEmpty" hidden>没有匹配的店铺，换个关键词试试。</p></div>
+   <div class="pager" id="ozNewTplShopPg" style="margin-top:6px"></div>
+  </div>
+  ${ozTplCheckBox('ozDNewTplChecks',[{ok:false,label:'加载中…'}])}
+ </aside>`
+ const main=`<section class="ozEdMain">
+  <div class="ozEdSec"><h4>1 · 选择商品模板<small>启用中靠前；停用模板不可选</small></h4>
+   <div class="dxSearch" style="margin:0 0 6px">${icon('Search',14)}<input id="ozNewTplTplQ" placeholder="搜索模板名称 / 编号 / 适用类目 / 适用店铺" aria-label="搜索商品模板"></div>
+   <div id="ozNewTplTplBox">${tplRows||'<p class="hintTxt">还没有商品模板，请先到「模板管理 → 商品模板」新建。</p>'}<p class="hintTxt" id="ozNewTplTplEmpty" hidden>没有匹配的商品模板，换个关键词试试。</p></div>
+   <div class="pager" id="ozNewTplTplPg" style="margin-top:6px"></div>
+  </div>
+  <div class="ozEdSec"><h4>2 · 各店生成预览<small>offer_id / 售价 / SKU / 发货仓 / 尺码表为确认后的实际写入值</small></h4>
+   <div class="wrap"><table class="ozTplMini" style="font-size:12.5px"><thead><tr><th>店铺</th><th>offer_id</th><th>售价（₽）</th><th>SKU</th><th>发货仓</th><th>尺码表</th></tr></thead><tbody id="ozNewTplPrev"></tbody></table></div>
+   <p class="hintTxt">确认后每店生成 1 份采集箱草稿，并直接打开第 1 份的商品编辑表单（与采集箱「编辑商品」一致）：完善后点「保存草稿」留在采集箱，或「保存并预览发布」进入发布流程。</p>
+  </div>
+  <div class="ozEdSec"><h4>3 · 跳过与提示</h4><div id="ozNewTplNotes"></div></div>
+ </section>`
+ ozTplDlg('按模板创建商品',side,main,{tip:'确认后进入商品编辑表单，可保存草稿或预览发布',okLabel:'确认并编辑商品',okAct:'ozDNewTplGo'})
+ const dlg=document.querySelector('dialog[open]')
+ if(dlg){
+  dlg.querySelectorAll('[name=ozDTplTpl]').forEach(el=>el.onchange=()=>ozDNewTplLive())
+  dlg.querySelectorAll('[name=ozDTplShop]').forEach(el=>el.onchange=()=>{delete el.dataset.keep;ozDNewTplLive()})
+  const sq=dlg.querySelector('#ozNewTplShopQ'),tq=dlg.querySelector('#ozNewTplTplQ')
+  if(sq)sq.oninput=()=>{ozNewTplPg.shop=1;ozNewTplRender('shop')}
+  if(tq)tq.oninput=()=>{ozNewTplPg.tpl=1;ozNewTplRender('tpl')}
+ }
+ ozNewTplRender('shop');ozNewTplRender('tpl')
+ ozDNewTplLive()
+}
+// 列表模糊搜索 + 分页：按空格拆关键词，全部命中即入选；每页 5 条，仅显示当前页；勾选 / 选中状态保留在 DOM 上跨页有效
+function ozNewTplRender(kind){
+ const dlg=document.querySelector('dialog[open]');if(!dlg)return
+ const isShop=kind==='shop'
+ const inp=dlg.querySelector(isShop?'#ozNewTplShopQ':'#ozNewTplTplQ')
+ const toks=String((inp&&inp.value)||'').trim().toLowerCase().split(/\s+/).filter(Boolean)
+ const rows=[...dlg.querySelectorAll(isShop?'.ozNewTplShop':'.ozNewTplRow')]
+ const hits=rows.filter(r=>{const ok=!toks.length||toks.every(tk=>(r.dataset.q||'').includes(tk));r.classList.toggle('ft',!ok);return ok})
+ const pages=Math.max(1,Math.ceil(hits.length/OZ_NEW_TPL_PS)),pg=Math.min(Math.max(1,ozNewTplPg[kind]),pages)
+ ozNewTplPg[kind]=pg
+ const show=new Set(hits.slice((pg-1)*OZ_NEW_TPL_PS,pg*OZ_NEW_TPL_PS))
+ rows.forEach(r=>{r.style.display=show.has(r)?'':'none'})
+ const em=document.getElementById(isShop?'ozNewTplShopEmpty':'ozNewTplTplEmpty');if(em)em.hidden=hits.length>0
+ const pager=document.getElementById(isShop?'ozNewTplShopPg':'ozNewTplTplPg')
+ if(pager){
+  pager.innerHTML=hits.length?`<small>共 ${hits.length} ${isShop?'家':'个模板'} · 第 ${pg} / ${pages} 页</small><button type="button" class="text" data-ozpg="${kind}" data-dir="-1" ${pg<=1?'disabled':''}>上一页</button><button type="button" class="text" data-ozpg="${kind}" data-dir="1" ${pg>=pages?'disabled':''}>下一页</button>`:''
+  pager.querySelectorAll('button[data-ozpg]').forEach(b=>b.onclick=()=>{ozNewTplPg[kind]+=+b.dataset.dir;ozNewTplRender(kind)})
+ }
+}
+function ozDNewTplLive(){
+ const dlg=document.querySelector('dialog[open]');if(!dlg||!document.getElementById('ozNewTplPrev'))return
+ const tsel=dlg.querySelector('[name=ozDTplTpl]:checked'),t=tsel&&ozTplById(tsel.value)
+ const lim=t?ozTplShops(t):[]
+ // 选模板不改已有勾选：只把模板适用店铺以外的店禁用并临时取消勾选，切换模板后按原勾选恢复
+ dlg.querySelectorAll('.ozNewTplShop').forEach(lb=>{
+  const inp=lb.querySelector('input'),i=+inp.value,ok=!lim.length||lim.includes(i)
+  if(!ok){
+   if(!inp.disabled)inp.dataset.keep=inp.checked?'1':'0'
+   inp.disabled=true;inp.checked=false
+  }else{
+   inp.disabled=false
+   if(inp.dataset.keep!==undefined){inp.checked=inp.dataset.keep==='1';delete inp.dataset.keep}
+  }
+  lb.style.opacity=ok?'':'0.55';lb.style.cursor=ok?'':'not-allowed'
+  const why=lb.querySelector('.why');if(why)why.textContent=ok?'':' · 模板适用店铺不含本店，已跳过'
+ })
+ const selEl=document.getElementById('ozNewTplShopSel');if(selEl)selEl.textContent='已选 '+dlg.querySelectorAll('[name=ozDTplShop]:checked').length
+ const shops=[...dlg.querySelectorAll('[name=ozDTplShop]:checked')].map(x=>+x.value)
+ const prefix=t?String(t.offerPrefix||'SKU').trim().toUpperCase():''
+ const prefOk=/^[A-Za-z0-9_-]{1,20}$/.test(prefix)
+ const plans=t?shops.map(si=>({si,plan:ozTplPlan(t,si,prefix||'SKU')})):[]
+ const allOffer=shops.length>0&&plans.every(p=>p.plan.offer)
+ const ready=!!t&&(t.status||'active')!=='disabled'&&shops.length>0&&prefOk&&allOffer
+ const checks=[
+  {ok:!!t,label:'商品模板',hint:t?('已选 '+t.id+' · '+t.name):'请选择一个启用中的商品模板'},
+  {ok:shops.length>0,label:'目标店铺',hint:shops.length?shops.map(i=>ozShop(i).short).join('、'):'至少勾选 1 家店铺'},
+  {ok:!!t&&prefOk,label:'货号前缀（模板 offerPrefix）',hint:t?(prefOk?prefix:'前缀不合规，请到模板管理修改'):'—'},
+  {ok:!t?false:allOffer,label:'货号可用',hint:!t?'—':(allOffer?'所选店铺均可生成唯一 offer_id':'部分店铺该前缀已用尽，请到模板管理调整前缀')},
+  {ok:ready,label:'可创建并编辑',hint:ready?'将创建 '+shops.length+' 份草稿并打开第 1 份编辑表单':'先完善上方条件'}
+ ]
+ ozTplCheckRefresh('ozDNewTplChecks',checks)
+ const prev=document.getElementById('ozNewTplPrev')
+ if(prev)prev.innerHTML=!t?'<tr class="ozSkuEmpty"><td colspan="6">请先在上方选择一个商品模板。</td></tr>':!shops.length?'<tr class="ozSkuEmpty"><td colspan="6">请先在左侧勾选目标店铺。</td></tr>':plans.map(({si,plan})=>`<tr><td><b>${esc(ozShop(si).short)}</b><br><small>${esc(ozShop(si).clientId)}</small></td><td>${plan.offer?'<code>'+esc(plan.offer)+'</code>':'<span class="ozPrBad">前缀已用尽</span>'}${plan.hasTier?'<br><small>SKU × '+plan.skuN+'</small>':''}</td><td>${plan.price>0?ozMoney(plan.price)+(plan.oldPrice?'<br><small>划线 '+ozMoney(plan.oldPrice)+' · 最低 '+ozMoney(plan.minPrice)+'</small>':''):'<span style="color:#b45309">未设价</span>'}</td><td>${plan.skuN} 个</td><td>${plan.whName?esc(plan.whName):'<span class="ozPrBad">无可用仓</span>'}</td><td>${plan.scId?'<code>'+esc(plan.scId)+'</code>':'<small class="muted">'+(plan.scSkip?'跳过':'—')+'</small>'}</td></tr>`).join('')
+ const notes=[],push=m=>{if(m&&!notes.includes(m))notes.push(m)}
+ if(t){
+  const lg=ozTplRefLogi(t),pr=ozTplRefPrice(t),sc=ozTplRefSc(t)
+  if(lg&&lg.status==='disabled')push('物流模板 '+lg.id+' 已停用，已改用模板自带物流字段')
+  if(pr&&pr.status==='disabled')push('定价模板 '+pr.id+' 已停用，已改用模板预设售价')
+  if(sc&&sc.status==='disabled')push('尺码表模板 '+sc.id+' 已停用，草稿未写入尺码表')
+  plans.forEach(({si,plan})=>{const sn=ozShop(si).short;push(plan.whSkip);push(plan.scSkip);push(plan.prSkip);if(plan.skuMissingCost)push(sn+'：模板有 SKU 缺少采购成本，已保留预设售价');if(plan.costSkip)push(sn+'：'+plan.costSkip)})
+ }
+ const nb=document.getElementById('ozNewTplNotes')
+ if(nb)nb.innerHTML=notes.length?'<ul class="ozTplNotes">'+notes.map(m=>`<li>${esc(m)}</li>`).join('')+'</ul>':'<p class="hintTxt">未发现需要跳过的引用或字段。</p>'
+ const ok=dlg.querySelector('[data-act=ozDNewTplGo]');if(ok)ok.disabled=!ready
+}
+function ozDraftTplGo(){
+ const dlg=document.querySelector('dialog[open]')
+ const tsel=dlg&&dlg.querySelector('[name=ozDTplTpl]:checked')
+ const t=tsel&&ozTplById(tsel.value)
+ if(!t||t.type!=='product')return notify('请先选择一个商品模板')
+ if((t.status||'active')==='disabled')return notify('模板已停用，启用后才能创建商品')
+ const shops=dlg?[...dlg.querySelectorAll('[name=ozDTplShop]:checked')].map(x=>+x.value):[]
+ if(!shops.length)return notify('请至少勾选 1 家目标店铺')
+ const lim=ozTplShops(t)
+ if(shops.some(i=>lim.length&&!lim.includes(i)))return notify('勾选了不在模板适用店铺内的店铺')
+ const prefix=String(t.offerPrefix||'SKU').trim().toUpperCase()
+ if(!/^[A-Za-z0-9_-]{1,20}$/.test(prefix))return notify('模板货号前缀不合规，请到模板管理修改')
+ const {created,skips}=ozTplGenerate(t,shops,prefix)
+ if(!created.length)return notify(skips[0]||'未生成草稿')
+ // 回到采集箱默认视图，生成后的草稿不会被当前页签 / 搜索 / 筛选挡住
+ Object.assign(state,{ozDs:'',ozQ:'',ozDsh:'',ozDsrc:'',ozDpick:[],ozPg:1})
+ ozSave();dialog.close()
+ notify('已创建 '+created.length+' 份采集箱草稿'+(skips.length?'（另有 '+skips.length+' 条提示）':'')+'，正在编辑 '+created[0])
+ render()
+ ozEditImgsId='';ozEditSkusId='';ozEditSnap=null;ozCatPick={open:false,l1:null}
+ ozDraftEditModal(created[0])
+}
+
 // ================= 按模板创建商品（选店铺 → 每店 1 份采集箱草稿） =================
 let ozTplCreateX=null // {id}
 const ozTplOfferTaken=(si,off)=>ozDb.drafts.some(d=>d.shop===si&&(d.offerId===off||(d.skus||[]).some(s=>s.offerId===off)))||ozDb.products.some(p=>p.shop===si&&p.offerId===off)
@@ -807,16 +943,8 @@ function ozTplCreateRefresh(){
  const nb=document.getElementById('ozTplCNotes')
  if(nb)nb.innerHTML=notes.length?'<ul class="ozTplNotes">'+notes.map(m=>`<li>${esc(m)}</li>`).join('')+'</ul>':'<p class="hintTxt">未发现需要跳过的引用或字段。</p>'
 }
-function ozTplCreateDo(id){
- const t=ozTplById(id);if(!t||t.type!=='product')return
- if((t.status||'active')==='disabled')return notify('模板已停用，启用后才能创建商品')
- const dlg=document.querySelector('dialog[open]')
- const shops=dlg?[...dlg.querySelectorAll('input[name="ozTplCShop"]:checked')].map(x=>+x.value):[]
- if(!shops.length)return notify('请至少勾选 1 家目标店铺')
- const prefix=String((((dlg&&dlg.querySelector('#ozTplCPrefix'))||{}).value||t.offerPrefix||'SKU')).trim().toUpperCase()
- if(!/^[A-Za-z0-9_-]{1,20}$/.test(prefix))return notify('货号前缀只能用字母 / 数字 / _ -，≤20 位')
- const lim=ozTplShops(t)
- if(shops.some(i=>lim.length&&!lim.includes(i)))return notify('勾选了不在模板适用店铺内的店铺')
+// 按模板生成采集箱草稿（模板管理「创建商品」与采集箱「按模板创建」共用）
+function ozTplGenerate(t,shops,prefix){
  const lg=ozTplRefLogi(t),pr=ozTplRefPrice(t),sc=ozTplRefSc(t)
  const now=nowStr(),ts=now.slice(5,16),created=[],skips=[],skipOnce=m=>{if(m&&!skips.includes(m))skips.push(m)}
  if(lg&&lg.status==='disabled')skipOnce('物流模板 '+lg.id+' 已停用，已改用模板自带物流字段')
@@ -852,6 +980,19 @@ function ozTplCreateDo(id){
    history:[[ts,'基于商品模板 '+t.id+'「'+t.name+'」创建'+(refNote(lg,pr,plan.scId)?'（展开引用：'+refNote(lg,pr,plan.scId)+'）':'')]]}
   ozDb.drafts.unshift(d);created.push(d.id)
  })
+ return {created,skips}
+}
+function ozTplCreateDo(id){
+ const t=ozTplById(id);if(!t||t.type!=='product')return
+ if((t.status||'active')==='disabled')return notify('模板已停用，启用后才能创建商品')
+ const dlg=document.querySelector('dialog[open]')
+ const shops=dlg?[...dlg.querySelectorAll('input[name="ozTplCShop"]:checked')].map(x=>+x.value):[]
+ if(!shops.length)return notify('请至少勾选 1 家目标店铺')
+ const prefix=String((((dlg&&dlg.querySelector('#ozTplCPrefix'))||{}).value||t.offerPrefix||'SKU')).trim().toUpperCase()
+ if(!/^[A-Za-z0-9_-]{1,20}$/.test(prefix))return notify('货号前缀只能用字母 / 数字 / _ -，≤20 位')
+ const lim=ozTplShops(t)
+ if(shops.some(i=>lim.length&&!lim.includes(i)))return notify('勾选了不在模板适用店铺内的店铺')
+ const {created,skips}=ozTplGenerate(t,shops,prefix)
  if(!created.length)return notify(skips[0]||'未生成草稿')
  state.ozDpick=[];ozSave();dialog.close()
  notify('已基于模板创建 '+created.length+' 份采集箱草稿：'+created.join('、')+(skips.length?'；另有 '+skips.length+' 条提示':''))
@@ -1024,6 +1165,9 @@ function ozTplAct(d){
   if(t&&out)out.innerHTML=ozTplCalcHtml(t,+cost||0)
   return true
  }
+ if(d.act==='ozDNewTpl')return ozDraftTplModal(),true
+ if(d.act==='ozDNewTplGo')return ozDraftTplGo(),true
+ if(d.act==='ozDNewTplAll'||d.act==='ozDNewTplNone'){document.querySelectorAll('dialog .ozNewTplShop:not(.ft) input:not(:disabled)').forEach(c=>{c.checked=d.act==='ozDNewTplAll';delete c.dataset.keep});ozDNewTplLive();return true}
  if(d.act==='ozTplCreate')return ozTplCreateModal(k),true
  if(d.act==='ozTplCAll'||d.act==='ozTplCNone'){document.querySelectorAll('dialog input[name="ozTplCShop"]:not(:disabled)').forEach(c=>c.checked=d.act==='ozTplCAll');ozTplCreateRefresh();return true}
  if(d.act==='ozTplCreateDo')return ozTplCreateDo(k),true
